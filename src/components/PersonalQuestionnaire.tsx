@@ -18,6 +18,7 @@ import type {
 } from '../types/site';
 import { PERSONAL_PRESETS, THEMES } from '../data/presets';
 import { compressImageFile } from '../lib/imageUtils';
+import { polishCopyWithGemini } from '../lib/geminiClient';
 
 interface PersonalQuestionnaireProps {
   site: PersonalSiteData;
@@ -133,40 +134,51 @@ export function PersonalQuestionnaire({
 
   async function handlePolishCopy() {
     setFeedback(null);
-    if (!site.fullName.trim()) {
-      setFeedback({ type: 'err', text: 'Isi nama lengkap terlebih dahulu.' });
+    if (!site.fullName.trim() && !site.headline.trim()) {
+      setFeedback({ type: 'err', text: 'Isi nama lengkap atau kalimat utama terlebih dahulu.' });
       return;
     }
     setIsPolishing(true);
     try {
-      const resp = await fetch('/api/polish-copy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          track: 'personal',
-          name: site.fullName,
-          category: site.roleTitle,
-          headline: site.headline,
-          shortDescription: site.bio,
-          story: site.bio,
-        }),
+      const result = await polishCopyWithGemini({
+        track: 'personal',
+        name: site.fullName,
+        category: site.roleTitle,
+        headline: site.headline,
+        shortDescription: site.bio,
+        story: site.bio,
+        highlights: site.focusAreas.slice(0, 3).map((item) => ({
+          title: item.title,
+          description: item.description,
+        })),
       });
-      const payload = await resp.json().catch(() => ({}));
-      if (!resp.ok || !payload.data) {
-        throw new Error(payload.error || 'Gagal menyempurnakan narasi personal.');
-      }
+
+      const nextFocusAreas =
+        result.highlights.length > 0
+          ? [0, 1, 2].map((idx) => {
+              const prev = site.focusAreas[idx];
+              const incoming = result.highlights[idx];
+              return {
+                id: prev?.id || `fa-${idx + 1}`,
+                title: incoming?.title?.trim() || prev?.title || '',
+                description: incoming?.description?.trim() || prev?.description || '',
+              };
+            })
+          : site.focusAreas;
+
       onChange({
         ...site,
-        headline: payload.data.headline || site.headline,
-        bio: payload.data.story || payload.data.shortDescription || site.bio,
+        headline: result.headline || site.headline,
+        bio: result.story || result.shortDescription || site.bio,
+        focusAreas: nextFocusAreas,
         whatsapp: {
           ...site.whatsapp,
-          greetingMessage: payload.data.greetingMessage || site.whatsapp.greetingMessage,
+          greetingMessage: result.greetingMessage || site.whatsapp.greetingMessage,
         },
       });
       setFeedback({
         type: 'ok',
-        text: 'Headline personal, bio profesional, dan pembuka chat WhatsApp telah disempurnakan.',
+        text: 'Headline personal, bio profesional, tiga fokus layanan, dan pembuka chat WhatsApp telah dikembangkan & disempurnakan.',
       });
     } catch (err) {
       setFeedback({

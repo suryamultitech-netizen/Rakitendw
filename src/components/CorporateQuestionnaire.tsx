@@ -17,6 +17,7 @@ import type {
 } from '../types/site';
 import { CORPORATE_PRESETS, THEMES } from '../data/presets';
 import { compressImageFile } from '../lib/imageUtils';
+import { polishCopyWithGemini } from '../lib/geminiClient';
 
 interface CorporateQuestionnaireProps {
   site: CorporateSiteData;
@@ -122,36 +123,28 @@ export function CorporateQuestionnaire({
 
   async function handlePolishCopy() {
     setFeedback(null);
-    if (!site.companyName.trim()) {
-      setFeedback({ type: 'err', text: 'Isi nama perusahaan terlebih dahulu.' });
+    if (!site.companyName.trim() && !site.headline.trim()) {
+      setFeedback({ type: 'err', text: 'Isi nama perusahaan atau kalimat utama terlebih dahulu.' });
       return;
     }
     setIsPolishing(true);
     try {
-      const resp = await fetch('/api/polish-copy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          track: 'corporate',
-          name: site.companyName,
-          category: site.industry,
-          headline: site.headline,
-          shortDescription: site.subheadline,
-          story: site.about,
-        }),
+      const result = await polishCopyWithGemini({
+        track: 'corporate',
+        name: site.companyName,
+        category: site.industry,
+        headline: site.headline,
+        shortDescription: site.subheadline,
+        story: site.about,
       });
-      const payload = await resp.json().catch(() => ({}));
-      if (!resp.ok || !payload.data) {
-        throw new Error(payload.error || 'Gagal menyempurnakan kalimat perusahaan.');
-      }
       onChange({
         ...site,
-        headline: payload.data.headline || site.headline,
-        subheadline: payload.data.shortDescription || site.subheadline,
-        about: payload.data.story || site.about,
+        headline: result.headline || site.headline,
+        subheadline: result.shortDescription || site.subheadline,
+        about: result.story || site.about,
         whatsapp: {
           ...site.whatsapp,
-          greetingMessage: payload.data.greetingMessage || site.whatsapp.greetingMessage,
+          greetingMessage: result.greetingMessage || site.whatsapp.greetingMessage,
         },
       });
       setFeedback({

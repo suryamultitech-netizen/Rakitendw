@@ -13,6 +13,7 @@ import type { HighlightItem, ProductItem, ThemeId, UmkmSiteData } from '../types
 import { THEMES, UMKM_PRESETS } from '../data/presets';
 import { compressImageFile } from '../lib/imageUtils';
 import { formatRupiah } from '../lib/siteGenerator';
+import { polishCopyWithGemini } from '../lib/geminiClient';
 import { UmkmPaymentEditor } from './UmkmPaymentEditor';
 
 interface StatementsFormProps {
@@ -95,43 +96,56 @@ export function StatementsForm({
 
   async function handlePolishCopy() {
     setPolishFeedback(null);
-    if (!site.businessName.trim()) {
-      setPolishFeedback({ type: 'err', text: 'Isi nama usaha terlebih dahulu sebelum menyempurnakan kalimat.' });
+    if (!site.businessName.trim() && !site.tagline.trim()) {
+      setPolishFeedback({
+        type: 'err',
+        text: 'Isi nama usaha atau kalimat utama terlebih dahulu sebelum menyempurnakan kalimat.',
+      });
       return;
     }
 
     setIsPolishing(true);
     try {
-      const resp = await fetch('/api/polish-copy', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          track: 'umkm',
-          name: site.businessName,
-          category: site.businessCategory,
-          headline: site.tagline,
-          shortDescription: site.shortDescription,
-          story: site.story,
-        }),
+      const result = await polishCopyWithGemini({
+        track: 'umkm',
+        name: site.businessName,
+        category: site.businessCategory,
+        headline: site.tagline,
+        shortDescription: site.shortDescription,
+        story: site.story,
+        highlights: site.highlights.slice(0, 3).map((item) => ({
+          title: item.title,
+          description: item.description,
+        })),
       });
-      const payload = await resp.json().catch(() => ({}));
-      if (!resp.ok || !payload.data) {
-        throw new Error(payload.error || 'Gagal menyempurnakan kalimat.');
-      }
+
+      const nextHighlights =
+        result.highlights.length > 0
+          ? [0, 1, 2].map((idx) => {
+              const prev = site.highlights[idx];
+              const incoming = result.highlights[idx];
+              return {
+                id: prev?.id || `hl-${idx + 1}`,
+                title: incoming?.title?.trim() || prev?.title || '',
+                description: incoming?.description?.trim() || prev?.description || '',
+              };
+            })
+          : site.highlights;
 
       onChange({
         ...site,
-        tagline: payload.data.headline || payload.data.tagline || site.tagline,
-        shortDescription: payload.data.shortDescription || site.shortDescription,
-        story: payload.data.story || site.story,
+        tagline: result.headline || site.tagline,
+        shortDescription: result.shortDescription || site.shortDescription,
+        story: result.story || site.story,
+        highlights: nextHighlights,
         whatsapp: {
           ...site.whatsapp,
-          greetingMessage: payload.data.greetingMessage || site.whatsapp.greetingMessage,
+          greetingMessage: result.greetingMessage || site.whatsapp.greetingMessage,
         },
       });
       setPolishFeedback({
         type: 'ok',
-        text: 'Kalimat utama, deskripsi, cerita usaha, dan salam WhatsApp telah disempurnakan.',
+        text: 'Kalimat utama, ringkasan penawaran, cerita usaha, tiga alasan pelanggan memilih kami, dan salam WhatsApp telah dikembangkan & disempurnakan.',
       });
     } catch (err) {
       setPolishFeedback({

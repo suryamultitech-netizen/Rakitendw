@@ -11,6 +11,7 @@ import type { AnySiteData, ThemeId } from '../types/site';
 import { TRACK_BY_ID } from '../data/presets';
 import { getSiteTitle, normalizeWhatsAppNumber } from '../lib/siteGenerator';
 import { formatBytes } from '../lib/imageUtils';
+import { parsePdfWithGemini } from '../lib/geminiClient';
 
 interface PdfUploadPanelProps {
   currentSite: AnySiteData;
@@ -72,32 +73,7 @@ export function PdfUploadPanel({
 
     setIsParsing(true);
     try {
-      const formData = new FormData();
-      formData.append('track', currentSite.track);
-      formData.append('file', file);
-
-      const response = await fetch('/api/parse-pdf', {
-        method: 'POST',
-        body: formData,
-      });
-
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok || !payload.data) {
-        if (payload.error) {
-          throw new Error(payload.error);
-        }
-        if (response.status === 413) {
-          throw new Error('Ukuran file PDF terlalu besar untuk dikirim. Kompres PDF lalu coba lagi.');
-        }
-        if (response.status === 504 || response.status === 502) {
-          throw new Error(
-            'Waktu pemrosesan PDF habis atau server sedang sibuk. Silakan coba unggah ulang.'
-          );
-        }
-        throw new Error(`Gagal membaca isi dokumen PDF (kode ${response.status}).`);
-      }
-
-      const d = payload.data as Record<string, any>;
+      const d = (await parsePdfWithGemini(file, currentSite.track)) as Record<string, any>;
       const extractedWa = normalizeWhatsAppNumber(String(d.whatsappNumber ?? ''));
       const theme = resolveTheme(d.recommendedTheme, currentSite.theme);
       let nextSite: AnySiteData;

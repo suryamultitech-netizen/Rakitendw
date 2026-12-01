@@ -1,11 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import {
   AlertCircle,
+  ArrowLeft,
   Building2,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
+  CreditCard,
+  Download,
   ExternalLink,
   FileCode2,
   FolderArchive,
@@ -16,12 +20,12 @@ import {
   Loader2,
   Lock,
   MessageCircle,
+  MinusCircle,
   QrCode,
   RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
-  Wallet,
   XCircle,
 } from 'lucide-react';
 import type { AnySiteData } from '../types/site';
@@ -35,19 +39,33 @@ import {
   normalizeWhatsAppNumber,
 } from '../lib/siteGenerator';
 import { formatBytes } from '../lib/imageUtils';
+import { checkDomainAvailabilityClient, type AllowedDomainTld } from '../lib/domainChecker';
+import { verifyPaymentReceiptWithGemini } from '../lib/geminiClient';
+import { uploadZipToDriveClient } from '../lib/driveUploader';
 
 const RAKITEN_PAYMENT_WA_NUMBER = '6281230447408';
 const TARGET_DRIVE_FOLDER = 'Web studio';
 const TARGET_DRIVE_EMAIL = 'asva.multicon@gmail.com';
 const MAX_PROOF_SIZE_BYTES = 5 * 1024 * 1024;
+const REVISION_UNIT_PRICE = 100000;
 const REVISION_FEE_LABEL = 'Rp. 100,000.00';
+const RAKITEN_QRIS_IMAGE_URL = '/assets/aistudio/IMG-20261201-WA0020_7998c3d6.jpg';
+const RAKITEN_QRIS_MERCHANT = 'RAKITENDW.ID';
+const RAKITEN_QRIS_NMID = 'ID1026652600424';
+const RAKITEN_BCA_ACCOUNT_DISPLAY = '601-511-4804';
+const RAKITEN_BCA_ACCOUNT_RAW = '6015114804';
+const RAKITEN_BCA_ACCOUNT_HOLDER = 'Aris Dwi Mangesti';
 
-type PaymentChannelId = 'qris' | 'bank-transfer' | 'ewallet';
+type PaymentChannelId = 'qris' | 'bank-transfer';
 type PlanId = 'ekonomis' | 'professional';
 type BillingCycle = '1-tahun' | '3-tahun';
-type EkonomisTld = 'biz.id' | 'my.id';
-type ProfessionalTld = 'id' | 'com';
-type AllowedTld = EkonomisTld | ProfessionalTld;
+type AllowedTld = AllowedDomainTld;
+type CheckoutView = 'domain' | 'revision';
+
+interface PlanHighlight {
+  text: string;
+  excluded?: boolean;
+}
 
 interface PlanDefinition {
   id: PlanId;
@@ -57,7 +75,8 @@ interface PlanDefinition {
   price1Year: number;
   price3Year: number;
   normal3Year: number;
-  highlights: string[];
+  revisionSummary: string;
+  highlights: PlanHighlight[];
 }
 
 const PACKAGE_PLANS: readonly PlanDefinition[] = [
@@ -69,10 +88,14 @@ const PACKAGE_PLANS: readonly PlanDefinition[] = [
     price1Year: 550000,
     price3Year: 1450000,
     normal3Year: 1650000,
+    revisionSummary: 'Tidak termasuk revisi perubahan',
     highlights: [
-      'Pilihan domain resmi .biz.id atau .my.id',
-      'Paket hemat siap online untuk UMKM & usaha berkembang',
-      'Maksimal revisi 1 kali perubahan',
+      { text: 'Pilihan domain resmi .biz.id atau .my.id' },
+      { text: 'Paket hemat siap online untuk UMKM & usaha berkembang' },
+      {
+        text: 'Tidak termasuk revisi perubahan (revisi tersedia terpisah Rp. 100,000.00 / revisi)',
+        excluded: true,
+      },
     ],
   },
   {
@@ -83,10 +106,11 @@ const PACKAGE_PLANS: readonly PlanDefinition[] = [
     price1Year: 1200000,
     price3Year: 3150000,
     normal3Year: 3600000,
+    revisionSummary: 'Maksimal revisi 1 kali perubahan',
     highlights: [
-      'Pilihan domain premium .id atau .com',
-      'Ideal untuk perusahaan, brand profesional & personal',
-      'Maksimal revisi 1 kali perubahan',
+      { text: 'Pilihan domain premium .id atau .com' },
+      { text: 'Ideal untuk perusahaan, brand profesional & personal' },
+      { text: 'Maksimal revisi 1 kali perubahan' },
     ],
   },
 ];
@@ -110,7 +134,7 @@ interface UploadedPaymentProof {
   previewUrl: string;
   sizeBytes: number;
   detectedType: string;
-  verificationToken: string;
+  verifiedDestinationLabel: string;
 }
 
 interface ProofRejectionState {
@@ -127,21 +151,15 @@ const PAYMENT_CHANNELS: Array<{
 }> = [
   {
     id: 'qris',
-    label: 'QRIS (Semua Bank & E-Wallet)',
-    description: 'Scan cepat lewat Mobile Banking, GoPay, OVO, DANA, atau ShopeePay.',
+    label: `QRIS — ${RAKITEN_QRIS_MERCHANT} (Semua Bank & E-Wallet)`,
+    description: 'Scan langsung lewat Mobile Banking, GoPay, OVO, DANA, atau ShopeePay.',
     icon: QrCode,
   },
   {
     id: 'bank-transfer',
-    label: 'Transfer Bank (BCA / Mandiri / BRI / BNI)',
-    description: 'Pembayaran via transfer rekening bank resmi RakitenDW.',
+    label: `Transfer Bank BCA (${RAKITEN_BCA_ACCOUNT_DISPLAY} a.n. ${RAKITEN_BCA_ACCOUNT_HOLDER})`,
+    description: `Transfer ke rekening resmi Bank BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} atas nama ${RAKITEN_BCA_ACCOUNT_HOLDER}.`,
     icon: Building2,
-  },
-  {
-    id: 'ewallet',
-    label: 'Dompet Digital (GoPay / OVO / DANA)',
-    description: 'Kirim pembayaran praktis langsung dari akun e-wallet Anda.',
-    icon: Wallet,
   },
 ];
 
@@ -276,7 +294,9 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
   const { textFiles, assetPaths } = useMemo(() => getZipTextFiles(site), [site]);
   const siteTitle = getSiteTitle(site);
   const initialSlug = useMemo(() => slugFromSiteTitle(siteTitle), [siteTitle]);
+  const panelTopRef = useRef<HTMLDivElement>(null);
 
+  const [checkoutView, setCheckoutView] = useState<CheckoutView>('domain');
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('ekonomis');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('1-tahun');
   const [domainByPlan, setDomainByPlan] = useState<Record<PlanId, PlanDomainState>>(() => ({
@@ -292,9 +312,13 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     },
   }));
 
+  const [revisionCount, setRevisionCount] = useState<number>(1);
+  const [revisionNotes, setRevisionNotes] = useState<string>('');
+
   const [registeredWa, setRegisteredWa] = useState<string>(site.whatsapp.phoneNumber || '');
   const [customerName, setCustomerName] = useState<string>(siteTitle);
   const [selectedChannel, setSelectedChannel] = useState<PaymentChannelId>('qris');
+  const [copiedBca, setCopiedBca] = useState(false);
 
   const [paymentProof, setPaymentProof] = useState<UploadedPaymentProof | null>(null);
   const [isProcessingProof, setIsProcessingProof] = useState(false);
@@ -334,21 +358,32 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     activePlanDomain.check.status === 'taken' &&
     activePlanDomain.check.checkedDomain === fullSelectedDomain;
 
-  const activePriceAmount =
+  const activeDomainPriceAmount =
     billingCycle === '3-tahun' ? activePlanObj.price3Year : activePlanObj.price1Year;
-  const activePriceFormatted = formatRupiahExact(activePriceAmount);
+  const activeDomainPriceFormatted = formatRupiahExact(activeDomainPriceAmount);
   const activeDurationLabel = billingCycle === '3-tahun' ? '3 Tahun' : '1 Tahun';
   const activeSavingsAmount =
     billingCycle === '3-tahun' ? activePlanObj.normal3Year - activePlanObj.price3Year : 0;
 
-  const canConfirmPayment =
+  const revisionTotalAmount = revisionCount * REVISION_UNIT_PRICE;
+  const revisionTotalFormatted = formatRupiahExact(revisionTotalAmount);
+
+  const activeTotalFormatted =
+    checkoutView === 'revision' ? revisionTotalFormatted : activeDomainPriceFormatted;
+
+  const canConfirmDomainPayment =
     isWaValid &&
     isDomainValid &&
     !isSelectedDomainTaken &&
     Boolean(paymentProof) &&
     !isProcessingProof;
 
-  // Revoke object URL on unmount or when paymentProof changes
+  const canConfirmRevisionPayment =
+    isWaValid && Boolean(paymentProof) && !isProcessingProof;
+
+  const canConfirmCurrent =
+    checkoutView === 'revision' ? canConfirmRevisionPayment : canConfirmDomainPayment;
+
   useEffect(() => {
     const urlToCleanup = paymentProof?.previewUrl;
     return () => {
@@ -356,18 +391,20 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     };
   }, [paymentProof?.previewUrl]);
 
-  // Reset track-scoped state cleanly when switching tracks
   useEffect(() => {
     verifySeqRef.current += 1;
     domainCheckSeqRef.current.ekonomis += 1;
     domainCheckSeqRef.current.professional += 1;
     const nextSlug = slugFromSiteTitle(getSiteTitle(site));
+    setCheckoutView('domain');
     setRegisteredWa(site.whatsapp.phoneNumber || '');
     setCustomerName(getSiteTitle(site));
     setDomainByPlan({
       ekonomis: { name: nextSlug, tld: 'biz.id', check: { status: 'idle' } },
       professional: { name: nextSlug, tld: 'com', check: { status: 'idle' } },
     });
+    setRevisionCount(1);
+    setRevisionNotes('');
     setPaymentProof(null);
     setProofRejection(null);
     setIsProcessingProof(false);
@@ -375,7 +412,6 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     setShowCodePreview(false);
   }, [site.track]);
 
-  // Block keyboard copy / select-all only when code preview is open and focus is outside form inputs
   useEffect(() => {
     if (!showCodePreview) return;
     function handleKeyDown(e: KeyboardEvent) {
@@ -418,7 +454,7 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     return `${fullSelectedDomain} (Belum dicek)`;
   }, [fullSelectedDomain, activePlanDomain.check]);
 
-  const paymentConfirmMessage = useMemo(() => {
+  const domainPaymentConfirmMessage = useMemo(() => {
     const lines = [
       'Halo RakitenDW, saya ingin melakukan finalisasi & konfirmasi pembayaran paket website:',
       '',
@@ -426,8 +462,8 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
       `Kategori: ${trackName}`,
       `Paket Pilihan: ${activePlanObj.name} (${activeDurationLabel})`,
       `Nama Domain Pilihan: ${domainStatusSummaryText}`,
-      `Total Harga Paket: ${activePriceFormatted}`,
-      `Ketentuan Revisi: Maksimal 1 kali perubahan (revisi tambahan ${REVISION_FEE_LABEL} / revisi via Admin)`,
+      `Total Harga Paket: ${activeDomainPriceFormatted}`,
+      `Ketentuan Revisi: ${activePlanObj.revisionSummary} (revisi tambahan ${REVISION_FEE_LABEL} / revisi via Admin)`,
       `Nama File ZIP: ${expectedFilename}`,
       `File Bukti Pembayaran: ${expectedProofFilename}`,
       `Pemesan: ${customerName.trim() || siteTitle}`,
@@ -441,9 +477,10 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     siteTitle,
     trackName,
     activePlanObj.name,
+    activePlanObj.revisionSummary,
     activeDurationLabel,
     domainStatusSummaryText,
-    activePriceFormatted,
+    activeDomainPriceFormatted,
     expectedFilename,
     expectedProofFilename,
     customerName,
@@ -452,28 +489,53 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     activeChannel.label,
   ]);
 
-  const paymentWaUrl = `https://wa.me/${RAKITEN_PAYMENT_WA_NUMBER}?text=${encodeURIComponent(
-    paymentConfirmMessage
-  )}`;
-
-  const revisionWaMessage = useMemo(() => {
+  const revisionPaymentConfirmMessage = useMemo(() => {
     const lines = [
-      'Halo Admin RakitenDW, saya ingin mengajukan revisi website:',
+      'Halo Admin RakitenDW, saya ingin melakukan pembayaran Revisi Website Tambahan:',
       '',
       `Nama Website: ${siteTitle}`,
       `Kategori: ${trackName}`,
-      `Domain Pilihan: ${fullSelectedDomain || '-'}`,
+      `Domain Website: ${fullSelectedDomain || '-'}`,
+      `Layanan: Revisi Website Tambahan (${revisionCount}x Revisi × ${REVISION_FEE_LABEL})`,
+      `Total Pembayaran Revisi: ${revisionTotalFormatted}`,
+      `Catatan Revisi: ${revisionNotes.trim() || 'Akan dijelaskan langsung di chat WhatsApp'}`,
+      `Nama File ZIP: ${expectedFilename}`,
+      `File Bukti Pembayaran: ${expectedProofFilename}`,
+      `Pemesan: ${customerName.trim() || siteTitle}`,
       `Nomor WA Terdaftar: ${formattedWa || registeredWa.trim() || '-'}`,
-      `Biaya Revisi Tambahan: ${REVISION_FEE_LABEL} per revisi`,
+      `Metode Pembayaran: ${activeChannel.label}`,
       '',
-      'Mohon informasi jadwal pengerjaan untuk revisi website saya. Terima kasih.',
+      'Bukti pembayaran revisi sudah saya unggah. Mohon verifikasi agar proses revisi website saya dapat segera dikerjakan. Terima kasih.',
     ];
     return lines.join('\n');
-  }, [siteTitle, trackName, fullSelectedDomain, formattedWa, registeredWa]);
+  }, [
+    siteTitle,
+    trackName,
+    fullSelectedDomain,
+    revisionCount,
+    revisionTotalFormatted,
+    revisionNotes,
+    expectedFilename,
+    expectedProofFilename,
+    customerName,
+    formattedWa,
+    registeredWa,
+    activeChannel.label,
+  ]);
 
-  const revisionWaUrl = `https://wa.me/${RAKITEN_PAYMENT_WA_NUMBER}?text=${encodeURIComponent(
-    revisionWaMessage
+  const currentWaUrl = `https://wa.me/${RAKITEN_PAYMENT_WA_NUMBER}?text=${encodeURIComponent(
+    checkoutView === 'revision' ? revisionPaymentConfirmMessage : domainPaymentConfirmMessage
   )}`;
+
+  function switchCheckoutView(nextView: CheckoutView) {
+    verifySeqRef.current += 1;
+    setCheckoutView(nextView);
+    setPaymentProof(null);
+    setProofRejection(null);
+    setIsProcessingProof(false);
+    setDriveStatus({ state: 'idle' });
+    panelTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   function updatePlanDomainField(
     planId: PlanId,
@@ -534,49 +596,22 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     }));
 
     try {
-      const params = new URLSearchParams({ name: label, tld });
-      const resp = await fetch(`/api/check-domain?${params.toString()}`);
-      const json = (await resp.json().catch(() => ({}))) as {
-        ok?: boolean;
-        domain?: string;
-        available?: boolean;
-        source?: string;
-        suggestions?: string[];
-        error?: string;
-      };
-
+      const result = await checkDomainAvailabilityClient(label, tld);
       if (seq !== domainCheckSeqRef.current[planId]) return;
-
-      if (!resp.ok || !json.ok) {
-        setDomainByPlan((prev) => ({
-          ...prev,
-          [planId]: {
-            ...prev[planId],
-            check: {
-              status: 'error',
-              checkedDomain: targetDomain,
-              message:
-                json.error ||
-                'Gagal mengecek ketersediaan domain saat ini. Silakan coba beberapa saat lagi.',
-            },
-          },
-        }));
-        return;
-      }
 
       setDomainByPlan((prev) => ({
         ...prev,
         [planId]: {
           ...prev[planId],
           check: {
-            status: json.available ? 'available' : 'taken',
-            checkedDomain: json.domain || targetDomain,
-            source: json.source,
-            suggestions: Array.isArray(json.suggestions) ? json.suggestions : [],
+            status: result.available ? 'available' : 'taken',
+            checkedDomain: result.domain,
+            source: result.source,
+            suggestions: result.suggestions,
           },
         },
       }));
-    } catch {
+    } catch (err) {
       if (seq !== domainCheckSeqRef.current[planId]) return;
       setDomainByPlan((prev) => ({
         ...prev,
@@ -585,7 +620,10 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
           check: {
             status: 'error',
             checkedDomain: targetDomain,
-            message: 'Koneksi ke server pengecekan domain terganggu. Silakan coba lagi.',
+            message:
+              err instanceof Error
+                ? err.message
+                : 'Gagal mengecek ketersediaan domain saat ini. Silakan coba beberapa saat lagi.',
           },
         },
       }));
@@ -640,56 +678,50 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
         return;
       }
 
-      const verifyForm = new FormData();
-      verifyForm.append('paymentProof', jpegFile, expectedProofFilename);
-
-      const resp = await fetch('/api/verify-payment-proof', {
-        method: 'POST',
-        body: verifyForm,
-      });
-
-      const json = (await resp.json().catch(() => ({}))) as {
-        isPaymentReceipt?: boolean;
-        detectedType?: string;
-        reason?: string;
-        verificationToken?: string;
-        error?: string;
-      };
+      const verification = await verifyPaymentReceiptWithGemini(jpegFile);
 
       if (seq !== verifySeqRef.current) {
         URL.revokeObjectURL(previewUrl);
         return;
       }
 
-      if (!resp.ok) {
+      if (!verification.isPaymentReceipt) {
         URL.revokeObjectURL(previewUrl);
         setProofRejection({
-          title: 'Verifikasi bukti pembayaran gagal',
+          title: 'Gambar bukan resi pembayaran yang sah',
+          detectedType: verification.detectedType,
           message:
-            json.error ||
-            'Tidak dapat memeriksa gambar bukti pembayaran saat ini. Silakan ulangi upload gambar resi pembayaran Anda.',
+            verification.reason ||
+            'Gambar yang Anda unggah tidak terdeteksi sebagai resi transaksi pembayaran yang sudah berhasil. Silakan ulangi upload bukti transfer BCA atau resi QRIS yang jelas.',
         });
         return;
       }
 
-      if (!json.isPaymentReceipt || !json.verificationToken) {
+      if (!verification.destinationMatched) {
         URL.revokeObjectURL(previewUrl);
         setProofRejection({
-          title: 'Gambar bukan resi pembayaran',
-          detectedType: json.detectedType,
+          title: 'Tujuan pembayaran pada resi tidak sesuai',
+          detectedType: verification.detectedRecipient || verification.detectedType,
           message:
-            json.reason ||
-            'Gambar yang Anda unggah tidak terdeteksi sebagai resi atau bukti pembayaran yang sah. Silakan ulangi upload tangkapan layar transfer / QRIS / struk pembayaran yang jelas.',
+            verification.reason ||
+            `Tujuan pembayaran pada resi belum sesuai. Pastikan pembayaran dilakukan ke Rekening BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} atas nama ${RAKITEN_BCA_ACCOUNT_HOLDER} atau QRIS GoPay Merchant ${RAKITEN_QRIS_MERCHANT}.`,
         });
         return;
+      }
+
+      // Sync selected payment method automatically with verified receipt destination
+      if (verification.matchedChannel === 'bca') {
+        setSelectedChannel('bank-transfer');
+      } else if (verification.matchedChannel === 'qris') {
+        setSelectedChannel('qris');
       }
 
       setPaymentProof({
         file: jpegFile,
         previewUrl,
         sizeBytes: jpegFile.size,
-        detectedType: json.detectedType || 'Resi Pembayaran',
-        verificationToken: json.verificationToken,
+        detectedType: verification.detectedType || 'Resi Pembayaran',
+        verifiedDestinationLabel: verification.verifiedDestinationLabel,
       });
     } catch (err) {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
@@ -709,43 +741,38 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
   }
 
   async function handleAutoUploadToDrive() {
-    if (!canConfirmPayment || !paymentProof || driveStatus.state === 'uploading') return;
+    if (!canConfirmCurrent || !paymentProof || driveStatus.state === 'uploading') return;
     setDriveStatus({ state: 'uploading' });
 
     try {
       const zipResult = await exportSiteToZip(site, normalizedWa, siteTitle, paymentProof.file);
       const proofUploadName = zipResult.proofFilename || zipResult.filename.replace(/\.zip$/i, '.jpg');
-      const formData = new FormData();
-      formData.append('file', zipResult.blob, zipResult.filename);
-      formData.append('paymentProof', paymentProof.file, proofUploadName);
-      formData.append('proofVerificationToken', paymentProof.verificationToken);
-      formData.append('waNumber', normalizedWa);
-      formData.append('track', site.track);
-      formData.append('siteTitle', siteTitle);
-      formData.append('customerName', customerName.trim() || siteTitle);
-      formData.append('paymentMethod', activeChannel.label);
-      formData.append('selectedPlan', activePlanObj.name);
-      formData.append('billingCycle', activeDurationLabel);
-      formData.append('selectedDomain', fullSelectedDomain);
-      formData.append('totalPrice', activePriceFormatted);
 
-      const resp = await fetch('/api/upload-zip-drive', {
-        method: 'POST',
-        body: formData,
+      const uploadRes = await uploadZipToDriveClient({
+        zipBlob: zipResult.blob,
+        filename: zipResult.filename,
+        proofFilename: proofUploadName,
+        metadata: {
+          siteTitle,
+          track: site.track,
+          customerName: customerName.trim() || siteTitle,
+          waNumber: `+${normalizedWa}`,
+          paymentMethod: activeChannel.label,
+          selectedPlan:
+            checkoutView === 'revision'
+              ? `Revisi Tambahan (${revisionCount}x)`
+              : activePlanObj.name,
+          billingCycle: checkoutView === 'revision' ? 'Per Revisi' : activeDurationLabel,
+          selectedDomain: fullSelectedDomain || '-',
+          totalPrice: activeTotalFormatted,
+        },
       });
-      const json = (await resp.json().catch(() => ({}))) as {
-        ok?: boolean;
-        filename?: string;
-        proofFilename?: string;
-        folderName?: string;
-        error?: string;
-      };
 
-      if (!resp.ok || !json.ok) {
+      if (!uploadRes.ok) {
         setDriveStatus({
           state: 'error',
           message:
-            json.error ||
+            uploadRes.error ||
             `Gagal menyimpan file ZIP & bukti pembayaran ke folder ${TARGET_DRIVE_FOLDER}. Silakan coba lagi.`,
         });
         return;
@@ -753,20 +780,574 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
 
       setDriveStatus({
         state: 'uploaded',
-        filename: json.filename || zipResult.filename,
-        proofFilename: json.proofFilename || proofUploadName,
-        folderName: json.folderName || TARGET_DRIVE_FOLDER,
+        filename: uploadRes.filename,
+        proofFilename: uploadRes.proofFilename,
+        folderName: uploadRes.folderName,
       });
     } catch {
       setDriveStatus({
         state: 'error',
-        message: 'Terjadi gangguan jaringan saat mengirim file ZIP & bukti pembayaran ke Google Drive.',
+        message:
+          'Terjadi gangguan jaringan saat mengirim file ZIP & bukti pembayaran ke Google Drive.',
       });
     }
   }
 
+  const sharedPaymentSection = (
+    <>
+      {/* Data Penerima (WhatsApp Terdaftar) */}
+      <div className="p-5 rounded-xl bg-white border border-slate-200 space-y-4">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">
+            {checkoutView === 'revision'
+              ? '1. Data Pemesan & Nomor WhatsApp Terdaftar'
+              : '3. Data Pemesan & Nomor WhatsApp Terdaftar'}
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            {checkoutView === 'revision'
+              ? 'Pastikan nomor WhatsApp aktif agar Admin dapat segera menindaklanjuti revisi website Anda.'
+              : 'Pastikan nomor WhatsApp berikut aktif untuk konfirmasi domain dan pengiriman paket website Anda.'}
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          <div>
+            <label
+              htmlFor="zip-payment-wa"
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Nomor WhatsApp Terdaftar <span className="text-rose-600">*</span>
+            </label>
+            <input
+              id="zip-payment-wa"
+              type="tel"
+              value={registeredWa}
+              onChange={(e) => {
+                setRegisteredWa(e.target.value);
+                setDriveStatus({ state: 'idle' });
+              }}
+              placeholder="Contoh: 081234567890"
+              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700"
+            />
+            {isWaValid ? (
+              <p className="mt-1.5 text-xs text-teal-800">
+                Tujuan WA: <strong className="tabular-nums">{formattedWa}</strong> · File:{' '}
+                <span className="font-mono font-semibold">{expectedFilename}</span>
+              </p>
+            ) : (
+              <p className="mt-1.5 text-xs text-amber-700">
+                Masukkan nomor WhatsApp aktif (10–15 digit) untuk melanjutkan pembayaran.
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="zip-payment-name"
+              className="block text-xs font-medium text-slate-700 mb-1.5"
+            >
+              Nama Pemesan / Usaha
+            </label>
+            <input
+              id="zip-payment-name"
+              type="text"
+              value={customerName}
+              onChange={(e) => {
+                setCustomerName(e.target.value);
+                setDriveStatus({ state: 'idle' });
+              }}
+              placeholder="Nama Anda atau nama usaha"
+              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Payment Method Selection */}
+      <div className="space-y-3">
+        <h2 className="text-sm font-semibold text-slate-900">
+          {checkoutView === 'revision'
+            ? '2. Pilih Metode Pembayaran'
+            : '4. Pilih Metode Pembayaran'}
+        </h2>
+        <div className="space-y-2.5">
+          {PAYMENT_CHANNELS.map((channel) => {
+            const Icon = channel.icon;
+            const active = selectedChannel === channel.id;
+            return (
+              <button
+                key={channel.id}
+                type="button"
+                onClick={() => setSelectedChannel(channel.id)}
+                className={`w-full text-left p-3.5 rounded-xl border transition-colors flex items-start gap-3 cursor-pointer ${
+                  active
+                    ? 'bg-teal-50/70 border-teal-700 ring-1 ring-teal-700/20'
+                    : 'bg-white border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div
+                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                    active ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  <Icon className="w-4 h-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-semibold text-slate-900">{channel.label}</p>
+                  <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
+                    {channel.description}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {selectedChannel === 'qris' && (
+          <div className="p-4 sm:p-5 rounded-xl bg-sky-50/70 border border-sky-200 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-900">
+                  Scan QRIS Resmi Pembayaran
+                </p>
+                <p className="text-sm font-bold text-slate-950">
+                  {RAKITEN_QRIS_MERCHANT}{' '}
+                  <span className="text-xs font-normal font-mono text-slate-600">
+                    · NMID {RAKITEN_QRIS_NMID}
+                  </span>
+                </p>
+              </div>
+              <a
+                href={RAKITEN_QRIS_IMAGE_URL}
+                download="QRIS-RAKITENDW.ID.jpg"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-950 bg-white border border-sky-300 hover:bg-sky-100/70 rounded-lg transition-colors whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 text-sky-800" aria-hidden="true" />
+                <span>Simpan QRIS</span>
+              </a>
+            </div>
+
+            <div className="flex justify-center">
+              <div className="w-full max-w-[270px] rounded-xl overflow-hidden border border-sky-200 bg-white shadow-xs">
+                <img
+                  src={RAKITEN_QRIS_IMAGE_URL}
+                  alt={`QRIS Pembayaran ${RAKITEN_QRIS_MERCHANT}`}
+                  className="w-full h-auto block"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2.5 border-t border-sky-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-950">
+              <span>Nominal yang dibayar</span>
+              <strong className="font-bold tabular-nums">{activeTotalFormatted}</strong>
+            </div>
+          </div>
+        )}
+
+        {selectedChannel === 'bank-transfer' && (
+          <div className="p-4 rounded-xl bg-sky-50/80 border border-sky-200 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-900">
+                  Rekening Tujuan Transfer Bank BCA
+                </p>
+                <p className="text-lg font-extrabold font-mono text-slate-950 tabular-nums tracking-tight">
+                  {RAKITEN_BCA_ACCOUNT_DISPLAY}
+                </p>
+                <p className="text-xs font-semibold text-slate-800">
+                  a.n. {RAKITEN_BCA_ACCOUNT_HOLDER}
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (navigator.clipboard?.writeText) {
+                    void navigator.clipboard.writeText(RAKITEN_BCA_ACCOUNT_RAW);
+                  }
+                  setCopiedBca(true);
+                  window.setTimeout(() => setCopiedBca(false), 2000);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-950 bg-white border border-sky-300 hover:bg-sky-100/70 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {copiedBca ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                    <span>Tersalin</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5 text-sky-800" aria-hidden="true" />
+                    <span>Salin Nomor</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            <div className="pt-2 border-t border-sky-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-950">
+              <span>Nominal yang ditransfer</span>
+              <strong className="font-bold tabular-nums">{activeTotalFormatted}</strong>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Required Payment Proof Upload Field */}
+      <div className="p-5 rounded-xl bg-white border border-slate-200 space-y-3.5">
+        <div>
+          <h2 className="text-sm font-semibold text-slate-900">
+            {checkoutView === 'revision'
+              ? '3. Upload Bukti Pembayaran Revisi'
+              : '5. Upload Bukti Pembayaran'}{' '}
+            <span className="text-rose-600">*</span>
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
+            Unggah tangkapan layar atau foto struk transfer sebesar{' '}
+            <strong className="text-slate-800 tabular-nums">{activeTotalFormatted}</strong> (maks. 5
+            MB). Bukti transfer disimpan dalam format <strong>JPG</strong> bernama{' '}
+            <span className="font-mono font-semibold text-slate-700">{expectedProofFilename}</span>{' '}
+            di dalam satu paket website Anda.
+          </p>
+        </div>
+
+        <input
+          ref={proofInputRef}
+          id="zip-payment-proof"
+          type="file"
+          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+          onChange={handleProofFileChange}
+          className="hidden"
+          aria-label="Upload bukti pembayaran"
+        />
+
+        {paymentProof ? (
+          <div className="p-3 rounded-xl bg-teal-50/45 border border-teal-200 flex flex-wrap sm:flex-nowrap items-center gap-3.5">
+            <div className="w-20 h-20 rounded-lg overflow-hidden border border-slate-200 bg-white shrink-0">
+              <img
+                src={paymentProof.previewUrl}
+                alt="Pratinjau bukti pembayaran"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div className="min-w-0 flex-1 space-y-1">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
+                <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+                <span>Resi terverifikasi ({paymentProof.detectedType})</span>
+              </div>
+              {paymentProof.verifiedDestinationLabel && (
+                <p className="text-[11px] font-semibold text-emerald-800">
+                  Tujuan sesuai: {paymentProof.verifiedDestinationLabel}
+                </p>
+              )}
+              <p className="text-xs font-mono font-semibold text-slate-800 truncate">
+                {expectedProofFilename}
+              </p>
+              <p className="text-[11px] text-slate-500 tabular-nums">
+                Format JPG (ikut dikemas di dalam file ZIP) · {formatBytes(paymentProof.sizeBytes)}
+              </p>
+              <div className="pt-1 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={isProcessingProof}
+                  onClick={() => proofInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
+                >
+                  <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Ganti Bukti</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    verifySeqRef.current += 1;
+                    setPaymentProof(null);
+                    setProofRejection(null);
+                    setDriveStatus({ state: 'idle' });
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:text-rose-700 hover:border-rose-200 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Hapus</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={isProcessingProof}
+            onClick={() => proofInputRef.current?.click()}
+            className="w-full p-5 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 hover:border-teal-700 hover:bg-teal-50/35 transition-colors flex flex-col items-center justify-center text-center gap-2 cursor-pointer disabled:opacity-60"
+          >
+            <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-teal-700">
+              {isProcessingProof ? (
+                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+              ) : (
+                <ImagePlus className="w-5 h-5" aria-hidden="true" />
+              )}
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs sm:text-sm font-semibold text-slate-900">
+                {isProcessingProof
+                  ? 'Memeriksa resi & tujuan pembayaran...'
+                  : 'Pilih Gambar Resi Pembayaran'}
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {isProcessingProof
+                  ? `Mengecek kesesuaian BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} (${RAKITEN_BCA_ACCOUNT_HOLDER}) atau QRIS ${RAKITEN_QRIS_MERCHANT}`
+                  : `Wajib terlihat tujuan BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} a.n. ${RAKITEN_BCA_ACCOUNT_HOLDER} atau QRIS ${RAKITEN_QRIS_MERCHANT}`}
+              </p>
+            </div>
+          </button>
+        )}
+
+        {proofRejection && (
+          <div
+            role="alert"
+            className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-2.5 text-xs text-rose-900"
+          >
+            <div className="flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+              <div className="space-y-1 min-w-0">
+                <p className="font-semibold text-rose-950">
+                  {proofRejection.title}
+                  {proofRejection.detectedType ? ` (Terdeteksi: ${proofRejection.detectedType})` : ''}
+                </p>
+                <p className="leading-relaxed text-rose-800">{proofRejection.message}</p>
+                <p className="text-rose-900 font-medium">
+                  Silakan ulangi upload dengan foto atau tangkapan layar resi transfer, QRIS, atau
+                  struk e-wallet yang sudah berhasil dibayar.
+                </p>
+              </div>
+            </div>
+            <div className="pl-6">
+              <button
+                type="button"
+                disabled={isProcessingProof}
+                onClick={() => proofInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Ulangi Upload Resi Pembayaran</span>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* WhatsApp Confirmation CTA */}
+      <div className="space-y-3">
+        {canConfirmCurrent ? (
+          <a
+            href={currentWaUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => {
+              void handleAutoUploadToDrive();
+            }}
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors"
+          >
+            {driveStatus.state === 'uploading' ? (
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+            ) : (
+              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {driveStatus.state === 'uploading'
+                ? 'Menyimpan Berkas & Bukti Pembayaran...'
+                : checkoutView === 'revision'
+                  ? 'Konfirmasi Pembayaran Revisi ke Admin via WhatsApp'
+                  : 'Konfirmasi Finalisasi & Pembayaran via WhatsApp'}
+            </span>
+            <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          </a>
+        ) : (
+          <button
+            type="button"
+            disabled
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-slate-400 rounded-xl cursor-not-allowed"
+          >
+            {isProcessingProof ? (
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+            ) : (
+              <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+            )}
+            <span>
+              {checkoutView === 'domain' && !isDomainValid
+                ? 'Isi Nama Domain yang Valid Terlebih Dahulu'
+                : checkoutView === 'domain' && isSelectedDomainTaken
+                  ? 'Domain Sudah Terdaftar — Pilih Nama Domain Lain'
+                  : !isWaValid
+                    ? 'Isi Nomor WhatsApp Terdaftar Terlebih Dahulu'
+                    : isProcessingProof
+                      ? 'Memeriksa Resi Pembayaran...'
+                      : 'Unggah Resi Pembayaran Terlebih Dahulu'}
+            </span>
+          </button>
+        )}
+
+        {driveStatus.state === 'uploaded' && (
+          <div className="p-4 rounded-xl bg-teal-50 border border-teal-200 flex items-start gap-3">
+            <CheckCircle2 className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="text-xs text-teal-950 space-y-1 leading-relaxed">
+              <p className="font-semibold">
+                {checkoutView === 'revision'
+                  ? `Berkas revisi & bukti pembayaran JPG tersimpan di Google Drive (${driveStatus.folderName})`
+                  : `Paket website (termasuk bukti transfer JPG) tersimpan di Google Drive (${driveStatus.folderName})`}
+              </p>
+              <p className="font-mono text-[11px] text-teal-900">
+                File Paket: {driveStatus.filename}
+                <br />
+                Bukti transfer di dalam paket: {driveStatus.proofFilename}
+              </p>
+              <p>
+                Konfirmasi pembayaran dibuka di WhatsApp Admin. Setelah pembayaran terverifikasi,{' '}
+                {checkoutView === 'revision'
+                  ? 'permintaan revisi website Anda akan segera diproses oleh Admin melalui nomor WhatsApp terdaftar '
+                  : `aktivasi domain ${fullSelectedDomain} dan paket website Anda akan segera diproses melalui nomor WhatsApp terdaftar `}
+                <strong className="tabular-nums">{formattedWa}</strong>.
+              </p>
+            </div>
+          </div>
+        )}
+
+        {driveStatus.state === 'error' && (
+          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3">
+            <AlertCircle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="text-xs text-amber-950 space-y-1 leading-relaxed">
+              <p className="font-semibold">
+                Penyimpanan otomatis ke Google Drive ({TARGET_DRIVE_FOLDER}) belum aktif
+              </p>
+              <p>{driveStatus.message}</p>
+            </div>
+          </div>
+        )}
+
+        <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
+          <ShieldCheck className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
+          <span>
+            Tanpa perlu login Google — berkas website &amp; gambar bukti pembayaran langsung
+            tersimpan di folder {TARGET_DRIVE_FOLDER} ({TARGET_DRIVE_EMAIL}) setelah pembayaran
+            dikonfirmasi.
+          </span>
+        </p>
+      </div>
+    </>
+  );
+
+  // Revision Payment Screen (Exact same payment menu as Domain Payment)
+  if (checkoutView === 'revision') {
+    return (
+      <div ref={panelTopRef} className="space-y-6">
+        <div className="flex items-center justify-between gap-3">
+          <button
+            type="button"
+            onClick={() => switchCheckoutView('domain')}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950 transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Kembali ke Pendaftaran Domain</span>
+          </button>
+          <span className="text-xs font-semibold text-teal-800">Pembayaran Revisi Tambahan</span>
+        </div>
+
+        <div>
+          <p className="text-xs font-medium text-teal-800">
+            Layanan Revisi Website · Jalur {trackName}
+          </p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+            Pembayaran Revisi Website Tambahan
+          </h1>
+          <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
+            Lengkapi data pemesan, pilih metode pembayaran, dan unggah bukti pembayaran revisi
+            sebesar <strong>{REVISION_FEE_LABEL}</strong> per revisi agar Admin segera memproses
+            perubahan website Anda.
+          </p>
+        </div>
+
+        {/* Ringkasan Revisi Tambahan */}
+        <div className="p-4 sm:p-5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-emerald-950">Ringkasan Pembayaran Revisi</h2>
+            <span className="text-xs font-semibold text-emerald-800">
+              {REVISION_FEE_LABEL} / revisi
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label
+                htmlFor="revision-count-select"
+                className="block text-[11px] font-medium text-emerald-950 mb-1"
+              >
+                Jumlah Revisi
+              </label>
+              <select
+                id="revision-count-select"
+                value={revisionCount}
+                onChange={(e) => setRevisionCount(Number(e.target.value) || 1)}
+                className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-emerald-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700 cursor-pointer"
+              >
+                {[1, 2, 3, 4, 5].map((count) => (
+                  <option key={count} value={count}>
+                    {count}x Revisi ({formatRupiahExact(count * REVISION_UNIT_PRICE)})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <p className="text-[11px] font-medium text-emerald-950 mb-1">Domain Website</p>
+              <div className="px-3 py-2 text-xs font-mono font-semibold rounded-lg border border-emerald-200 bg-white/80 text-slate-800 truncate">
+                {fullSelectedDomain || siteTitle}
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label
+              htmlFor="revision-notes-input"
+              className="block text-[11px] font-medium text-emerald-950 mb-1"
+            >
+              Catatan Perubahan yang Diinginkan (Opsional)
+            </label>
+            <textarea
+              id="revision-notes-input"
+              rows={2}
+              value={revisionNotes}
+              onChange={(e) => setRevisionNotes(e.target.value)}
+              placeholder="Contoh: Ubah foto banner utama, tambah 2 produk baru, dan perbarui jam operasional"
+              className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700 resize-none"
+            />
+          </div>
+
+          <dl className="space-y-1.5 text-xs text-emerald-950 pt-2 border-t border-emerald-200/90">
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-emerald-900/80">Website</dt>
+              <dd className="font-semibold text-right truncate max-w-[220px]">{siteTitle}</dd>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-emerald-900/80">Rincian Biaya</dt>
+              <dd className="font-medium text-right tabular-nums">
+                {revisionCount} × {REVISION_FEE_LABEL}
+              </dd>
+            </div>
+            <div className="pt-1.5 flex items-center justify-between gap-2">
+              <dt className="font-semibold text-emerald-950">Total Pembayaran Revisi</dt>
+              <dd className="text-base font-extrabold text-emerald-950 tabular-nums">
+                {revisionTotalFormatted}
+              </dd>
+            </div>
+          </dl>
+        </div>
+
+        {/* Same Payment Menu as Domain Payment */}
+        {sharedPaymentSection}
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6">
+    <div ref={panelTopRef} className="space-y-6">
       {/* Header */}
       <div>
         <p className="text-xs font-medium text-teal-800">Finalisasi Jalur {trackName}</p>
@@ -923,12 +1504,22 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
               {/* Plan Feature List */}
               <ul className="space-y-1.5 text-xs text-slate-700">
                 {plan.highlights.map((item) => (
-                  <li key={item} className="flex items-start gap-2">
-                    <CheckCircle2
-                      className="w-3.5 h-3.5 text-teal-700 shrink-0 mt-0.5"
-                      aria-hidden="true"
-                    />
-                    <span>{item}</span>
+                  <li
+                    key={item.text}
+                    className={`flex items-start gap-2 ${item.excluded ? 'text-slate-500' : ''}`}
+                  >
+                    {item.excluded ? (
+                      <MinusCircle
+                        className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <CheckCircle2
+                        className="w-3.5 h-3.5 text-teal-700 shrink-0 mt-0.5"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span>{item.text}</span>
                   </li>
                 ))}
               </ul>
@@ -1094,52 +1685,10 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
         })}
       </div>
 
-      {/* Step 3: Layanan Revisi Website Tambahan (Langsung Hubungi Admin) */}
-      <div className="p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-teal-700 shrink-0">
-              <Headphones className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">
-                Pilihan Revisi Website Tambahan
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
-                Setiap paket sudah termasuk <strong>maksimal revisi 1 kali perubahan</strong>. Jika
-                membutuhkan revisi tambahan di luar kuota paket, silakan langsung hubungi Admin
-                RakitenDW.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2.5 border-t border-slate-200/80">
-          <div>
-            <p className="text-[11px] text-slate-500">Biaya per revisi website</p>
-            <p className="text-base font-bold text-slate-950 tabular-nums">
-              {REVISION_FEE_LABEL}{' '}
-              <span className="text-xs font-normal text-slate-600">/ revisi</span>
-            </p>
-          </div>
-
-          <a
-            href={revisionWaUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-teal-900 bg-white border border-teal-700/40 hover:bg-teal-50 rounded-lg transition-colors whitespace-nowrap"
-          >
-            <MessageCircle className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
-            <span>Hubungi Admin untuk Revisi</span>
-            <ExternalLink className="w-3 h-3 text-teal-700" aria-hidden="true" />
-          </a>
-        </div>
-      </div>
-
-      {/* Ringkasan Finalisasi Pilihan User */}
+      {/* Ringkasan Finalisasi Pendaftaran Domain */}
       <div className="p-4 sm:p-5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-emerald-950">Ringkasan Finalisasi Anda</h2>
+          <h2 className="text-sm font-bold text-emerald-950">Ringkasan Pendaftaran Domain</h2>
           <span className="text-xs font-semibold text-emerald-800">{activeDurationLabel}</span>
         </div>
 
@@ -1156,7 +1705,7 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
           </div>
           <div className="flex items-center justify-between gap-2">
             <dt className="text-emerald-900/80">Kuota Revisi Paket</dt>
-            <dd className="font-medium text-right">Maksimal 1 kali perubahan</dd>
+            <dd className="font-medium text-right">{activePlanObj.revisionSummary}</dd>
           </div>
           <div className="flex items-center justify-between gap-2">
             <dt className="text-emerald-900/80">Berkas Website</dt>
@@ -1167,7 +1716,7 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
           <div className="pt-2 border-t border-emerald-200/90 flex items-center justify-between gap-2">
             <dt className="font-semibold text-emerald-950">Total Pembayaran</dt>
             <dd className="text-base font-extrabold text-emerald-950 tabular-nums">
-              {activePriceFormatted}
+              {activeDomainPriceFormatted}
             </dd>
           </div>
           {activeSavingsAmount > 0 && (
@@ -1178,335 +1727,48 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
         </dl>
       </div>
 
-      {/* Data Penerima (WhatsApp Terdaftar) */}
-      <div className="p-5 rounded-xl bg-white border border-slate-200 space-y-4">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-900">
-            3. Data Pemesan &amp; Nomor WhatsApp Terdaftar
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Pastikan nomor WhatsApp berikut aktif untuk konfirmasi domain dan pengiriman paket
-            website Anda.
-          </p>
-        </div>
+      {/* Domain Registration Payment Menu (Steps 3, 4, 5 + Confirm WA) */}
+      {sharedPaymentSection}
 
-        <div className="space-y-3">
-          <div>
-            <label
-              htmlFor="zip-payment-wa"
-              className="block text-xs font-medium text-slate-700 mb-1.5"
+      {/* Revisi Tambahan — Placed AFTER Pendaftaran Domain, Opens Same Payment Menu */}
+      <div className="pt-5 border-t border-slate-200 space-y-3">
+        <div className="p-4 sm:p-5 rounded-xl bg-slate-50 border border-slate-200 space-y-3.5">
+          <div className="flex items-start gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-teal-700 shrink-0">
+              <Headphones className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                Pilihan Revisi Website Tambahan
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
+                <strong>Paket Ekonomis</strong> tidak termasuk revisi perubahan, sedangkan{' '}
+                <strong>Paket Professional</strong> termasuk maksimal 1 kali perubahan. Untuk
+                pengajuan revisi tambahan, langsung hubungi Admin melalui menu pembayaran berikut
+                dengan biaya <strong>{REVISION_FEE_LABEL}</strong> per revisi.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/80">
+            <div>
+              <p className="text-[11px] text-slate-500">Biaya per revisi website</p>
+              <p className="text-base font-bold text-slate-950 tabular-nums">
+                {REVISION_FEE_LABEL}{' '}
+                <span className="text-xs font-normal text-slate-600">/ revisi</span>
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => switchCheckoutView('revision')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
-              Nomor WhatsApp Terdaftar <span className="text-rose-600">*</span>
-            </label>
-            <input
-              id="zip-payment-wa"
-              type="tel"
-              value={registeredWa}
-              onChange={(e) => {
-                setRegisteredWa(e.target.value);
-                setDriveStatus({ state: 'idle' });
-              }}
-              placeholder="Contoh: 081234567890"
-              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700"
-            />
-            {isWaValid ? (
-              <p className="mt-1.5 text-xs text-teal-800">
-                Tujuan WA: <strong className="tabular-nums">{formattedWa}</strong> · File:{' '}
-                <span className="font-mono font-semibold">{expectedFilename}</span>
-              </p>
-            ) : (
-              <p className="mt-1.5 text-xs text-amber-700">
-                Masukkan nomor WhatsApp aktif (10–15 digit) untuk proses finalisasi.
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="zip-payment-name"
-              className="block text-xs font-medium text-slate-700 mb-1.5"
-            >
-              Nama Pemesan / Usaha
-            </label>
-            <input
-              id="zip-payment-name"
-              type="text"
-              value={customerName}
-              onChange={(e) => {
-                setCustomerName(e.target.value);
-                setDriveStatus({ state: 'idle' });
-              }}
-              placeholder="Nama Anda atau nama usaha"
-              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700"
-            />
+              <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Revisi Tambahan &amp; Pembayaran</span>
+            </button>
           </div>
         </div>
-      </div>
-
-      {/* Payment Method Selection */}
-      <div className="space-y-3">
-        <h2 className="text-sm font-semibold text-slate-900">4. Pilih Metode Pembayaran</h2>
-        <div className="space-y-2.5">
-          {PAYMENT_CHANNELS.map((channel) => {
-            const Icon = channel.icon;
-            const active = selectedChannel === channel.id;
-            return (
-              <button
-                key={channel.id}
-                type="button"
-                onClick={() => setSelectedChannel(channel.id)}
-                className={`w-full text-left p-3.5 rounded-xl border transition-colors flex items-start gap-3 cursor-pointer ${
-                  active
-                    ? 'bg-teal-50/70 border-teal-700 ring-1 ring-teal-700/20'
-                    : 'bg-white border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div
-                  className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                    active ? 'bg-teal-700 text-white' : 'bg-slate-100 text-slate-600'
-                  }`}
-                >
-                  <Icon className="w-4 h-4" aria-hidden="true" />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-sm font-semibold text-slate-900">{channel.label}</p>
-                  <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
-                    {channel.description}
-                  </p>
-                </div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Required Payment Proof Upload Field */}
-      <div className="p-5 rounded-xl bg-white border border-slate-200 space-y-3.5">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-900">
-            5. Upload Bukti Pembayaran <span className="text-rose-600">*</span>
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
-            Unggah tangkapan layar atau foto struk transfer sebesar{' '}
-            <strong className="text-slate-800 tabular-nums">{activePriceFormatted}</strong> (maks. 5
-            MB). Bukti transfer disimpan dalam format <strong>JPG</strong> bernama{' '}
-            <span className="font-mono font-semibold text-slate-700">{expectedProofFilename}</span>{' '}
-            di dalam satu paket website Anda.
-          </p>
-        </div>
-
-        <input
-          ref={proofInputRef}
-          id="zip-payment-proof"
-          type="file"
-          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
-          onChange={handleProofFileChange}
-          className="hidden"
-          aria-label="Upload bukti pembayaran"
-        />
-
-        {paymentProof ? (
-          <div className="p-3 rounded-xl bg-teal-50/45 border border-teal-200 flex flex-wrap sm:flex-nowrap items-center gap-3.5">
-            <div className="w-20 h-20 rounded-lg overflow-hidden border border-slate-200 bg-white shrink-0">
-              <img
-                src={paymentProof.previewUrl}
-                alt="Pratinjau bukti pembayaran"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
-                <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
-                <span>Resi pembayaran terverifikasi ({paymentProof.detectedType})</span>
-              </div>
-              <p className="text-xs font-mono font-semibold text-slate-800 truncate">
-                {expectedProofFilename}
-              </p>
-              <p className="text-[11px] text-slate-500 tabular-nums">
-                Format JPG (ikut dikemas di dalam file ZIP) · {formatBytes(paymentProof.sizeBytes)}
-              </p>
-              <div className="pt-1 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={isProcessingProof}
-                  onClick={() => proofInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
-                >
-                  <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Ganti Bukti</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    verifySeqRef.current += 1;
-                    setPaymentProof(null);
-                    setProofRejection(null);
-                    setDriveStatus({ state: 'idle' });
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:text-rose-700 hover:border-rose-200 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Hapus</span>
-                </button>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            disabled={isProcessingProof}
-            onClick={() => proofInputRef.current?.click()}
-            className="w-full p-5 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 hover:border-teal-700 hover:bg-teal-50/35 transition-colors flex flex-col items-center justify-center text-center gap-2 cursor-pointer disabled:opacity-60"
-          >
-            <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-teal-700">
-              {isProcessingProof ? (
-                <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
-              ) : (
-                <ImagePlus className="w-5 h-5" aria-hidden="true" />
-              )}
-            </div>
-            <div className="space-y-0.5">
-              <p className="text-xs sm:text-sm font-semibold text-slate-900">
-                {isProcessingProof
-                  ? 'Memeriksa gambar resi pembayaran...'
-                  : 'Pilih Gambar Resi Pembayaran'}
-              </p>
-              <p className="text-[11px] text-slate-500">
-                {isProcessingProof
-                  ? 'Sistem sedang mengecek keaslian bukti transfer / struk pembayaran Anda'
-                  : 'JPG, PNG, atau WebP · Maksimal 5 MB · Wajib berupa resi pembayaran yang jelas'}
-              </p>
-            </div>
-          </button>
-        )}
-
-        {proofRejection && (
-          <div
-            role="alert"
-            className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-2.5 text-xs text-rose-900"
-          >
-            <div className="flex items-start gap-2.5">
-              <AlertCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
-              <div className="space-y-1 min-w-0">
-                <p className="font-semibold text-rose-950">
-                  {proofRejection.title}
-                  {proofRejection.detectedType ? ` (Terdeteksi: ${proofRejection.detectedType})` : ''}
-                </p>
-                <p className="leading-relaxed text-rose-800">{proofRejection.message}</p>
-                <p className="text-rose-900 font-medium">
-                  Silakan ulangi upload dengan foto atau tangkapan layar resi transfer, QRIS, atau
-                  struk e-wallet yang sudah berhasil dibayar.
-                </p>
-              </div>
-            </div>
-            <div className="pl-6">
-              <button
-                type="button"
-                disabled={isProcessingProof}
-                onClick={() => proofInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
-              >
-                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Ulangi Upload Resi Pembayaran</span>
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* WhatsApp Confirmation CTA */}
-      <div className="space-y-3">
-        {canConfirmPayment ? (
-          <a
-            href={paymentWaUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={() => {
-              void handleAutoUploadToDrive();
-            }}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors"
-          >
-            {driveStatus.state === 'uploading' ? (
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-            ) : (
-              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-            )}
-            <span>
-              {driveStatus.state === 'uploading'
-                ? 'Menyimpan Paket Finalisasi & Bukti Pembayaran...'
-                : 'Konfirmasi Finalisasi & Pembayaran via WhatsApp'}
-            </span>
-            <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          </a>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-slate-400 rounded-xl cursor-not-allowed"
-          >
-            {isProcessingProof ? (
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
-            ) : (
-              <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
-            )}
-            <span>
-              {!isDomainValid
-                ? 'Isi Nama Domain yang Valid Terlebih Dahulu'
-                : isSelectedDomainTaken
-                  ? 'Domain Sudah Terdaftar — Pilih Nama Domain Lain'
-                  : !isWaValid
-                    ? 'Isi Nomor WhatsApp Terdaftar Terlebih Dahulu'
-                    : isProcessingProof
-                      ? 'Memeriksa Resi Pembayaran...'
-                      : 'Unggah Resi Pembayaran Terlebih Dahulu'}
-            </span>
-          </button>
-        )}
-
-        {driveStatus.state === 'uploaded' && (
-          <div className="p-4 rounded-xl bg-teal-50 border border-teal-200 flex items-start gap-3">
-            <CheckCircle2 className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="text-xs text-teal-950 space-y-1 leading-relaxed">
-              <p className="font-semibold">
-                Paket website (termasuk bukti transfer JPG) tersimpan di Google Drive (
-                {driveStatus.folderName})
-              </p>
-              <p className="font-mono text-[11px] text-teal-900">
-                File Paket: {driveStatus.filename}
-                <br />
-                Bukti transfer di dalam paket: {driveStatus.proofFilename}
-              </p>
-              <p>
-                Konfirmasi pembayaran dibuka di WhatsApp. Setelah pembayaran terverifikasi, aktivasi
-                domain <strong className="font-mono">{fullSelectedDomain}</strong> dan paket website
-                Anda akan segera diproses melalui nomor WhatsApp terdaftar{' '}
-                <strong className="tabular-nums">{formattedWa}</strong>.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {driveStatus.state === 'error' && (
-          <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
-            <div className="text-xs text-amber-950 space-y-1 leading-relaxed">
-              <p className="font-semibold">
-                Penyimpanan otomatis ke Google Drive ({TARGET_DRIVE_FOLDER}) belum aktif
-              </p>
-              <p>{driveStatus.message}</p>
-            </div>
-          </div>
-        )}
-
-        <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
-          <ShieldCheck className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
-          <span>
-            Tanpa perlu login Google — berkas website &amp; gambar bukti pembayaran langsung
-            tersimpan di folder {TARGET_DRIVE_FOLDER} ({TARGET_DRIVE_EMAIL}) setelah pembayaran
-            dikonfirmasi.
-          </span>
-        </p>
       </div>
 
       {/* Collapsible Anti-Copy Structure Preview */}
