@@ -52,6 +52,11 @@ async function readJsonResponse<T>(resp: Response, fallbackError: string): Promi
   }
 
   if (!resp.ok) {
+    if (resp.status === 413) {
+      throw new Error(
+        'Ukuran berkas melebihi batas unggah server (maksimal sekitar 4,5 MB pada hosting serverless). Silakan kompres ukuran file lalu coba lagi.'
+      );
+    }
     const serverMsg =
       parsed && typeof parsed.error === 'string' && parsed.error.trim()
         ? parsed.error.trim()
