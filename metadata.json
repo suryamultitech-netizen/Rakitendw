@@ -1,0 +1,6 @@
+{
+  "name": "RakitWeb UMKM",
+  "description": "Aplikasi pembuat website siap pakai untuk UMKM dari isian pernyataan atau dokumen PDF, menghasilkan paket ZIP web elegan yang terhubung langsung ke pemesanan WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

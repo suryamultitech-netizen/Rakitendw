@@ -1,0 +1,123 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Harmonize brand cobalt blue palette directly from the RakitenDW logo (#1B5DA8) */
+  --color-teal-50: #eff6ff;
+  --color-teal-100: #dbeafe;
+  --color-teal-200: #bfdbfe;
+  --color-teal-300: #93c5fd;
+  --color-teal-400: #3b82f6;
+  --color-teal-500: #2563eb;
+  --color-teal-600: #1d4ed8;
+  --color-teal-700: #1b5da8;
+  --color-teal-800: #154a8a;
+  --color-teal-900: #10386b;
+  --color-teal-950: #0b254a;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #f6f8fb;
+  }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #94a3b8;
+    opacity: 1;
+  }
+
+  input[data-sample="true"],
+  textarea[data-sample="true"] {
+    color: #94a3b8 !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='58' height='20' viewBox='0 0 58 20'%3E%3Ctext x='0' y='14.5' fill='%2394a3b8' font-family='Plus Jakarta Sans,system-ui,-apple-system,sans-serif' font-size='14' font-weight='400'%3EContoh:%3C/text%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+  }
+
+  input[data-sample="true"].text-xs,
+  textarea[data-sample="true"].text-xs {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='18' viewBox='0 0 50 18'%3E%3Ctext x='0' y='13' fill='%2394a3b8' font-family='Plus Jakarta Sans,system-ui,-apple-system,sans-serif' font-size='12' font-weight='400'%3EContoh:%3C/text%3E%3C/svg%3E");
+  }
+
+  input[data-sample="true"] {
+    background-position: 14px center;
+    padding-left: 4.35rem !important;
+  }
+
+  input[data-sample="true"].text-xs {
+    background-position: 12px center;
+    padding-left: 3.85rem !important;
+  }
+
+  textarea[data-sample="true"] {
+    background-position: 14px 10px;
+    padding-top: 2rem !important;
+  }
+
+  textarea[data-sample="true"].text-xs {
+    background-position: 12px 8px;
+    padding-top: 1.75rem !important;
+  }
+
+  input[data-sample="true"]:focus,
+  textarea[data-sample="true"]:focus {
+    color: #64748b !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='58' height='20' viewBox='0 0 58 20'%3E%3Ctext x='0' y='14.5' fill='%2364748b' font-family='Plus Jakarta Sans,system-ui,-apple-system,sans-serif' font-size='14' font-weight='400'%3EContoh:%3C/text%3E%3C/svg%3E");
+  }
+
+  input[data-sample="true"].text-xs:focus,
+  textarea[data-sample="true"].text-xs:focus {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='50' height='18' viewBox='0 0 50 18'%3E%3Ctext x='0' y='13' fill='%2364748b' font-family='Plus Jakarta Sans,system-ui,-apple-system,sans-serif' font-size='12' font-weight='400'%3EContoh:%3C/text%3E%3C/svg%3E");
+  }
+}
+
+.studio-grid-bg {
+  background-color: #f6f8fb;
+  background-image:
+    radial-gradient(ellipse 65% 55% at 0% 0%, rgba(27, 93, 168, 0.09) 0%, transparent 65%),
+    radial-gradient(ellipse 55% 50% at 100% 100%, rgba(241, 106, 27, 0.085) 0%, transparent 60%),
+    radial-gradient(rgba(11, 18, 32, 0.075) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 22px 22px;
+}
+
+.preview-canvas-grid {
+  background-color: #e9eef5;
+  background-image:
+    radial-gradient(ellipse 60% 45% at 100% 0%, rgba(27, 93, 168, 0.08) 0%, transparent 60%),
+    radial-gradient(rgba(11, 18, 32, 0.08) 1px, transparent 1px);
+  background-size: 100% 100%, 18px 18px;
+}
+
+.brand-accent-bar {
+  background: linear-gradient(90deg, #1b5da8 0%, #2563eb 58%, #f16a1b 100%);
+}
+
+.brand-text-gradient {
+  background: linear-gradient(110deg, #1b5da8 0%, #1d4ed8 48%, #f16a1b 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
