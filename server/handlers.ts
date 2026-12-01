@@ -11,7 +11,7 @@ import {
 import type { WebsiteTrack } from '../src/types/site.ts';
 
 const TARGET_DRIVE_FOLDER = 'Web studio';
-const TARGET_DRIVE_OWNER = 'asva.multicon@gmail.com';
+const TARGET_DRIVE_OWNER = 'rakitendw@gmail.com';
 const MAX_ZIP_BYTES = 35 * 1024 * 1024;
 const VALID_TRACKS: ReadonlySet<WebsiteTrack> = new Set(['umkm', 'corporate', 'personal']);
 
@@ -194,6 +194,7 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
     base64Data: file.buffer.toString('base64'),
     metadata: {
       ...metadata,
+      targetDriveOwner: TARGET_DRIVE_OWNER,
       zipFilename: filename,
       proofFilename,
     },
@@ -212,22 +213,25 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
     });
 
     const rawText = await resp.text();
-    let parsed: { ok?: boolean; fileUrl?: string; error?: string } = {};
+    let parsed: { ok?: boolean; fileUrl?: string; error?: string } | null = null;
     try {
       parsed = JSON.parse(rawText) as { ok?: boolean; fileUrl?: string; error?: string };
     } catch {
-      // Non-JSON response
+      parsed = null;
     }
 
-    if (!resp.ok || parsed.ok === false) {
+    if (!resp.ok || !parsed || parsed.ok !== true) {
+      const looksLikeHtml = /^\s*<!doctype html|^\s*<html/i.test(rawText);
+      const fallbackError = looksLikeHtml
+        ? `Webhook Google Apps Script (${TARGET_DRIVE_OWNER}) mengembalikan halaman HTML bukan JSON. Pastikan Anda menggunakan URL /exec terbaru dan menyetel "Who has access" ke "Anyone".`
+        : `Gagal mengunggah berkas ke folder ${TARGET_DRIVE_FOLDER} (${TARGET_DRIVE_OWNER}). Pastikan Web App Apps Script sudah di-deploy di akun ${TARGET_DRIVE_OWNER} dengan akses "Anyone".`;
+
       res.status(502).json({
         ok: false,
         filename,
         proofFilename,
         folderName: TARGET_DRIVE_FOLDER,
-        error:
-          parsed.error ||
-          `Gagal mengunggah berkas ke folder ${TARGET_DRIVE_FOLDER} di Google Drive. Pastikan akses Web App Apps Script disetel ke "Anyone".`,
+        error: parsed?.error || fallbackError,
       });
       return;
     }

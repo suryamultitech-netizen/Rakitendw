@@ -54,12 +54,17 @@ export async function uploadZipToDriveClient(
     }
 
     if (!resp.ok || parsed.ok !== true) {
+      const sizeLimitError =
+        resp.status === 413
+          ? 'Ukuran paket ZIP melebihi batas unggah server (~4,5 MB pada hosting serverless). Coba kurangi ukuran foto/gambar lalu kirim ulang.'
+          : undefined;
       return {
         ok: false,
         filename: params.filename,
         proofFilename: params.proofFilename,
         folderName: parsed.folderName || TARGET_DRIVE_FOLDER,
         error:
+          sizeLimitError ||
           parsed.error ||
           `Gagal mengunggah berkas ke folder ${TARGET_DRIVE_FOLDER} di Google Drive.`,
       };

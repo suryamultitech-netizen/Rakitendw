@@ -45,7 +45,7 @@ import { uploadZipToDriveClient } from '../lib/driveUploader';
 
 const RAKITEN_PAYMENT_WA_NUMBER = '6281230447408';
 const TARGET_DRIVE_FOLDER = 'Web studio';
-const TARGET_DRIVE_EMAIL = 'asva.multicon@gmail.com';
+const TARGET_DRIVE_EMAIL = 'rakitendw@gmail.com';
 const MAX_PROOF_SIZE_BYTES = 5 * 1024 * 1024;
 const REVISION_UNIT_PRICE = 100000;
 const REVISION_FEE_LABEL = 'Rp. 100,000.00';
