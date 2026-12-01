@@ -10,6 +10,7 @@ import type {
 } from './types/site';
 import {
   CORPORATE_PRESETS,
+  LEGACY_IMAGE_PATH_MAP,
   PERSONAL_PRESETS,
   TRACK_BY_ID,
   UMKM_PRESETS,
@@ -66,8 +67,13 @@ function parseRouteFromPath(pathname: string): WebsiteTrack | null {
 
 function loadDraft<T extends AnySiteData>(track: WebsiteTrack, fallback: T): T {
   try {
-    const raw = localStorage.getItem(STORAGE_KEYS[track]);
+    let raw = localStorage.getItem(STORAGE_KEYS[track]);
     if (raw) {
+      if (raw.includes('/src/assets/images/')) {
+        for (const [legacyPath, nextPath] of Object.entries(LEGACY_IMAGE_PATH_MAP)) {
+          raw = raw.split(legacyPath).join(nextPath);
+        }
+      }
       const parsed = JSON.parse(raw) as Partial<T>;
       if (parsed && parsed.track === track && parsed.whatsapp) {
         const merged = {

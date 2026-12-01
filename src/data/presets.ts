@@ -9,16 +9,28 @@ import type {
 } from '../types/site';
 
 export const GENERATED_IMAGES = {
-  heroKopi: '/src/assets/images/hero_kopi_artisan_1796024807308.jpg',
-  productKopiSusu: '/src/assets/images/product_kopi_susu_1796024807477.jpg',
-  productCroissant: '/src/assets/images/product_croissant_roti_1796024809242.jpg',
-  heroBatik: '/src/assets/images/hero_batik_butik_1796024810946.jpg',
-  heroCorporate: '/src/assets/images/hero_corporate_studio_1796025874890.jpg',
-  heroPersonal: '/src/assets/images/hero_personal_portrait_1796025874887.jpg',
-  illusUmkm: '/src/assets/images/illus_bg_umkm_1796027678219.jpg',
-  illusCorporate: '/src/assets/images/illus_bg_corporate_1796027679041.jpg',
-  illusPersonal: '/src/assets/images/illus_bg_personal_1796027678623.jpg',
+  heroKopi: '/images/hero-kopi-artisan.jpg',
+  productKopiSusu: '/images/product-kopi-susu.jpg',
+  productCroissant: '/images/product-croissant-roti.jpg',
+  heroBatik: '/images/hero-batik-butik.jpg',
+  heroCorporate: '/images/hero-corporate-studio.jpg',
+  heroPersonal: '/images/hero-personal-portrait.jpg',
+  illusUmkm: '/images/illus-bg-umkm.jpg',
+  illusCorporate: '/images/illus-bg-corporate.jpg',
+  illusPersonal: '/images/illus-bg-personal.jpg',
 } as const;
+
+export const LEGACY_IMAGE_PATH_MAP: Record<string, string> = {
+  '/src/assets/images/hero_kopi_artisan_1796024807308.jpg': GENERATED_IMAGES.heroKopi,
+  '/src/assets/images/product_kopi_susu_1796024807477.jpg': GENERATED_IMAGES.productKopiSusu,
+  '/src/assets/images/product_croissant_roti_1796024809242.jpg': GENERATED_IMAGES.productCroissant,
+  '/src/assets/images/hero_batik_butik_1796024810946.jpg': GENERATED_IMAGES.heroBatik,
+  '/src/assets/images/hero_corporate_studio_1796025874890.jpg': GENERATED_IMAGES.heroCorporate,
+  '/src/assets/images/hero_personal_portrait_1796025874887.jpg': GENERATED_IMAGES.heroPersonal,
+  '/src/assets/images/illus_bg_umkm_1796027678219.jpg': GENERATED_IMAGES.illusUmkm,
+  '/src/assets/images/illus_bg_corporate_1796027679041.jpg': GENERATED_IMAGES.illusCorporate,
+  '/src/assets/images/illus_bg_personal_1796027678623.jpg': GENERATED_IMAGES.illusPersonal,
+};
 
 export const TRACK_LIST: TrackMetadata[] = [
   {

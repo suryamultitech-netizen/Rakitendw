@@ -43,13 +43,38 @@ export function escapeHtml(str: string): string {
     .replace(/'/g, '&#39;');
 }
 
+const LEGACY_ASSET_REMAP: Record<string, string> = {
+  '/src/assets/images/hero_kopi_artisan_1796024807308.jpg': '/images/hero-kopi-artisan.jpg',
+  '/src/assets/images/product_kopi_susu_1796024807477.jpg': '/images/product-kopi-susu.jpg',
+  '/src/assets/images/product_croissant_roti_1796024809242.jpg': '/images/product-croissant-roti.jpg',
+  '/src/assets/images/hero_batik_butik_1796024810946.jpg': '/images/hero-batik-butik.jpg',
+  '/src/assets/images/hero_corporate_studio_1796025874890.jpg': '/images/hero-corporate-studio.jpg',
+  '/src/assets/images/hero_personal_portrait_1796025874887.jpg': '/images/hero-personal-portrait.jpg',
+  '/src/assets/images/illus_bg_umkm_1796027678219.jpg': '/images/illus-bg-umkm.jpg',
+  '/src/assets/images/illus_bg_corporate_1796027679041.jpg': '/images/illus-bg-corporate.jpg',
+  '/src/assets/images/illus_bg_personal_1796027678623.jpg': '/images/illus-bg-personal.jpg',
+};
+
+function resolvePreviewAssetUrl(url: string, previewMode: boolean): string {
+  if (!previewMode || !url) return url;
+  if (url.startsWith('/') && !url.startsWith('//')) {
+    if (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null') {
+      return `${window.location.origin}${url}`;
+    }
+  }
+  return url;
+}
+
 export function sanitizeUrl(raw: string, allowRelativeAssets = false): string {
-  const trimmed = (raw || '').trim();
-  if (!trimmed) return '';
+  const initial = (raw || '').trim();
+  if (!initial) return '';
+  const trimmed = LEGACY_ASSET_REMAP[initial] ?? initial;
   if (
     allowRelativeAssets &&
     (trimmed.startsWith('assets/') ||
       trimmed.startsWith('./assets/') ||
+      trimmed.startsWith('/images/') ||
+      trimmed.startsWith('/assets/') ||
       trimmed.startsWith('/src/assets/'))
   ) {
     return trimmed;
@@ -3917,7 +3942,8 @@ function buildPlannedBundle(site: AnySiteData, options: BundleOptions): PlannedE
     const clean = sanitizeUrl(source || '', true);
     if (!clean) return undefined;
     if (inlineAll) {
-      return resolvedImageMap?.get(clean) ?? clean;
+      const resolved = resolvedImageMap?.get(clean) ?? clean;
+      return resolvePreviewAssetUrl(resolved, previewMode);
     }
     if (clean.startsWith('http://') || clean.startsWith('https://')) return clean;
 
@@ -4003,7 +4029,9 @@ export function buildPreviewSrcDoc(site: AnySiteData): string {
 
 export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
   const t = THEME_TOKENS[site.theme] || THEME_TOKENS['stone-atelier'];
-  const landingCustomBgUrl = site.backgroundImage ? sanitizeCssUrlValue(site.backgroundImage) : '';
+  const landingCustomBgUrl = site.backgroundImage
+    ? sanitizeCssUrlValue(resolvePreviewAssetUrl(sanitizeUrl(site.backgroundImage, true), true))
+    : '';
 
   let brandName = '';
   let navItems: string[] = [];
@@ -4026,7 +4054,7 @@ export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
     description = site.subheadline || site.about || '';
     primaryCta = site.ctaLabel || site.whatsapp.floatingButtonText || 'Diskusi via WhatsApp';
     secondaryCta = 'Lihat Layanan';
-    heroImage = sanitizeUrl(site.heroImage || '', true);
+    heroImage = resolvePreviewAssetUrl(sanitizeUrl(site.heroImage || '', true), true);
     bottomItems = site.metrics.slice(0, 3).map((m) => ({
       value: m.value,
       label: m.label,
@@ -4040,7 +4068,7 @@ export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
     description = site.bio || '';
     primaryCta = site.ctaLabel || site.whatsapp.floatingButtonText || 'Hubungi via WhatsApp';
     secondaryCta = 'Lihat Portofolio';
-    heroImage = sanitizeUrl(site.portraitImage || '', true);
+    heroImage = resolvePreviewAssetUrl(sanitizeUrl(site.portraitImage || '', true), true);
     heroObjectPosition = 'center top';
     bottomItems = site.focusAreas.slice(0, 3).map((item) => ({
       value: item.title,
@@ -4055,7 +4083,7 @@ export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
     description = site.shortDescription || site.story || '';
     primaryCta = site.whatsapp.floatingButtonText || 'Pesan via WhatsApp';
     secondaryCta = 'Lihat Katalog';
-    heroImage = sanitizeUrl(site.heroImage || '', true);
+    heroImage = resolvePreviewAssetUrl(sanitizeUrl(site.heroImage || '', true), true);
     bottomItems = site.highlights.slice(0, 3).map((item) => ({
       value: item.title,
       label: item.description,
