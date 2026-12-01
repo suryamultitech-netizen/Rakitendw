@@ -139,15 +139,214 @@ function sanitizePhoneForSpreadsheet(value: unknown): string {
   return digits;
 }
 
+function sanitizeUploadFilename(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw
+    .trim()
+    .replace(/^.*[\\/]/, '')
+    .replace(/[\r\n\t\0<>:"|?*]+/g, '')
+    .replace(/\.\.+/g, '.')
+    .trim()
+    .slice(0, 180);
+  return cleaned || fallback;
+}
+
+function isAllowedGoogleRedirectHost(hostname: string): boolean {
+  const lower = hostname.toLowerCase();
+  return lower === 'script.google.com' || lower === 'script.googleusercontent.com';
+}
+
+function classifyAppsScriptHtmlResponse(
+  finalUrl: string,
+  httpStatus: number,
+  rawText: string
+): { code: string; message: string } {
+  let finalHost = '';
+  try {
+    finalHost = new URL(finalUrl).hostname.toLowerCase();
+  } catch {
+    finalHost = '';
+  }
+
+  const plainText = rawText
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const lower = plainText.toLowerCase();
+
+  if (
+    finalHost === 'accounts.google.com' ||
+    lower.includes('sign in - google accounts') ||
+    lower.includes('accounts.google.com')
+  ) {
+    return {
+      code: 'auth_required',
+      message: `Web App Apps Script (${TARGET_DRIVE_OWNER}) meminta login Google karena akses belum disetel ke "Anyone". Buka Deploy -> Manage deployments -> ubah "Who has access" menjadi "Anyone", klik Deploy, lalu perbarui GOOGLE_DRIVE_WEBHOOK_URL.`,
+    };
+  }
+
+  if (
+    lower.includes('script function not found: doget') ||
+    (plainText.includes('doGet') &&
+      (plainText.includes('找不到') || lower.includes('not found') || lower.includes('tidak ditemukan')))
+  ) {
+    return {
+      code: 'missing_doget',
+      message:
+        'Apps Script yang sedang aktif belum memiliki fungsi doGet (kemungkinan versi lama). Tempel Code.gs terbaru lalu pilih Deploy -> Manage deployments -> Edit -> New version -> Deploy.',
+    };
+  }
+
+  if (
+    lower.includes('script function not found: dopost') ||
+    (plainText.includes('doPost') &&
+      (plainText.includes('找不到') || lower.includes('not found') || lower.includes('tidak ditemukan')))
+  ) {
+    return {
+      code: 'missing_dopost',
+      message:
+        'Apps Script tidak memiliki fungsi doPost sehingga tidak bisa menerima file ZIP. Tempel Code.gs terbaru lalu deploy ulang dengan New version.',
+    };
+  }
+
+  if (
+    lower.includes('authorization is required') ||
+    lower.includes('you do not have permission') ||
+    lower.includes('permission denied')
+  ) {
+    return {
+      code: 'permission_required',
+      message: `Izin Google Drive/Spreadsheet di Apps Script (${TARGET_DRIVE_OWNER}) belum disetujui. Buka editor Apps Script, pilih fungsi "setupAuthorize", klik Run, lalu klik Review permissions -> Allow.`,
+    };
+  }
+
+  if (
+    httpStatus === 404 ||
+    lower.includes('page not found') ||
+    lower.includes('sorry, unable to open the file')
+  ) {
+    return {
+      code: 'deployment_not_found',
+      message:
+        'URL Web App Apps Script tidak ditemukan atau deployment lama sudah dihapus. Buat deployment baru di Apps Script dan perbarui GOOGLE_DRIVE_WEBHOOK_URL.',
+    };
+  }
+
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(rawText);
+  const titleText = (titleMatch?.[1] || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const bodyOnly = rawText
+    .replace(/<head[\s\S]*?<\/head>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const bodySnippet = bodyOnly.slice(0, 180);
+  const hint = bodySnippet || titleText || plainText.slice(0, 140);
+
+  return {
+    code: 'html_response',
+    message: `Webhook Google Apps Script (${TARGET_DRIVE_OWNER}) mengembalikan halaman HTML bukan JSON (HTTP ${httpStatus}${hint ? ` · ${hint}` : ''}). Pastikan menggunakan URL /exec terbaru dengan "Execute as: Me" dan "Who has access: Anyone".`,
+  };
+}
+
+async function fetchAppsScriptWithSafeRedirect(
+  url: string,
+  init: RequestInit,
+  signal: AbortSignal
+): Promise<{ status: number; ok: boolean; finalUrl: string; text: string }> {
+  let currentUrl = url;
+  let currentMethod = (init.method || 'GET').toUpperCase();
+  const baseHeaders = new Headers(init.headers);
+  if (!baseHeaders.has('Accept-Language')) {
+    baseHeaders.set('Accept-Language', 'en-US,en;q=0.9');
+  }
+  let currentHeaders: HeadersInit | undefined = baseHeaders;
+  let currentBody = init.body;
+
+  for (let hop = 0; hop < 6; hop += 1) {
+    const resp = await fetch(currentUrl, {
+      method: currentMethod,
+      headers: currentHeaders,
+      body: currentBody,
+      redirect: 'manual',
+      signal,
+    });
+
+    if (resp.status >= 300 && resp.status < 400) {
+      const location = resp.headers.get('location');
+      if (!location) {
+        const text = await resp.text();
+        return { status: resp.status, ok: resp.ok, finalUrl: currentUrl, text };
+      }
+
+      let nextUrlObj: URL;
+      try {
+        nextUrlObj = new URL(location, currentUrl);
+      } catch {
+        return {
+          status: resp.status,
+          ok: false,
+          finalUrl: currentUrl,
+          text: 'Redirect URL tidak valid dari Google Apps Script.',
+        };
+      }
+
+      if (nextUrlObj.protocol !== 'https:') {
+        return {
+          status: resp.status,
+          ok: false,
+          finalUrl: nextUrlObj.toString(),
+          text: 'Redirect non-HTTPS dari Google Apps Script ditolak.',
+        };
+      }
+
+      // If Apps Script redirects to Google Sign-In, stop immediately and report auth_required clearly
+      if (nextUrlObj.hostname.toLowerCase() === 'accounts.google.com') {
+        return {
+          status: 401,
+          ok: false,
+          finalUrl: nextUrlObj.toString(),
+          text: '<title>Sign in - Google Accounts</title>',
+        };
+      }
+
+      if (!isAllowedGoogleRedirectHost(nextUrlObj.hostname)) {
+        return {
+          status: 502,
+          ok: false,
+          finalUrl: nextUrlObj.toString(),
+          text: `Redirect ke host tidak dikenal (${nextUrlObj.hostname}) ditolak.`,
+        };
+      }
+
+      // Per HTTP/Apps Script convention: 301/302/303 after POST becomes GET to script.googleusercontent.com/macros/echo
+      if (resp.status === 301 || resp.status === 302 || resp.status === 303) {
+        currentMethod = 'GET';
+        currentHeaders = { 'Accept-Language': 'en-US,en;q=0.9' };
+        currentBody = undefined;
+      }
+      currentUrl = nextUrlObj.toString();
+      continue;
+    }
+
+    const text = await resp.text();
+    return { status: resp.status, ok: resp.ok, finalUrl: currentUrl, text };
+  }
+
+  return {
+    status: 508,
+    ok: false,
+    finalUrl: currentUrl,
+    text: 'Terlalu banyak pengalihan (redirect) dari Google Apps Script.',
+  };
+}
+
 export async function handleDriveUpload(req: Request, res: Response): Promise<void> {
-  const filename =
-    typeof req.body?.filename === 'string' && req.body.filename.trim()
-      ? req.body.filename.trim().slice(0, 180)
-      : 'website-package.zip';
-  const proofFilename =
-    typeof req.body?.proofFilename === 'string' && req.body.proofFilename.trim()
-      ? req.body.proofFilename.trim().slice(0, 180)
-      : 'bukti-pembayaran.jpg';
+  const filename = sanitizeUploadFilename(req.body?.filename, 'website-package.zip');
+  const proofFilename = sanitizeUploadFilename(req.body?.proofFilename, 'bukti-pembayaran.jpg');
 
   const webhookRaw = (
     process.env.GOOGLE_DRIVE_WEBHOOK_URL ||
@@ -288,20 +487,25 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
   };
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 45000);
+  const timeoutId = setTimeout(() => controller.abort(), 55000);
 
   try {
-    const resp = await fetch(allowedUrl.toString(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json;charset=utf-8' },
-      body: JSON.stringify(payload),
-      redirect: 'follow',
-      signal: controller.signal,
-    });
+    const resp = await fetchAppsScriptWithSafeRedirect(
+      allowedUrl.toString(),
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json;charset=utf-8' },
+        body: JSON.stringify(payload),
+      },
+      controller.signal
+    );
 
-    const rawText = await resp.text();
+    const rawText = resp.text;
     let parsed: {
       ok?: boolean;
+      success?: boolean;
+      status?: string;
+      fileId?: string;
       fileUrl?: string;
       spreadsheetUpdated?: boolean;
       spreadsheetUrl?: string;
@@ -312,6 +516,9 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
     try {
       parsed = JSON.parse(rawText) as {
         ok?: boolean;
+        success?: boolean;
+        status?: string;
+        fileId?: string;
         fileUrl?: string;
         spreadsheetUpdated?: boolean;
         spreadsheetUrl?: string;
@@ -323,11 +530,23 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
       parsed = null;
     }
 
-    if (!resp.ok || !parsed || parsed.ok !== true) {
-      const looksLikeHtml = /^\s*<!doctype html|^\s*<html/i.test(rawText);
-      const fallbackError = looksLikeHtml
-        ? `Webhook Google Apps Script (${TARGET_DRIVE_OWNER}) mengembalikan halaman HTML bukan JSON (HTTP ${resp.status}). Pastikan Anda memakai URL /exec hasil deploy terbaru di akun ${TARGET_DRIVE_OWNER}, menyetel "Who has access" ke "Anyone", dan sudah menjalankan setupAuthorize().`
-        : `Gagal mengunggah berkas ke folder ${TARGET_DRIVE_FOLDER} (${TARGET_DRIVE_OWNER}) (HTTP ${resp.status}). Pastikan Web App Apps Script sudah di-deploy di akun ${TARGET_DRIVE_OWNER} dengan akses "Anyone".`;
+    const isSuccessPayload = Boolean(
+      parsed &&
+        (parsed.ok === true ||
+          parsed.success === true ||
+          parsed.status === 'ok' ||
+          parsed.status === 'success' ||
+          (typeof parsed.fileId === 'string' && parsed.fileId.length > 0))
+    );
+
+    if (!resp.ok || !isSuccessPayload) {
+      const looksLikeHtml = /^\s*<!doctype html|^\s*<html|^\s*<title/i.test(rawText);
+      const htmlDiag = looksLikeHtml
+        ? classifyAppsScriptHtmlResponse(resp.finalUrl, resp.status, rawText)
+        : null;
+      const fallbackError =
+        htmlDiag?.message ||
+        `Gagal mengunggah berkas ke folder ${TARGET_DRIVE_FOLDER} (${TARGET_DRIVE_OWNER}) (HTTP ${resp.status}). Pastikan Web App Apps Script sudah di-deploy di akun ${TARGET_DRIVE_OWNER} dengan akses "Anyone".`;
 
       res.status(502).json({
         ok: false,
@@ -344,23 +563,25 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
       filename,
       proofFilename,
       folderName: TARGET_DRIVE_FOLDER,
-      fileUrl: typeof parsed.fileUrl === 'string' ? parsed.fileUrl : undefined,
-      spreadsheetUpdated: parsed.spreadsheetUpdated === true,
+      fileUrl: typeof parsed?.fileUrl === 'string' ? parsed.fileUrl : undefined,
+      spreadsheetUpdated: parsed?.spreadsheetUpdated === true,
       excelFilename:
-        typeof parsed.excelFilename === 'string' ? parsed.excelFilename : ADMIN_EXCEL_FILENAME,
+        typeof parsed?.excelFilename === 'string' ? parsed.excelFilename : ADMIN_EXCEL_FILENAME,
       spreadsheetUrl:
-        typeof parsed.spreadsheetUrl === 'string' ? parsed.spreadsheetUrl : undefined,
+        typeof parsed?.spreadsheetUrl === 'string' ? parsed.spreadsheetUrl : undefined,
       spreadsheetError:
-        typeof parsed.spreadsheetError === 'string' ? parsed.spreadsheetError : undefined,
+        typeof parsed?.spreadsheetError === 'string' ? parsed.spreadsheetError : undefined,
     });
-  } catch {
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
     res.status(502).json({
       ok: false,
       filename,
       proofFilename,
       folderName: TARGET_DRIVE_FOLDER,
-      error:
-        'Terjadi gangguan jaringan atau timeout saat mengirim file ZIP & catatan admin ke Google Drive.',
+      error: isAbort
+        ? 'Waktu unggah ke Google Drive habis (timeout). Kemungkinan ukuran file ZIP terlalu besar atau Apps Script sedang lambat — silakan unduh file ZIP atau coba kirim ulang.'
+        : 'Terjadi gangguan jaringan saat mengirim file ZIP & catatan admin ke Google Drive.',
     });
   } finally {
     clearTimeout(timeoutId);
@@ -416,12 +637,12 @@ export async function handleDriveStatus(_req: Request, res: Response): Promise<v
   const timeoutId = setTimeout(() => controller.abort(), 15000);
 
   try {
-    const resp = await fetch(allowedUrl.toString(), {
-      method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
-    });
-    const rawText = await resp.text();
+    const resp = await fetchAppsScriptWithSafeRedirect(
+      allowedUrl.toString(),
+      { method: 'GET' },
+      controller.signal
+    );
+    const rawText = resp.text;
     let parsed: {
       ok?: boolean;
       effectiveUser?: string;
@@ -440,7 +661,46 @@ export async function handleDriveStatus(_req: Request, res: Response): Promise<v
     }
 
     if (!resp.ok || !parsed || parsed.ok !== true) {
-      const looksLikeHtml = /^\s*<!doctype html|^\s*<html/i.test(rawText);
+      const looksLikeHtml = /^\s*<!doctype html|^\s*<html|^\s*<title/i.test(rawText);
+      const htmlDiag = looksLikeHtml
+        ? classifyAppsScriptHtmlResponse(resp.finalUrl, resp.status, rawText)
+        : null;
+
+      // Safe zero-write dry-run POST probe when doGet is absent (legacy deployment)
+      let postProbe: Record<string, unknown> | undefined;
+      if (htmlDiag?.code === 'missing_doget') {
+        try {
+          const probeResp = await fetchAppsScriptWithSafeRedirect(
+            allowedUrl.toString(),
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json;charset=utf-8' },
+              body: JSON.stringify({ dryRun: true }),
+            },
+            controller.signal
+          );
+          let probeJson: Record<string, unknown> | null = null;
+          try {
+            probeJson = JSON.parse(probeResp.text) as Record<string, unknown>;
+          } catch {
+            probeJson = null;
+          }
+          const probeLooksHtml = /^\s*<!doctype html|^\s*<html|^\s*<title/i.test(probeResp.text);
+          const probeDiag = probeLooksHtml
+            ? classifyAppsScriptHtmlResponse(probeResp.finalUrl, probeResp.status, probeResp.text)
+            : null;
+          postProbe = {
+            httpStatus: probeResp.status,
+            returnsJson: Boolean(probeJson),
+            jsonError: typeof probeJson?.error === 'string' ? probeJson.error : undefined,
+            errorCode: probeDiag?.code,
+            detail: probeDiag?.message,
+          };
+        } catch {
+          postProbe = { error: 'Gagal menghubungi doPost.' };
+        }
+      }
+
       res.json({
         ok: false,
         configured: true,
@@ -448,11 +708,13 @@ export async function handleDriveStatus(_req: Request, res: Response): Promise<v
         webhookReachable: true,
         webhookReturnsJson: false,
         httpStatus: resp.status,
+        errorCode: htmlDiag?.code || 'invalid_response',
+        postProbe,
         targetFolder: TARGET_DRIVE_FOLDER,
         targetOwner: TARGET_DRIVE_OWNER,
-        detail: looksLikeHtml
-          ? 'Apps Script mengembalikan halaman HTML/login, bukan JSON. Pastikan Web App di-deploy dengan "Execute as: Me" dan "Who has access: Anyone", lalu salin URL /exec terbaru.'
-          : `Apps Script mengembalikan respons tidak valid (HTTP ${resp.status}). Pastikan Code.gs terbaru sudah di-deploy.`,
+        detail:
+          htmlDiag?.message ||
+          `Apps Script mengembalikan respons tidak valid (HTTP ${resp.status}). Pastikan Code.gs terbaru sudah di-deploy.`,
       });
       return;
     }

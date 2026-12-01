@@ -1,6 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ArrowRight, Check } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  FolderArchive,
+  Loader2,
+  Upload,
+} from 'lucide-react';
 import type { AnySiteData, ThemeId, WebsiteTrack } from '../types/site';
 import {
   CORPORATE_PRESETS,
@@ -10,54 +17,110 @@ import {
   UMKM_PRESETS,
 } from '../data/presets';
 import { buildLandingOnlyPreviewSrcDoc } from '../lib/siteGenerator';
+import { inspectRevisionZipFile, type InspectedRevisionZip } from '../lib/revisionZip';
 import { TopBar } from './TopBar';
 import { BottomFreezeBar } from './BottomFreezeBar';
+
+type SelectorChoice = WebsiteTrack | 'revision';
 
 interface LandingSelectorProps {
   onBackToIntro?: () => void;
   onSelectTrack: (track: WebsiteTrack, initialOptions?: { name?: string; theme?: ThemeId }) => void;
+  onStartRevision: (inspectedZip: InspectedRevisionZip) => void;
 }
 
 const WORKFLOW_STEPS = [
   {
     num: '01',
-    title: 'Pilih Jalur',
-    detail: 'Sesuai jenis website Anda',
+    title: 'Pilih Jalur atau Revisi',
+    detail: 'Buat baru atau unggah ZIP lama',
   },
   {
     num: '02',
-    title: 'Isi atau Unggah PDF',
-    detail: 'Konten langsung terisi otomatis',
+    title: 'Isi atau Unggah PDF / ZIP',
+    detail: 'Konten & kategori terdeteksi otomatis',
   },
   {
     num: '03',
-    title: 'Finalisasi & Domain',
-    detail: 'Pilih paket domain & siap online',
+    title: 'Finalisasi & Pembayaran',
+    detail: 'Website siap online atau direvisi',
   },
 ] as const;
 
-export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelectorProps) {
-  const [selectedTrack, setSelectedTrack] = useState<WebsiteTrack>('umkm');
+export function LandingSelector({
+  onBackToIntro,
+  onSelectTrack,
+  onStartRevision,
+}: LandingSelectorProps) {
+  const [selectedChoice, setSelectedChoice] = useState<SelectorChoice>('umkm');
+  const [isInspectingZip, setIsInspectingZip] = useState(false);
+  const [zipError, setZipError] = useState<string | null>(null);
+  const [isDraggingZip, setIsDraggingZip] = useState(false);
+  const revisionFileInputRef = useRef<HTMLInputElement>(null);
 
-  const activeMeta = TRACK_BY_ID[selectedTrack];
+  const isRevisionSelected = selectedChoice === 'revision';
+  const activeMeta = isRevisionSelected ? null : TRACK_BY_ID[selectedChoice];
 
   const liveSampleSite = useMemo<AnySiteData>(() => {
-    if (selectedTrack === 'corporate') {
+    if (selectedChoice === 'corporate') {
       return CORPORATE_PRESETS[0].data;
     }
-    if (selectedTrack === 'personal') {
+    if (selectedChoice === 'personal') {
       return PERSONAL_PRESETS[0].data;
     }
     return UMKM_PRESETS[0].data;
-  }, [selectedTrack]);
+  }, [selectedChoice]);
 
   const landingPreviewSrcDoc = useMemo(
     () => buildLandingOnlyPreviewSrcDoc(liveSampleSite),
     [liveSampleSite]
   );
 
+  async function processRevisionZipFile(file: File) {
+    setZipError(null);
+    setIsInspectingZip(true);
+    try {
+      const inspected = await inspectRevisionZipFile(file);
+      onStartRevision(inspected);
+    } catch (err) {
+      setZipError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal membaca file ZIP. Pastikan Anda mengunggah file .zip asli dari RakitenDW.'
+      );
+    } finally {
+      setIsInspectingZip(false);
+    }
+  }
+
+  function handleRevisionInputChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    void processRevisionZipFile(file);
+  }
+
+  function handleRevisionDrop(e: DragEvent<HTMLDivElement>) {
+    e.preventDefault();
+    setIsDraggingZip(false);
+    if (isInspectingZip) return;
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    void processRevisionZipFile(file);
+  }
+
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col studio-grid-bg text-[#0B1220]">
+      {/* Hidden shared ZIP file picker for Revision option */}
+      <input
+        ref={revisionFileInputRef}
+        type="file"
+        accept=".zip,application/zip,application/x-zip-compressed"
+        onChange={handleRevisionInputChange}
+        className="hidden"
+        aria-label="Unggah file ZIP hasil dari RakitenDW untuk revisi"
+      />
+
       {/* Frozen Top Header: Frameless Blended Logo + RakitenDW & WhatsApp Consultation CTA */}
       <TopBar onBackToLanding={onBackToIntro} maxWidthClass="max-w-[1440px]" />
 
@@ -66,7 +129,7 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
         aria-label="Cara kerja RakitenDW"
         className="shrink-0 bg-[#0B1220] text-white border-b border-white/10"
       >
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-2.5 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-8">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-2 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-8">
           <span
             className="text-xs font-bold tracking-tight text-[#FF8A47] shrink-0 whitespace-nowrap"
             style={{ fontFamily: 'var(--font-display)' }}
@@ -86,9 +149,7 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
                   {step.num}
                 </span>
                 <div className="min-w-0 leading-snug truncate">
-                  <span className="text-xs font-semibold text-white">
-                    {step.title}
-                  </span>
+                  <span className="text-xs font-semibold text-white">{step.title}</span>
                   <span className="text-xs text-slate-400"> · {step.detail}</span>
                 </div>
               </li>
@@ -98,52 +159,55 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
       </section>
 
       {/* Single-Screen Desktop Asymmetric Studio Stage */}
-      <main className="flex-1 min-h-0 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-4 lg:py-5 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
-        {/* Left Column: Expressive Headline + High-Contrast Interactive Track Selector */}
-        <section className="lg:col-span-5 flex flex-col justify-center min-h-0 gap-4">
+      <main className="flex-1 min-h-0 max-w-[1440px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-3.5 lg:py-4 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-8 items-stretch">
+        {/* Left Column: Expressive Headline + 4 High-Contrast Interactive Options (3 Tracks + Revisi) */}
+        <section className="lg:col-span-5 flex flex-col justify-center min-h-0 gap-3 lg:overflow-y-auto lg:pr-1">
           <div className="shrink-0">
             <h1
               className="text-[#0B1220] font-extrabold tracking-tight leading-[1.06]"
               style={{
                 fontFamily: 'var(--font-display)',
-                fontSize: 'clamp(1.85rem, 2.85vw, 2.55rem)',
+                fontSize: 'clamp(1.7rem, 2.5vw, 2.3rem)',
               }}
             >
               Kamu mau <span className="brand-text-gradient">buat web</span> untuk apa?
             </h1>
-            <p className="mt-1.5 text-sm text-slate-600 leading-relaxed max-w-md">
-              Klik salah satu jalur di bawah untuk melihat pratinjau langsung, lalu bangun websitemu
-              dalam hitungan menit.
+            <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md">
+              Pilih kategori untuk buat website baru, atau pilih <strong>Revisi Website</strong>{' '}
+              jika sudah memiliki file ZIP dari RakitenDW.
             </p>
           </div>
 
           <div
             role="radiogroup"
             aria-label="Kamu mau buat web untuk apa?"
-            className="flex flex-col gap-3 min-h-0"
+            className="flex flex-col gap-2.5 min-h-0"
           >
             {TRACK_LIST.map((track) => {
-              const isSelected = selectedTrack === track.id;
+              const isSelected = selectedChoice === track.id;
               return (
                 <div
                   key={track.id}
                   role="radio"
                   tabIndex={0}
                   aria-checked={isSelected}
-                  onClick={() => setSelectedTrack(track.id)}
+                  onClick={() => {
+                    setSelectedChoice(track.id);
+                    setZipError(null);
+                  }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      setSelectedTrack(track.id);
+                      setSelectedChoice(track.id);
+                      setZipError(null);
                     }
                   }}
                   className={`group relative rounded-2xl overflow-hidden border transition-[background-color,border-color,box-shadow,transform] duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5DA8] ${
                     isSelected
-                      ? 'bg-[#0B1220] border-[#1B5DA8]/80 shadow-[0_22px_42px_-20px_rgba(11,18,32,0.62)]'
-                      : 'bg-white/95 border-slate-200/95 hover:border-[#1B5DA8]/45 hover:bg-white hover:shadow-[0_12px_28px_-16px_rgba(27,93,168,0.28)]'
+                      ? 'bg-[#0B1220] border-[#1B5DA8]/80 shadow-[0_20px_38px_-20px_rgba(11,18,32,0.62)]'
+                      : 'bg-white/95 border-slate-200/95 hover:border-[#1B5DA8]/45 hover:bg-white hover:shadow-[0_12px_26px_-16px_rgba(27,93,168,0.28)]'
                   }`}
                 >
-                  {/* Selected State: Full-bleed atmospheric visual + obsidian-cobalt spotlight scrim */}
                   {isSelected ? (
                     <>
                       <img
@@ -163,7 +227,6 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
                       />
                     </>
                   ) : (
-                    /* Unselected State: Crisp editorial alabaster surface with right-edge visual vignette */
                     <div
                       aria-hidden="true"
                       className="hidden sm:block absolute inset-y-0 right-0 w-[34%] overflow-hidden pointer-events-none"
@@ -178,10 +241,9 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
                     </div>
                   )}
 
-                  {/* Card Content */}
-                  <div className="relative z-10 p-4">
+                  <div className="relative z-10 px-4 py-3.5">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 max-w-[82%]">
+                      <div className="min-w-0 max-w-[84%]">
                         <div
                           className={`flex items-center gap-2 text-xs ${
                             isSelected ? 'text-slate-300' : 'text-slate-500'
@@ -198,7 +260,7 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
                           <span className="truncate font-medium">{track.shortRole}</span>
                         </div>
                         <h2
-                          className={`mt-0.5 text-lg font-extrabold tracking-tight transition-colors ${
+                          className={`mt-0.5 text-base sm:text-[1.06rem] font-extrabold tracking-tight transition-colors ${
                             isSelected
                               ? 'text-white'
                               : 'text-[#0B1220] group-hover:text-[#1B5DA8]'
@@ -208,7 +270,7 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
                           {track.name}
                         </h2>
                         <p
-                          className={`mt-0.5 text-xs leading-relaxed line-clamp-2 ${
+                          className={`mt-0.5 text-xs leading-snug line-clamp-2 ${
                             isSelected ? 'text-slate-200/95' : 'text-slate-600'
                           }`}
                         >
@@ -228,7 +290,6 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
                       </span>
                     </div>
 
-                    {/* Revealed Only When This Choice Is Selected */}
                     <AnimatePresence initial={false}>
                       {isSelected && (
                         <motion.div
@@ -239,8 +300,8 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
                           transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                           className="overflow-hidden"
                         >
-                          <div className="mt-3 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-3">
-                            <p className="text-[11.5px] text-slate-300 leading-snug max-w-[58%]">
+                          <div className="mt-2.5 pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2.5">
+                            <p className="text-[11px] text-slate-300 leading-snug max-w-[56%]">
                               {track.questionnaireSummary[0]}
                             </p>
                             <button
@@ -249,7 +310,7 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
                                 e.stopPropagation();
                                 onSelectTrack(track.id);
                               }}
-                              className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#F16A1B] hover:bg-[#DC5A0E] rounded-xl shadow-[0_8px_20px_-8px_rgba(241,106,27,0.85)] hover:-translate-y-px transition-[background-color,transform] duration-150 cursor-pointer shrink-0"
+                              className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#F16A1B] hover:bg-[#DC5A0E] rounded-xl shadow-[0_8px_20px_-8px_rgba(241,106,27,0.85)] hover:-translate-y-px transition-[background-color,transform] duration-150 cursor-pointer shrink-0 whitespace-nowrap"
                             >
                               <span>Mulai Buat Web</span>
                               <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -262,16 +323,135 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
                 </div>
               );
             })}
+
+            {/* Option 04: Revisi Website (Pelanggan Lama dengan File ZIP dari RakitenDW) */}
+            <div
+              role="radio"
+              tabIndex={0}
+              aria-checked={isRevisionSelected}
+              onClick={() => setSelectedChoice('revision')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setSelectedChoice('revision');
+                }
+              }}
+              className={`group relative rounded-2xl overflow-hidden border transition-[background-color,border-color,box-shadow,transform] duration-200 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5DA8] ${
+                isRevisionSelected
+                  ? 'bg-gradient-to-br from-[#0B1A33] via-[#10294F] to-[#173D73] border-[#F16A1B]/75 shadow-[0_20px_38px_-20px_rgba(11,26,51,0.65)]'
+                  : 'bg-white/95 border-slate-200/95 hover:border-[#F16A1B]/55 hover:bg-white hover:shadow-[0_12px_26px_-16px_rgba(241,106,27,0.25)]'
+              }`}
+            >
+              {isRevisionSelected && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-x-0 top-0 h-[2px] brand-accent-bar pointer-events-none"
+                />
+              )}
+
+              <div className="relative z-10 px-4 py-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 max-w-[86%]">
+                    <div
+                      className={`flex items-center gap-2 text-xs ${
+                        isRevisionSelected ? 'text-sky-200/90' : 'text-slate-500'
+                      }`}
+                    >
+                      <span
+                        className={`font-mono font-bold tabular-nums ${
+                          isRevisionSelected ? 'text-[#FF9F43]' : 'text-[#F16A1B]'
+                        }`}
+                      >
+                        04
+                      </span>
+                      <span aria-hidden="true">·</span>
+                      <span className="truncate font-medium">
+                        Pelanggan Lama · Tambah Produk / Edit
+                      </span>
+                    </div>
+                    <h2
+                      className={`mt-0.5 text-base sm:text-[1.06rem] font-extrabold tracking-tight transition-colors ${
+                        isRevisionSelected
+                          ? 'text-white'
+                          : 'text-[#0B1220] group-hover:text-[#1B5DA8]'
+                      }`}
+                      style={{ fontFamily: 'var(--font-display)' }}
+                    >
+                      Revisi Website
+                    </h2>
+                    <p
+                      className={`mt-0.5 text-xs leading-snug line-clamp-2 ${
+                        isRevisionSelected ? 'text-slate-200/95' : 'text-slate-600'
+                      }`}
+                    >
+                      Punya file ZIP hasil dari RakitenDW? Unggah untuk memuat seluruh data ke
+                      builder agar bisa langsung diedit sebelum pembayaran revisi.
+                    </p>
+                  </div>
+
+                  <span
+                    aria-hidden="true"
+                    className={`mt-0.5 w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${
+                      isRevisionSelected
+                        ? 'bg-[#F16A1B] border-[#FF9B5E] text-white shadow-xs'
+                        : 'border-slate-300 bg-white/90 group-hover:border-[#F16A1B]'
+                    }`}
+                  >
+                    {isRevisionSelected && <Check className="w-3 h-3 stroke-[3]" />}
+                  </span>
+                </div>
+
+                <AnimatePresence initial={false}>
+                  {isRevisionSelected && (
+                    <motion.div
+                      key="revision-cta"
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <div className="mt-2.5 pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2.5">
+                        <p className="text-[11px] text-sky-100/85 leading-snug max-w-[54%]">
+                          Semua konten, produk &amp; foto dari ZIP otomatis dimuat ke builder.
+                        </p>
+                        <button
+                          type="button"
+                          disabled={isInspectingZip}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            revisionFileInputRef.current?.click();
+                          }}
+                          className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#F16A1B] hover:bg-[#DC5A0E] disabled:opacity-70 rounded-xl shadow-[0_8px_20px_-8px_rgba(241,106,27,0.85)] hover:-translate-y-px transition-[background-color,transform] duration-150 cursor-pointer shrink-0 whitespace-nowrap"
+                        >
+                          {isInspectingZip ? (
+                            <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Upload className="w-4 h-4" aria-hidden="true" />
+                          )}
+                          <span>
+                            {isInspectingZip ? 'Memuat Data ZIP...' : 'Unggah ZIP & Edit di Builder'}
+                          </span>
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* Right Column: Sculptural Obsidian Studio Showcase Frame (Landing-Page-Only, Zero Controls) */}
+        {/* Right Column: Sculptural Obsidian Studio Showcase Frame (Live Preview OR Revision ZIP Uploader) */}
         <section
-          aria-label={`Contoh Landing Page ${activeMeta.name}`}
+          aria-label={
+            isRevisionSelected
+              ? 'Unggah File ZIP Revisi Website'
+              : `Contoh Landing Page ${activeMeta?.name ?? 'UMKM'}`
+          }
           className="lg:col-span-7 flex flex-col min-h-[440px] lg:min-h-0"
         >
           <div className="relative flex-1 min-h-0 flex flex-col rounded-2xl bg-[#0B1220] border border-[#1E293B] overflow-hidden shadow-[0_28px_60px_-24px_rgba(11,18,32,0.45)]">
-            {/* Subtle luminous cobalt & flame-orange studio ambient edge */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-[#1B5DA8]/22 blur-3xl"
@@ -290,31 +470,178 @@ export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelecto
                   <span className="w-2.5 h-2.5 rounded-full bg-white/20" />
                 </div>
                 <span className="font-mono font-medium text-slate-200 truncate">
-                  rakitendw.id<span className="text-[#FF8A47]">{activeMeta.route}</span>
+                  rakitendw.id
+                  <span className="text-[#FF8A47]">
+                    {isRevisionSelected ? '/revisi' : activeMeta?.route}
+                  </span>
                 </span>
               </div>
               <span className="whitespace-nowrap text-slate-400 font-medium">
-                Contoh Landing Page · <strong className="text-white">{activeMeta.name}</strong>
+                {isRevisionSelected ? (
+                  <>
+                    Pelanggan Lama · <strong className="text-white">Alur Revisi Cepat</strong>
+                  </>
+                ) : (
+                  <>
+                    Contoh Landing Page ·{' '}
+                    <strong className="text-white">{activeMeta?.name}</strong>
+                  </>
+                )}
               </span>
             </div>
 
             <div className="relative z-10 flex-1 min-h-0 p-2.5 sm:p-3 flex">
               <AnimatePresence mode="wait">
-                <motion.div
-                  key={selectedTrack}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
-                  className="flex-1 min-h-0 bg-white rounded-xl overflow-hidden ring-1 ring-white/15 shadow-lg"
-                >
-                  <iframe
-                    title={`Contoh Landing Page ${activeMeta.name}`}
-                    srcDoc={landingPreviewSrcDoc}
-                    sandbox=""
-                    className="w-full h-full border-0 bg-white block"
-                  />
-                </motion.div>
+                {isRevisionSelected ? (
+                  <motion.div
+                    key="revision-stage"
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex-1 min-h-0 bg-white rounded-xl overflow-y-auto ring-1 ring-white/15 shadow-lg p-6 sm:p-8 flex flex-col justify-between gap-6"
+                  >
+                    <div className="space-y-5">
+                      <div className="space-y-1.5">
+                        <p className="text-xs font-semibold text-[#1B5DA8]">
+                          Khusus Pelanggan Lama RakitenDW.id
+                        </p>
+                        <h2
+                          className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B1220] leading-tight"
+                          style={{ fontFamily: 'var(--font-display)' }}
+                        >
+                          Unggah File ZIP Website Anda untuk Revisi
+                        </h2>
+                        <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                          Ingin menambah produk baru, mengganti foto banner/background, atau
+                          memperbarui informasi di website yang sudah jadi? Unggah file{' '}
+                          <strong>.zip</strong> asli dari RakitenDW — seluruh data website Anda
+                          otomatis dimuat ke <strong>Builder</strong> agar bisa langsung diubah
+                          sebelum melanjutkan ke <strong>Pembayaran Revisi</strong>.
+                        </p>
+                      </div>
+
+                      {/* Drag & Drop / Click ZIP Upload Zone */}
+                      <div
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                          setIsDraggingZip(true);
+                        }}
+                        onDragLeave={() => setIsDraggingZip(false)}
+                        onDrop={handleRevisionDrop}
+                        className={`rounded-2xl border-2 border-dashed p-7 sm:p-9 text-center transition-colors ${
+                          isDraggingZip
+                            ? 'border-[#1B5DA8] bg-blue-50/70'
+                            : 'border-slate-300 bg-slate-50/80 hover:border-[#1B5DA8] hover:bg-blue-50/35'
+                        }`}
+                      >
+                        <div className="mx-auto w-14 h-14 rounded-2xl bg-white border border-slate-200 shadow-xs flex items-center justify-center text-[#1B5DA8]">
+                          {isInspectingZip ? (
+                            <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" />
+                          ) : (
+                            <FolderArchive className="w-6 h-6" aria-hidden="true" />
+                          )}
+                        </div>
+
+                        <p
+                          className="mt-4 text-sm sm:text-base font-bold text-[#0B1220]"
+                          style={{ fontFamily: 'var(--font-display)' }}
+                        >
+                          {isInspectingZip
+                            ? 'Mengekstrak data & foto dari file ZIP ke builder...'
+                            : 'Tarik & lepas file ZIP di sini, atau klik tombol di bawah'}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-500">
+                          Format file dari Admin/RakitenDW (mis.{' '}
+                          <span className="font-mono text-slate-700">
+                            628xxx-namausaha-umkm.zip
+                          </span>
+                          ) · Maksimal 25 MB
+                        </p>
+
+                        <div className="mt-5">
+                          <button
+                            type="button"
+                            disabled={isInspectingZip}
+                            onClick={() => revisionFileInputRef.current?.click()}
+                            className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[44px] text-xs sm:text-sm font-semibold text-white bg-[#1B5DA8] hover:bg-[#154A8A] disabled:opacity-65 rounded-xl transition-colors cursor-pointer whitespace-nowrap shadow-[0_10px_24px_-12px_rgba(27,93,168,0.75)]"
+                          >
+                            {isInspectingZip ? (
+                              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Upload className="w-4 h-4" aria-hidden="true" />
+                            )}
+                            <span>
+                              {isInspectingZip
+                                ? 'Memuat Data ke Builder...'
+                                : 'Pilih File ZIP & Muat ke Builder'}
+                            </span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {zipError && (
+                        <div
+                          role="alert"
+                          className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-rose-900"
+                        >
+                          <AlertCircle
+                            className="w-4 h-4 text-rose-700 shrink-0 mt-0.5"
+                            aria-hidden="true"
+                          />
+                          <p className="leading-relaxed">{zipError}</p>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Clean Auto-Routing Code Reference & Per-Track Revision Rates */}
+                    <div className="pt-4 border-t border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div className="space-y-0.5">
+                        <p className="font-mono font-bold text-[#1B5DA8]">...-umkm.zip</p>
+                        <p className="font-semibold text-slate-900 tabular-nums">
+                          Rp 30.000 / perubahan
+                        </p>
+                        <p className="text-slate-600">
+                          Otomatis masuk ke Pembayaran Revisi jalur UMKM.
+                        </p>
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="font-mono font-bold text-[#1B5DA8]">...-corporate.zip</p>
+                        <p className="font-semibold text-slate-900 tabular-nums">
+                          Rp 100.000 / perubahan
+                        </p>
+                        <p className="text-slate-600">
+                          Otomatis masuk ke Pembayaran Revisi jalur Corporate.
+                        </p>
+                      </div>
+                      <div className="space-y-0.5">
+                        <p className="font-mono font-bold text-[#1B5DA8]">...-personal.zip</p>
+                        <p className="font-semibold text-slate-900 tabular-nums">
+                          Rp 50.000 / perubahan
+                        </p>
+                        <p className="text-slate-600">
+                          Otomatis masuk ke Pembayaran Revisi jalur Personal Branding.
+                        </p>
+                      </div>
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={selectedChoice}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                    className="flex-1 min-h-0 bg-white rounded-xl overflow-hidden ring-1 ring-white/15 shadow-lg"
+                  >
+                    <iframe
+                      title={`Contoh Landing Page ${activeMeta?.name ?? 'UMKM'}`}
+                      srcDoc={landingPreviewSrcDoc}
+                      sandbox=""
+                      className="w-full h-full border-0 bg-white block"
+                    />
+                  </motion.div>
+                )}
               </AnimatePresence>
             </div>
           </div>

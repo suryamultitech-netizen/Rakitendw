@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, CheckCircle2, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, FolderArchive, PencilLine, X } from 'lucide-react';
 import type {
   ActiveWorkspaceTab,
   AnySiteData,
@@ -22,6 +22,7 @@ import { TopBar } from './components/TopBar';
 import { BottomFreezeBar } from './components/BottomFreezeBar';
 import { PaymentThankYouScreen } from './components/PaymentThankYouScreen';
 import type { PaymentCompletionSummary } from './components/ZipInspectorPanel';
+import type { InspectedRevisionZip } from './lib/revisionZip';
 
 const PdfUploadPanel = lazy(() =>
   import('./components/PdfUploadPanel').then((m) => ({ default: m.PdfUploadPanel }))
@@ -95,6 +96,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveWorkspaceTab>('statements');
   const [sessionResetKey, setSessionResetKey] = useState(0);
   const [completedPayment, setCompletedPayment] = useState<PaymentCompletionSummary | null>(null);
+  const [initialCheckoutView, setInitialCheckoutView] = useState<'domain' | 'revision'>('domain');
+  const [initialRevisionZip, setInitialRevisionZip] = useState<InspectedRevisionZip | null>(null);
 
   // Fresh clean state on every newly opened page (never restored from previous sessions)
   const [umkmSite, setUmkmSite] = useState<UmkmSiteData>(() => clonePreset(UMKM_PRESETS[0].data));
@@ -116,6 +119,8 @@ export default function App() {
     setPersonalSite(clonePreset(PERSONAL_PRESETS[0].data));
     setPreviewFocus(null);
     setToastMessage(null);
+    setInitialCheckoutView('domain');
+    setInitialRevisionZip(null);
     setSessionResetKey((k) => k + 1);
   }
 
@@ -128,15 +133,21 @@ export default function App() {
     setPreviewFocus((prev) => ({ sectionId, seq: (prev?.seq ?? 0) + 1 }));
   }
 
-  // Mark untouched preset example values in form inputs/textareas as gray until user edits them
+  // Mark untouched preset example values in form inputs/textareas as gray until user edits them.
+  // Never stamp sample styling while editing a user's uploaded Revision ZIP.
   useEffect(() => {
     const root = editorSectionRef.current;
     if (!root) return;
 
     const TEXT_INPUT_TYPES = new Set(['', 'text', 'tel', 'email', 'url', 'search', 'number']);
+    const suppressSampleStyling = Boolean(initialRevisionZip);
 
     const syncField = (el: HTMLInputElement | HTMLTextAreaElement) => {
       if (el instanceof HTMLInputElement && !TEXT_INPUT_TYPES.has((el.type || '').toLowerCase())) {
+        return;
+      }
+      if (suppressSampleStyling) {
+        delete el.dataset.sample;
         return;
       }
       if (isPresetSampleValue(el.value)) {
@@ -171,7 +182,7 @@ export default function App() {
       root.removeEventListener('input', handleInput, true);
       observer.disconnect();
     };
-  }, [activeTrack, activeTab, umkmSite, corporateSite, personalSite]);
+  }, [activeTrack, activeTab, umkmSite, corporateSite, personalSite, initialRevisionZip]);
 
   // Sync browser back/forward navigation and clear inputs on page change
   useEffect(() => {
@@ -221,6 +232,8 @@ export default function App() {
     setPersonalSite(freshPersonal);
     setPreviewFocus(null);
     setToastMessage(null);
+    setInitialCheckoutView('domain');
+    setInitialRevisionZip(null);
     setSessionResetKey((k) => k + 1);
 
     const nextPath = track ? TRACK_BY_ID[track].route : '/';
@@ -230,6 +243,59 @@ export default function App() {
     setActiveTrack(track);
     setActiveTab('statements');
     window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function applyExtractedRevisionZip(
+    inspectedZip: InspectedRevisionZip,
+    openTab: ActiveWorkspaceTab
+  ) {
+    const extracted = inspectedZip.extractedSite;
+    const targetTrack = extracted.track;
+    setCompletedPayment(null);
+    setShowIntroPoster(false);
+    clearStoredDrafts();
+
+    const freshUmkm = clonePreset(UMKM_PRESETS[0].data);
+    const freshCorporate = clonePreset(CORPORATE_PRESETS[0].data);
+    const freshPersonal = clonePreset(PERSONAL_PRESETS[0].data);
+
+    if (extracted.track === 'umkm') {
+      setUmkmSite(clonePreset(extracted));
+      setCorporateSite(freshCorporate);
+      setPersonalSite(freshPersonal);
+    } else if (extracted.track === 'corporate') {
+      setUmkmSite(freshUmkm);
+      setCorporateSite(clonePreset(extracted));
+      setPersonalSite(freshPersonal);
+    } else {
+      setUmkmSite(freshUmkm);
+      setCorporateSite(freshCorporate);
+      setPersonalSite(clonePreset(extracted));
+    }
+
+    setPreviewFocus(null);
+    setInitialCheckoutView('revision');
+    setInitialRevisionZip(inspectedZip);
+    setSessionResetKey((k) => k + 1);
+
+    const nextPath = TRACK_BY_ID[targetTrack].route;
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({ track: targetTrack }, '', nextPath);
+    }
+    setActiveTrack(targetTrack);
+    setActiveTab(openTab);
+    setToastMessage(
+      `Data "${inspectedZip.detectedWebsiteName || TRACK_BY_ID[targetTrack].name}" (${inspectedZip.extractedSummary}) berhasil dimuat ke builder.`
+    );
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  function handleStartRevisionFromZip(inspectedZip: InspectedRevisionZip) {
+    applyExtractedRevisionZip(inspectedZip, 'statements');
+  }
+
+  function handleRevisionZipLoadedInWorkspace(inspectedZip: InspectedRevisionZip) {
+    applyExtractedRevisionZip(inspectedZip, 'statements');
   }
 
   function handlePaymentCompleted(summary: PaymentCompletionSummary) {
@@ -268,6 +334,7 @@ export default function App() {
           window.scrollTo({ top: 0, behavior: 'instant' });
         }}
         onSelectTrack={(track, initialOptions) => navigateToTrack(track, initialOptions)}
+        onStartRevision={handleStartRevisionFromZip}
       />
     );
   }
@@ -310,11 +377,12 @@ export default function App() {
   }
 
   const trackMeta = TRACK_BY_ID[activeTrack];
+  const isRevisionMode = Boolean(initialRevisionZip) || initialCheckoutView === 'revision';
   const workspaceTabs: { id: ActiveWorkspaceTab; num: string; label: string }[] = [
     { id: 'pdf', num: '01', label: 'Unggah PDF' },
     { id: 'statements', num: '02', label: `Kuesioner ${trackMeta.name}` },
     { id: 'whatsapp', num: '03', label: 'WhatsApp' },
-    { id: 'zip', num: '04', label: 'Finalisasi' },
+    { id: 'zip', num: '04', label: isRevisionMode ? 'Pembayaran Revisi' : 'Finalisasi' },
   ];
 
   return (
@@ -349,6 +417,52 @@ export default function App() {
               </span>
             </div>
           </div>
+
+          {/* Active Revision Mode Context Bar */}
+          {initialRevisionZip && (
+            <div className="mb-4 p-3.5 rounded-xl bg-gradient-to-r from-[#0B1A33] to-[#153668] text-white border border-[#1B5DA8]/40 space-y-2.5">
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-[#FF9F43] shrink-0 mt-0.5">
+                    <FolderArchive className="w-4 h-4" aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold text-[#FF9F43]">
+                      Mode Revisi Website · Data ZIP Dimuat ke Builder
+                    </p>
+                    <p className="text-xs font-mono font-semibold text-white truncate">
+                      {initialRevisionZip.originalFilename}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-sky-100/85 leading-snug">
+                      {initialRevisionZip.extractedSummary} — ubah teks, produk, banner, atau
+                      background sesuka Anda, lalu lanjutkan ke pembayaran revisi.
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {activeTab === 'zip' ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('statements')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1220] bg-white hover:bg-sky-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <PencilLine className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Edit Data Website di Builder</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('zip')}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#F16A1B] hover:bg-[#DC5A0E] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    <span>Selesai Edit · Lanjut Pembayaran Revisi</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Iconic Numbered Workspace Step Rail */}
           <div className="mb-6">
@@ -451,6 +565,9 @@ export default function App() {
               <ZipInspectorPanel
                 key={`zip-${sessionResetKey}`}
                 site={currentSite}
+                initialCheckoutView={initialCheckoutView}
+                initialRevisionZip={initialRevisionZip}
+                onRevisionZipLoaded={handleRevisionZipLoadedInWorkspace}
                 onGoToStatements={() => setActiveTab('statements')}
                 onGoToWhatsApp={() => {
                   setActiveTab('whatsapp');

@@ -19,13 +19,26 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
     return '';
   });
 
+  const externalTopicsList =
+    site.track === 'corporate'
+      ? site.whatsapp.inquiryTopics
+      : site.track === 'personal'
+        ? site.whatsapp.collaborationTypes
+        : [];
+  const externalTopicsKey = externalTopicsList.join('|');
+
   useEffect(() => {
-    if (site.track === 'corporate') {
-      setTopicsText(site.whatsapp.inquiryTopics.join(', '));
-    } else if (site.track === 'personal') {
-      setTopicsText(site.whatsapp.collaborationTypes.join(', '));
+    const parsedLocal = topicsText
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const same =
+      parsedLocal.length === externalTopicsList.length &&
+      parsedLocal.every((val, idx) => val === externalTopicsList[idx]);
+    if (!same) {
+      setTopicsText(externalTopicsList.join(', '));
     }
-  }, [site.track]);
+  }, [site.track, externalTopicsKey]);
 
   const normalizedPhone = normalizeWhatsAppNumber(site.whatsapp.phoneNumber);
   const isPhoneValid = normalizedPhone.length >= 10 && normalizedPhone.length <= 15;

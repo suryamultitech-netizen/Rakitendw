@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import {
   AlertCircle,
   Check,
@@ -19,6 +19,8 @@ import { PERSONAL_PRESETS } from '../data/presets';
 import { compressImageFile } from '../lib/imageUtils';
 import { polishCopyWithGemini } from '../lib/geminiClient';
 import { ThemeAndBackgroundPicker } from './ThemeAndBackgroundPicker';
+import { BannerUploadCard } from './BannerUploadCard';
+import { BackgroundUploadCard } from './BackgroundUploadCard';
 
 interface PersonalQuestionnaireProps {
   site: PersonalSiteData;
@@ -39,6 +41,19 @@ export function PersonalQuestionnaire({
   const [skillsInput, setSkillsInput] = useState(() => site.skills.join(', '));
   const [isPolishing, setIsPolishing] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    const parsedCurrent = skillsInput
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const same =
+      parsedCurrent.length === site.skills.length &&
+      parsedCurrent.every((val, idx) => val === site.skills[idx]);
+    if (!same) {
+      setSkillsInput(site.skills.join(', '));
+    }
+  }, [site.skills]);
 
   function updateField<K extends keyof PersonalSiteData>(key: K, value: PersonalSiteData[K]) {
     onChange({ ...site, [key]: value });
@@ -382,6 +397,45 @@ export function PersonalQuestionnaire({
             />
           </div>
 
+          <div className="grid sm:grid-cols-2 gap-4">
+            <BannerUploadCard
+              imageUrl={site.portraitImage}
+              title="Foto Banner & Profil Utama"
+              description="Unggah file foto dari perangkat Anda untuk mengganti foto banner pembuka di bagian atas halaman profil Anda."
+              emptyLabel="Tanpa foto banner — klik untuk memilih file gambar"
+              aspectClass="aspect-16/9"
+              onUpload={(e) =>
+                handleImageUpload(
+                  e,
+                  (url) => {
+                    updateField('portraitImage', url);
+                    onFocusPreviewSection?.('beranda');
+                  },
+                  1100
+                )
+              }
+              onClear={() => updateField('portraitImage', undefined)}
+            />
+
+            <BackgroundUploadCard
+              backgroundImage={site.backgroundImage}
+              selectedTheme={site.theme}
+              title="Foto Background Website"
+              description="Unggah file foto latar belakang untuk seluruh halaman website personal branding Anda."
+              onUpload={(e) =>
+                handleImageUpload(
+                  e,
+                  (url) => {
+                    updateField('backgroundImage', url);
+                    onFocusPreviewSection?.('beranda');
+                  },
+                  1600
+                )
+              }
+              onClear={() => updateField('backgroundImage', undefined)}
+            />
+          </div>
+
           <div className="space-y-1.5">
             <label htmlFor="pers-skills" className="block text-sm font-semibold text-slate-900">
               Daftar keahlian inti (pisahkan dengan koma)
@@ -601,6 +655,27 @@ export function PersonalQuestionnaire({
                     )}
                   </div>
                 </div>
+
+                {w.image && (
+                  <div className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 border border-slate-200">
+                    <div className="w-20 h-14 rounded-md overflow-hidden border border-slate-200 bg-white shrink-0">
+                      <img
+                        src={w.image}
+                        alt={`Foto karya ${w.title || `#${idx + 1}`}`}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-slate-800 truncate">
+                        Foto karya terpasang
+                      </p>
+                      <p className="text-[11px] text-slate-500">
+                        Klik &ldquo;Ganti Gambar&rdquo; di atas untuk mengubah foto karya ini.
+                      </p>
+                    </div>
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -686,45 +761,62 @@ export function PersonalQuestionnaire({
             onClearBackground={() => updateField('backgroundImage', undefined)}
           />
 
-          <div className="pt-5 border-t border-slate-200">
-            <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3 max-w-md">
+          <div className="pt-5 border-t border-slate-200 grid sm:grid-cols-2 gap-4">
+            <BannerUploadCard
+              imageUrl={site.portraitImage}
+              title="Foto Banner & Profil Utama"
+              description="Gunakan potret natural beresolusi baik untuk tampil di bagian banner pembuka halaman."
+              emptyLabel="Tanpa foto banner (tampilan tipografi)"
+              aspectClass="aspect-4/3"
+              onUpload={(e) =>
+                handleImageUpload(
+                  e,
+                  (url) => {
+                    updateField('portraitImage', url);
+                    onFocusPreviewSection?.('beranda');
+                  },
+                  1100
+                )
+              }
+              onClear={() => updateField('portraitImage', undefined)}
+            />
+
+            <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
               <div>
-                <p className="text-sm font-semibold text-slate-900">Foto Profil Utama</p>
+                <p className="text-sm font-semibold text-slate-900">Logo / Monogram Personal (Opsional)</p>
                 <p className="text-xs text-slate-500">
-                  Gunakan potret natural beresolusi baik untuk tampil di bagian pembuka halaman.
+                  Tampil di bilah navigasi atas bersama nama Anda.
                 </p>
               </div>
-              {site.portraitImage ? (
-                <div className="aspect-4/3 rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
+              {site.logoImage ? (
+                <div className="h-24 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-center p-3">
                   <img
-                    src={site.portraitImage}
-                    alt="Foto profil personal"
+                    src={site.logoImage}
+                    alt="Pratinjau logo personal"
                     referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
+                    className="max-h-full max-w-full object-contain rounded"
                   />
                 </div>
               ) : (
-                <div className="aspect-4/3 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-xs text-slate-500">
-                  Tanpa foto profil (tampilan tipografi)
+                <div className="h-24 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-xs text-slate-500">
+                  Menggunakan teks nama lengkap
                 </div>
               )}
               <div className="flex items-center gap-2">
                 <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 bg-slate-100 rounded-lg hover:bg-slate-200/80 cursor-pointer">
                   <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{site.portraitImage ? 'Ganti Foto Profil' : 'Unggah Foto Profil'}</span>
+                  <span>{site.logoImage ? 'Ganti Logo' : 'Unggah Logo'}</span>
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) =>
-                      handleImageUpload(e, (url) => updateField('portraitImage', url), 1100)
-                    }
+                    onChange={(e) => handleImageUpload(e, (url) => updateField('logoImage', url), 320)}
                     className="hidden"
                   />
                 </label>
-                {site.portraitImage && (
+                {site.logoImage && (
                   <button
                     type="button"
-                    onClick={() => updateField('portraitImage', undefined)}
+                    onClick={() => updateField('logoImage', undefined)}
                     className="px-3 py-2 text-xs font-medium text-slate-600 border border-slate-200 rounded-lg hover:text-red-700 cursor-pointer"
                   >
                     Hapus

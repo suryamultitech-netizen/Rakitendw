@@ -55,7 +55,7 @@ export async function uploadZipToDriveClient(
   formData.append('metadata', JSON.stringify(params.metadata));
 
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 45000);
+  const timeoutId = window.setTimeout(() => controller.abort(), 65000);
 
   try {
     const resp = await fetch('/api/drive/upload', {
@@ -85,7 +85,7 @@ export async function uploadZipToDriveClient(
         error:
           sizeLimitError ||
           parsed.error ||
-          `Gagal mengunggah berkas ke folder ${TARGET_DRIVE_FOLDER} di Google Drive.`,
+          `Gagal mengunggah berkas ke folder ${TARGET_DRIVE_FOLDER} di Google Drive (HTTP ${resp.status}).`,
       };
     }
 
@@ -101,14 +101,16 @@ export async function uploadZipToDriveClient(
       spreadsheetError:
         typeof parsed.spreadsheetError === 'string' ? parsed.spreadsheetError : undefined,
     };
-  } catch {
+  } catch (err) {
+    const isAbort = err instanceof Error && err.name === 'AbortError';
     return {
       ok: false,
       filename: params.filename,
       proofFilename: params.proofFilename,
       folderName: TARGET_DRIVE_FOLDER,
-      error:
-        'Terjadi gangguan jaringan saat mengirim file ZIP & catatan admin ke Google Drive.',
+      error: isAbort
+        ? 'Waktu pengiriman ke Google Drive habis (timeout). Anda dapat menekan "Kirim Ulang ke Google Drive" atau mengunduh file ZIP langsung.'
+        : 'Terjadi gangguan jaringan saat mengirim file ZIP & catatan admin ke Google Drive.',
     };
   } finally {
     window.clearTimeout(timeoutId);

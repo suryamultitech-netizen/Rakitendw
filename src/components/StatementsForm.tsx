@@ -16,6 +16,8 @@ import { formatRupiah } from '../lib/siteGenerator';
 import { polishCopyWithGemini } from '../lib/geminiClient';
 import { UmkmPaymentEditor } from './UmkmPaymentEditor';
 import { ThemeAndBackgroundPicker } from './ThemeAndBackgroundPicker';
+import { BannerUploadCard } from './BannerUploadCard';
+import { BackgroundUploadCard } from './BackgroundUploadCard';
 
 interface StatementsFormProps {
   site: UmkmSiteData;
@@ -347,6 +349,44 @@ export function StatementsForm({
             />
           </div>
 
+          <div className="grid sm:grid-cols-2 gap-4">
+            <BannerUploadCard
+              imageUrl={site.heroImage}
+              title="Foto Banner Utama"
+              description="Unggah file foto dari perangkat Anda untuk mengganti foto banner utama di bagian atas website."
+              emptyLabel="Tanpa foto banner — klik untuk memilih file gambar"
+              onUpload={(e) =>
+                handleImageUpload(
+                  e,
+                  (url) => {
+                    updateField('heroImage', url);
+                    onFocusPreviewSection?.('beranda');
+                  },
+                  1400
+                )
+              }
+              onClear={() => updateField('heroImage', undefined)}
+            />
+
+            <BackgroundUploadCard
+              backgroundImage={site.backgroundImage}
+              selectedTheme={site.theme}
+              title="Foto Background Website"
+              description="Unggah file foto latar belakang untuk seluruh halaman website UMKM Anda."
+              onUpload={(e) =>
+                handleImageUpload(
+                  e,
+                  (url) => {
+                    updateField('backgroundImage', url);
+                    onFocusPreviewSection?.('beranda');
+                  },
+                  1600
+                )
+              }
+              onClear={() => updateField('backgroundImage', undefined)}
+            />
+          </div>
+
           {/* 3 Highlights */}
           <div className="pt-4 border-t border-slate-200 space-y-3">
             <span className="block text-sm font-semibold text-slate-900">
@@ -611,6 +651,27 @@ export function StatementsForm({
                     aria-label="Deskripsi produk"
                     className="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-md focus:outline-none focus:bg-white focus:border-teal-700"
                   />
+
+                  {product.image && (
+                    <div className="flex items-center gap-3 p-2 rounded-lg bg-slate-50 border border-slate-200">
+                      <div className="w-16 h-16 rounded-md overflow-hidden border border-slate-200 bg-white shrink-0">
+                        <img
+                          src={product.image}
+                          alt={`Foto ${product.name || `Produk #${index + 1}`}`}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-semibold text-slate-800 truncate">
+                          Foto produk terpasang
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          Klik &ldquo;Ganti Foto&rdquo; di atas untuk mengubah gambar produk ini.
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -632,53 +693,25 @@ export function StatementsForm({
             onClearBackground={() => updateField('backgroundImage', undefined)}
           />
 
-          {/* Hero & Logo Uploads */}
+          {/* Hero Banner & Logo Uploads */}
           <div className="pt-5 border-t border-slate-200 grid sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
-              <div>
-                <p className="text-sm font-semibold text-slate-900">Foto Utama (Hero)</p>
-                <p className="text-xs text-slate-500">
-                  Tampil di bagian atas website dan ikut dikemas dalam paket ZIP.
-                </p>
-              </div>
-              {site.heroImage ? (
-                <div className="relative aspect-16/9 rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
-                  <img
-                    src={site.heroImage}
-                    alt="Pratinjau foto utama"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              ) : (
-                <div className="aspect-16/9 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-xs text-slate-500">
-                  Tanpa foto utama (layout tipografi bersih)
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 bg-slate-100 rounded-lg hover:bg-slate-200/80 cursor-pointer">
-                  <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{site.heroImage ? 'Ganti Foto Utama' : 'Unggah Foto Utama'}</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) =>
-                      handleImageUpload(e, (url) => updateField('heroImage', url), 1400)
-                    }
-                    className="hidden"
-                  />
-                </label>
-                {site.heroImage && (
-                  <button
-                    type="button"
-                    onClick={() => updateField('heroImage', undefined)}
-                    className="px-3 py-2 text-xs font-medium text-slate-600 border border-slate-200 rounded-lg hover:text-red-700 cursor-pointer"
-                  >
-                    Hapus
-                  </button>
-                )}
-              </div>
-            </div>
+            <BannerUploadCard
+              imageUrl={site.heroImage}
+              title="Foto Banner Utama"
+              description="Tampil di bagian atas website dan ikut dikemas dalam paket ZIP."
+              emptyLabel="Tanpa foto banner (layout tipografi bersih)"
+              onUpload={(e) =>
+                handleImageUpload(
+                  e,
+                  (url) => {
+                    updateField('heroImage', url);
+                    onFocusPreviewSection?.('beranda');
+                  },
+                  1400
+                )
+              }
+              onClear={() => updateField('heroImage', undefined)}
+            />
 
             <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
               <div>

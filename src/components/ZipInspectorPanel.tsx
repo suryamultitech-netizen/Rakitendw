@@ -19,6 +19,7 @@ import {
   Loader2,
   Lock,
   MinusCircle,
+  PencilLine,
   QrCode,
   RefreshCw,
   Search,
@@ -33,6 +34,7 @@ import {
   buildUserZipFilename,
   exportSiteToZip,
   formatWhatsAppDisplay,
+  getSiteItemSummary,
   getSiteTitle,
   getZipTextFiles,
   normalizeWhatsAppNumber,
@@ -40,7 +42,10 @@ import {
 import { formatBytes } from '../lib/imageUtils';
 import { checkDomainAvailabilityClient, type AllowedDomainTld } from '../lib/domainChecker';
 import { verifyPaymentReceiptWithGemini } from '../lib/geminiClient';
-import { uploadZipToDriveClient } from '../lib/driveUploader';
+import {
+  uploadZipToDriveClient,
+  type DriveUploadPayload,
+} from '../lib/driveUploader';
 import { isPresetSampleValue } from '../lib/sampleText';
 import {
   buildRevisionSubmissionZip,
@@ -48,13 +53,21 @@ import {
   inspectRevisionZipFile,
   type InspectedRevisionZip,
 } from '../lib/revisionZip';
+import {
+  generateInvoiceNumber,
+  generateInvoicePdfBlob,
+  type InvoiceData,
+} from '../lib/invoicePdf';
 
 const RAKITEN_PAYMENT_WA_NUMBER = '6281230447408';
 const TARGET_DRIVE_FOLDER = 'Web studio';
 const TARGET_DRIVE_EMAIL = 'rakitendw@gmail.com';
 const MAX_PROOF_SIZE_BYTES = 5 * 1024 * 1024;
-const REVISION_UNIT_PRICE = 100000;
-const REVISION_FEE_LABEL = 'Rp. 100,000.00';
+const REVISION_UNIT_PRICE_BY_TRACK: Record<AnySiteData['track'], number> = {
+  umkm: 30000,
+  personal: 50000,
+  corporate: 100000,
+};
 const RAKITEN_QRIS_IMAGE_URL = '/assets/aistudio/IMG-20261201-WA0020_7998c3d6.jpg';
 const RAKITEN_QRIS_MERCHANT = 'RAKITENDW.ID';
 const RAKITEN_QRIS_NMID = 'ID1026652600424';
@@ -85,41 +98,46 @@ interface PlanDefinition {
   highlights: PlanHighlight[];
 }
 
-const PACKAGE_PLANS: readonly PlanDefinition[] = [
-  {
-    id: 'ekonomis',
-    name: 'Paket Ekonomis',
-    subtitle: 'Paket Hemat UMKM · Domain .biz.id / .my.id',
-    tlds: ['biz.id', 'my.id'] as const,
-    price1Year: 550000,
-    price3Year: 1450000,
-    normal3Year: 1650000,
-    revisionSummary: 'Tidak termasuk revisi perubahan',
-    highlights: [
-      { text: 'Pilihan domain resmi .biz.id atau .my.id' },
-      { text: 'Paket hemat siap online untuk UMKM & usaha berkembang' },
-      {
-        text: 'Tidak termasuk revisi perubahan (revisi tersedia terpisah Rp. 100,000.00 / revisi)',
-        excluded: true,
-      },
-    ],
-  },
-  {
-    id: 'professional',
-    name: 'Paket Professional',
-    subtitle: 'Domain Premium .id / .com · Kredibilitas Tinggi',
-    tlds: ['id', 'com'] as const,
-    price1Year: 1200000,
-    price3Year: 3150000,
-    normal3Year: 3600000,
-    revisionSummary: 'Maksimal revisi 1 kali perubahan',
-    highlights: [
-      { text: 'Pilihan domain premium .id atau .com' },
-      { text: 'Ideal untuk perusahaan, brand profesional & personal' },
-      { text: 'Maksimal revisi 1 kali perubahan' },
-    ],
-  },
-];
+function buildPackagePlans(trackName: string, revisionFeeLabel: string): PlanDefinition[] {
+  return [
+    {
+      id: 'ekonomis',
+      name: 'Paket Ekonomis',
+      subtitle: 'Paket Hemat UMKM · Domain .biz.id / .my.id',
+      tlds: ['biz.id', 'my.id'] as const,
+      price1Year: 550000,
+      price3Year: 1450000,
+      normal3Year: 1650000,
+      revisionSummary: 'Tidak termasuk revisi perubahan',
+      highlights: [
+        { text: 'Pilihan domain resmi .biz.id atau .my.id' },
+        { text: 'Paket hemat siap online untuk UMKM & usaha berkembang' },
+        {
+          text: `Tidak termasuk revisi perubahan (revisi tersedia terpisah ${revisionFeeLabel} / perubahan untuk ${trackName})`,
+          excluded: true,
+        },
+      ],
+    },
+    {
+      id: 'professional',
+      name: 'Paket Professional',
+      subtitle: 'Domain Premium .id / .com · Gratis 5x Revisi & 2 Email Domain',
+      tlds: ['id', 'com'] as const,
+      price1Year: 1200000,
+      price3Year: 3150000,
+      normal3Year: 3600000,
+      revisionSummary: 'Gratis revisi perubahan hingga 5 kali',
+      highlights: [
+        { text: 'Pilihan domain premium .id atau .com' },
+        { text: 'Gratis revisi perubahan hingga 5 kali' },
+        {
+          text: 'Mendapatkan 2 akun email sesuai nama domain (misal: xxx@rakitendw.com)',
+        },
+        { text: 'Ideal untuk perusahaan, brand profesional & personal' },
+      ],
+    },
+  ];
+}
 
 interface DomainCheckState {
   status: 'idle' | 'checking' | 'available' | 'taken' | 'error';
@@ -311,10 +329,19 @@ export interface PaymentCompletionSummary {
   excelFilename?: string;
   spreadsheetError?: string;
   driveError?: string;
+  invoiceData: InvoiceData;
+  invoicePdfBlob?: Blob;
+  invoiceFilename?: string;
+  zipBlob?: Blob;
+  zipFilename?: string;
+  retryDrivePayload?: DriveUploadPayload;
 }
 
 interface ZipInspectorPanelProps {
   site: AnySiteData;
+  initialCheckoutView?: CheckoutView;
+  initialRevisionZip?: InspectedRevisionZip | null;
+  onRevisionZipLoaded?: (inspected: InspectedRevisionZip) => void;
   onGoToStatements?: () => void;
   onGoToWhatsApp?: () => void;
   onPaymentCompleted?: (summary: PaymentCompletionSummary) => void;
@@ -322,6 +349,9 @@ interface ZipInspectorPanelProps {
 
 export function ZipInspectorPanel({
   site,
+  initialCheckoutView = 'domain',
+  initialRevisionZip = null,
+  onRevisionZipLoaded,
   onGoToStatements,
   onGoToWhatsApp,
   onPaymentCompleted,
@@ -333,8 +363,9 @@ export function ZipInspectorPanel({
     [siteTitle]
   );
   const panelTopRef = useRef<HTMLDivElement>(null);
+  const prevTrackRef = useRef(site.track);
 
-  const [checkoutView, setCheckoutView] = useState<CheckoutView>('domain');
+  const [checkoutView, setCheckoutView] = useState<CheckoutView>(initialCheckoutView);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('ekonomis');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('1-tahun');
   const [domainByPlan, setDomainByPlan] = useState<Record<PlanId, PlanDomainState>>(() => ({
@@ -353,9 +384,15 @@ export function ZipInspectorPanel({
   const [revisionCount, setRevisionCount] = useState<number>(1);
   const [revisionNotes, setRevisionNotes] = useState<string>('');
   const [revisionSiteName, setRevisionSiteName] = useState<string>(() =>
-    isPresetSampleValue(siteTitle) ? '' : siteTitle
+    initialRevisionZip
+      ? siteTitle.trim() || initialRevisionZip.detectedWebsiteName || ''
+      : !isPresetSampleValue(siteTitle)
+        ? siteTitle
+        : ''
   );
-  const [revisionZip, setRevisionZip] = useState<InspectedRevisionZip | null>(null);
+  const [revisionZip, setRevisionZip] = useState<InspectedRevisionZip | null>(
+    () => initialRevisionZip
+  );
   const [isProcessingRevisionZip, setIsProcessingRevisionZip] = useState(false);
   const [revisionZipError, setRevisionZipError] = useState<string | null>(null);
   const revisionZipInputRef = useRef<HTMLInputElement>(null);
@@ -391,11 +428,12 @@ export function ZipInspectorPanel({
   const normalizedWa = normalizeWhatsAppNumber(rawWa);
   const formattedWa = normalizedWa ? formatWhatsAppDisplay(normalizedWa) : '';
   const isWaValid = normalizedWa.length >= 10 && normalizedWa.length <= 15;
-  const isUsingSampleWa = isPresetSampleValue(rawWa);
+  const isUsingSampleWa = revisionZip ? false : isPresetSampleValue(rawWa);
   const effectiveRevisionWebsiteName =
     revisionSiteName.trim() ||
+    (revisionZip ? siteTitle.trim() : isPresetSampleValue(siteTitle) ? '' : siteTitle.trim()) ||
     revisionZip?.detectedWebsiteName ||
-    (isPresetSampleValue(siteTitle) ? '' : siteTitle);
+    '';
   const expectedFilename =
     checkoutView === 'revision'
       ? revisionZip
@@ -410,9 +448,15 @@ export function ZipInspectorPanel({
       : buildUserZipFilename(normalizedWa, siteTitle, site.track);
   const expectedProofFilename = expectedFilename.replace(/\.zip$/i, '.jpg');
   const trackName = TRACK_BY_ID[site.track].name;
+  const revisionUnitPrice = REVISION_UNIT_PRICE_BY_TRACK[site.track];
+  const revisionFeeLabel = formatRupiahExact(revisionUnitPrice);
+  const packagePlans = useMemo(
+    () => buildPackagePlans(trackName, revisionFeeLabel),
+    [trackName, revisionFeeLabel]
+  );
 
   const activePlanObj =
-    PACKAGE_PLANS.find((p) => p.id === selectedPlan) ?? PACKAGE_PLANS[0];
+    packagePlans.find((p) => p.id === selectedPlan) ?? packagePlans[0];
   const activePlanDomain = domainByPlan[selectedPlan];
   const cleanedSelectedLabel = activePlanDomain.name.replace(/^-+|-+$/g, '');
   const isDomainValid = isValidDomainLabel(cleanedSelectedLabel);
@@ -430,7 +474,7 @@ export function ZipInspectorPanel({
   const activeSavingsAmount =
     billingCycle === '3-tahun' ? activePlanObj.normal3Year - activePlanObj.price3Year : 0;
 
-  const revisionTotalAmount = revisionCount * REVISION_UNIT_PRICE;
+  const revisionTotalAmount = revisionCount * revisionUnitPrice;
   const revisionTotalFormatted = formatRupiahExact(revisionTotalAmount);
 
   const activeTotalFormatted =
@@ -461,6 +505,8 @@ export function ZipInspectorPanel({
   }, [paymentProof?.previewUrl]);
 
   useEffect(() => {
+    if (prevTrackRef.current === site.track) return;
+    prevTrackRef.current = site.track;
     verifySeqRef.current += 1;
     revisionZipSeqRef.current += 1;
     domainCheckSeqRef.current.ekonomis += 1;
@@ -485,6 +531,18 @@ export function ZipInspectorPanel({
     setDriveStatus({ state: 'idle' });
     setShowCodePreview(false);
   }, [site.track]);
+
+  useEffect(() => {
+    if (!initialRevisionZip) return;
+    setRevisionZip(initialRevisionZip);
+    setCheckoutView('revision');
+    const latestTitle = getSiteTitle(site).trim();
+    if (latestTitle) {
+      setRevisionSiteName(latestTitle);
+    } else if (initialRevisionZip.detectedWebsiteName) {
+      setRevisionSiteName(initialRevisionZip.detectedWebsiteName);
+    }
+  }, [initialRevisionZip]);
 
   useEffect(() => {
     if (!showCodePreview) return;
@@ -537,7 +595,12 @@ export function ZipInspectorPanel({
       `Paket Pilihan: ${activePlanObj.name} (${activeDurationLabel})`,
       `Nama Domain Pilihan: ${domainStatusSummaryText}`,
       `Total Harga Paket: ${activeDomainPriceFormatted}`,
-      `Ketentuan Revisi: ${activePlanObj.revisionSummary} (revisi tambahan ${REVISION_FEE_LABEL} / revisi via Admin)`,
+      `Ketentuan Revisi: ${activePlanObj.revisionSummary} (revisi tambahan ${revisionFeeLabel} / perubahan untuk ${trackName} via Admin)`,
+      ...(activePlanObj.id === 'professional'
+        ? [
+            `Akun Email Domain: 2 akun email sesuai nama domain (misal: xxx@${fullSelectedDomain || 'rakitendw.com'})`,
+          ]
+        : []),
       `Nama File ZIP: ${expectedFilename}`,
       `File Bukti Pembayaran: ${expectedProofFilename}`,
       `Nomor Resi Pembayaran: ${receiptNumber.trim() || '-'}`,
@@ -551,11 +614,14 @@ export function ZipInspectorPanel({
   }, [
     siteTitle,
     trackName,
+    activePlanObj.id,
     activePlanObj.name,
     activePlanObj.revisionSummary,
     activeDurationLabel,
     domainStatusSummaryText,
+    fullSelectedDomain,
     activeDomainPriceFormatted,
+    revisionFeeLabel,
     expectedFilename,
     expectedProofFilename,
     receiptNumber,
@@ -571,7 +637,7 @@ export function ZipInspectorPanel({
       '',
       `Nama Website / Domain: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
       `Kategori: ${trackName}`,
-      `Layanan: Revisi Website Tambahan (${revisionCount}x Revisi × ${REVISION_FEE_LABEL})`,
+      `Layanan: Revisi Website Tambahan (${revisionCount}x Perubahan × ${revisionFeeLabel})`,
       `Total Pembayaran Revisi: ${revisionTotalFormatted}`,
       `File ZIP dari Admin (WA): ${revisionZip?.originalFilename || '-'}`,
       `Catatan Revisi: ${revisionNotes.trim() || 'Akan dijelaskan langsung di chat WhatsApp'}`,
@@ -590,6 +656,7 @@ export function ZipInspectorPanel({
     trackName,
     fullSelectedDomain,
     revisionCount,
+    revisionFeeLabel,
     revisionTotalFormatted,
     revisionZip?.originalFilename,
     revisionNotes,
@@ -634,9 +701,10 @@ export function ZipInspectorPanel({
       const inspected = await inspectRevisionZipFile(file);
       if (seq !== revisionZipSeqRef.current) return;
       setRevisionZip(inspected);
-      if (inspected.detectedWebsiteName && !revisionSiteName.trim()) {
+      if (inspected.detectedWebsiteName) {
         setRevisionSiteName(inspected.detectedWebsiteName);
       }
+      onRevisionZipLoaded?.(inspected);
     } catch (err) {
       if (seq !== revisionZipSeqRef.current) return;
       setRevisionZip(null);
@@ -908,6 +976,43 @@ export function ZipInspectorPanel({
           : `Revisi Website (${revisionCount}x)`
         : `${activePlanObj.name} (${activeDurationLabel})`;
 
+    const issuedAtIso = new Date().toISOString();
+    const invoiceNumber = generateInvoiceNumber();
+
+    const invoiceData: InvoiceData = {
+      invoiceNumber,
+      issuedAtIso,
+      checkoutType: checkoutView,
+      customerName: resolvedCustomerName,
+      customerWaFormatted: formattedWa || rawWa.trim() || '-',
+      siteTitle: resolvedWebsiteName,
+      trackName,
+      planSummary,
+      domain: checkoutView === 'domain' ? fullSelectedDomain : undefined,
+      itemDescription:
+        checkoutView === 'revision'
+          ? `Layanan Revisi Website Tambahan (${trackName})`
+          : activePlanObj.id === 'professional'
+            ? `${activePlanObj.name} — Website, Hosting, Domain, Gratis 5x Revisi & 2 Email Domain (${trackName})`
+            : `${activePlanObj.name} — Pembuatan Website, Hosting & Domain (${trackName})`,
+      quantityLabel:
+        checkoutView === 'revision' ? `${revisionCount}x Perubahan` : activeDurationLabel,
+      unitPriceFormatted:
+        checkoutView === 'revision' ? revisionFeeLabel : activeDomainPriceFormatted,
+      totalFormatted: activeTotalFormatted,
+      paymentMethod: activeChannel.label,
+      receiptNumber: resolvedReceiptNumber,
+      revisionNotes: checkoutView === 'revision' ? revisionNotes.trim() || undefined : undefined,
+      zipFilename: expectedFilename,
+    };
+
+    let generatedInvoice: { blob: Blob; filename: string } | undefined;
+    try {
+      generatedInvoice = await generateInvoicePdfBlob(invoiceData);
+    } catch {
+      generatedInvoice = undefined;
+    }
+
     const summaryBase: PaymentCompletionSummary = {
       checkoutType: checkoutView,
       customerName: resolvedCustomerName,
@@ -920,7 +1025,14 @@ export function ZipInspectorPanel({
       formattedWa,
       contactWaUrl: currentWaUrl,
       driveUploaded: false,
+      invoiceData,
+      invoicePdfBlob: generatedInvoice?.blob,
+      invoiceFilename: generatedInvoice?.filename,
     };
+
+    let builtZipBlob: Blob | undefined;
+    let builtZipFilename: string | undefined;
+    let driveUploadPayload: DriveUploadPayload | undefined;
 
     try {
       let zipBlob: Blob;
@@ -929,6 +1041,7 @@ export function ZipInspectorPanel({
 
       if (checkoutView === 'revision' && revisionZip) {
         const revBundle = await buildRevisionSubmissionZip(revisionZip.file, {
+          site,
           waDigits: normalizedWa,
           websiteName: resolvedWebsiteName,
           customerName: resolvedCustomerName,
@@ -939,6 +1052,7 @@ export function ZipInspectorPanel({
           paymentMethod: activeChannel.label,
           totalFormatted: activeTotalFormatted,
           paymentProofJpg: paymentProof.file,
+          invoicePdf: generatedInvoice,
         });
         zipBlob = revBundle.blob;
         zipFilename = revBundle.filename;
@@ -948,7 +1062,8 @@ export function ZipInspectorPanel({
           site,
           normalizedWa,
           siteTitle,
-          paymentProof.file
+          paymentProof.file,
+          generatedInvoice
         );
         zipBlob = zipResult.blob;
         zipFilename = zipResult.filename;
@@ -956,7 +1071,10 @@ export function ZipInspectorPanel({
           zipResult.proofFilename || zipResult.filename.replace(/\.zip$/i, '.jpg');
       }
 
-      const uploadRes = await uploadZipToDriveClient({
+      builtZipBlob = zipBlob;
+      builtZipFilename = zipFilename;
+
+      driveUploadPayload = {
         zipBlob,
         filename: zipFilename,
         proofFilename: proofUploadName,
@@ -986,7 +1104,9 @@ export function ZipInspectorPanel({
           sourceRevisionZip:
             checkoutView === 'revision' ? revisionZip?.originalFilename : undefined,
         },
-      });
+      };
+
+      const uploadRes = await uploadZipToDriveClient(driveUploadPayload);
 
       const finalSummary: PaymentCompletionSummary = {
         ...summaryBase,
@@ -997,16 +1117,25 @@ export function ZipInspectorPanel({
         excelFilename: uploadRes.excelFilename,
         spreadsheetError: uploadRes.spreadsheetError,
         driveError: uploadRes.ok ? undefined : uploadRes.error,
+        zipBlob: builtZipBlob,
+        zipFilename: builtZipFilename,
+        retryDrivePayload: driveUploadPayload,
       };
 
       clearCheckoutInputs();
       onPaymentCompleted?.(finalSummary);
-    } catch {
+    } catch (err) {
+      const errMsg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Terjadi gangguan saat membuat atau mengirim file ZIP ke Google Drive.';
       const finalSummary: PaymentCompletionSummary = {
         ...summaryBase,
         driveUploaded: false,
-        driveError:
-          'Terjadi gangguan jaringan saat mengirim file ZIP & catatan Excel ke Google Drive.',
+        driveError: errMsg,
+        zipBlob: builtZipBlob,
+        zipFilename: builtZipFilename,
+        retryDrivePayload: driveUploadPayload,
       };
       clearCheckoutInputs();
       onPaymentCompleted?.(finalSummary);
@@ -1439,7 +1568,8 @@ export function ZipInspectorPanel({
           <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
             Unggah file <strong>.zip</strong> website yang dikirimkan Admin melalui WhatsApp,
             lengkapi catatan revisi, lalu unggah bukti pembayaran sebesar{' '}
-            <strong>{REVISION_FEE_LABEL}</strong> per revisi.
+            <strong>{revisionFeeLabel}</strong> per perubahan (khusus jalur{' '}
+            <strong>{trackName}</strong>).
           </p>
         </div>
 
@@ -1481,10 +1611,20 @@ export function ZipInspectorPanel({
                   {revisionZip.originalFilename}
                 </p>
                 <p className="text-[11px] text-slate-600 tabular-nums">
-                  {formatBytes(revisionZip.sizeBytes)} · {revisionZip.fileCount} berkas
-                  {revisionZip.hasIndexHtml ? ' · index.html terdeteksi' : ''}
+                  {formatBytes(revisionZip.sizeBytes)} · {revisionZip.fileCount} berkas ·{' '}
+                  {revisionZip.extractedSummary}
                 </p>
                 <div className="pt-1 flex flex-wrap items-center gap-2">
+                  {onGoToStatements && (
+                    <button
+                      type="button"
+                      onClick={onGoToStatements}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer whitespace-nowrap"
+                    >
+                      <PencilLine className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Edit Data di Builder</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={isProcessingRevisionZip}
@@ -1552,8 +1692,8 @@ export function ZipInspectorPanel({
         <div className="p-4 sm:p-5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-3.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-emerald-950">Ringkasan Pembayaran Revisi</h2>
-            <span className="text-xs font-semibold text-emerald-800">
-              {REVISION_FEE_LABEL} / revisi
+            <span className="text-xs font-semibold text-emerald-800 tabular-nums">
+              {revisionFeeLabel} / perubahan ({trackName})
             </span>
           </div>
 
@@ -1563,7 +1703,7 @@ export function ZipInspectorPanel({
                 htmlFor="revision-count-select"
                 className="block text-[11px] font-medium text-emerald-950 mb-1"
               >
-                Jumlah Revisi
+                Jumlah Perubahan
               </label>
               <select
                 id="revision-count-select"
@@ -1573,7 +1713,7 @@ export function ZipInspectorPanel({
               >
                 {[1, 2, 3, 4, 5].map((count) => (
                   <option key={count} value={count}>
-                    {count}x Revisi ({formatRupiahExact(count * REVISION_UNIT_PRICE)})
+                    {count}x Perubahan ({formatRupiahExact(count * revisionUnitPrice)})
                   </option>
                 ))}
               </select>
@@ -1659,15 +1799,22 @@ export function ZipInspectorPanel({
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-emerald-900/80">Berkas Revisi</dt>
+              <dt className="text-emerald-900/80">Isi Website Terbaru</dt>
+              <dd className="font-semibold text-right truncate max-w-[220px]">
+                {getSiteItemSummary(site)}
+                {assetPaths.length > 0 ? ` · ${assetPaths.length} foto` : ''}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-emerald-900/80">Berkas Revisi (ke Drive)</dt>
               <dd className="font-mono text-[11px] text-right truncate max-w-[220px]">
                 {expectedFilename}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-emerald-900/80">Rincian Biaya</dt>
+              <dt className="text-emerald-900/80">Rincian Biaya ({trackName})</dt>
               <dd className="font-medium text-right tabular-nums">
-                {revisionCount} × {REVISION_FEE_LABEL}
+                {revisionCount} × {revisionFeeLabel}
               </dd>
             </div>
             <div className="pt-1.5 flex items-center justify-between gap-2">
@@ -1796,7 +1943,7 @@ export function ZipInspectorPanel({
           2. Pilih Paket &amp; Cek Ketersediaan Domain
         </h2>
 
-        {PACKAGE_PLANS.map((plan) => {
+        {packagePlans.map((plan) => {
           const isSelected = selectedPlan === plan.id;
           const planDomain = domainByPlan[plan.id];
           const displayPrice =
@@ -2097,6 +2244,18 @@ export function ZipInspectorPanel({
             <dt className="text-emerald-900/80">Kuota Revisi Paket</dt>
             <dd className="font-medium text-right">{activePlanObj.revisionSummary}</dd>
           </div>
+          {activePlanObj.id === 'professional' && (
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-emerald-900/80">Akun Email Domain</dt>
+              <dd className="font-medium text-right">
+                2 akun email (mis.{' '}
+                <span className="font-mono">
+                  xxx@{fullSelectedDomain || 'rakitendw.com'}
+                </span>
+                )
+              </dd>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2">
             <dt className="text-emerald-900/80">Berkas Website</dt>
             <dd className="font-mono text-[11px] text-right truncate max-w-[220px]">
@@ -2152,19 +2311,26 @@ export function ZipInspectorPanel({
               </h2>
               <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
                 <strong>Paket Ekonomis</strong> tidak termasuk revisi perubahan, sedangkan{' '}
-                <strong>Paket Professional</strong> termasuk maksimal 1 kali perubahan. Untuk
-                pengajuan revisi tambahan, langsung hubungi Admin melalui menu pembayaran berikut
-                dengan biaya <strong>{REVISION_FEE_LABEL}</strong> per revisi.
+                <strong>Paket Professional</strong> mendapatkan{' '}
+                <strong>gratis revisi perubahan hingga 5 kali</strong> serta{' '}
+                <strong>2 akun email sesuai nama domain</strong> (misal:{' '}
+                <span className="font-mono text-slate-800">xxx@rakitendw.com</span>). Untuk
+                pengajuan revisi tambahan, tarif per perubahan adalah{' '}
+                <strong>Rp. 30,000.00 (UMKM)</strong>,{' '}
+                <strong>Rp. 50,000.00 (Personal)</strong>, dan{' '}
+                <strong>Rp. 100,000.00 (Corporate)</strong>.
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/80">
             <div>
-              <p className="text-[11px] text-slate-500">Biaya per revisi website</p>
+              <p className="text-[11px] text-slate-500">
+                Biaya per perubahan · Jalur {trackName}
+              </p>
               <p className="text-base font-bold text-slate-950 tabular-nums">
-                {REVISION_FEE_LABEL}{' '}
-                <span className="text-xs font-normal text-slate-600">/ revisi</span>
+                {revisionFeeLabel}{' '}
+                <span className="text-xs font-normal text-slate-600">/ perubahan</span>
               </p>
             </div>
 

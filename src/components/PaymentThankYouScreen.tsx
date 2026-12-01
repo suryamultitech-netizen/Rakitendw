@@ -1,6 +1,23 @@
-import { ArrowLeft, CheckCircle2, MessageCircle } from 'lucide-react';
+import { useState } from 'react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  FileDown,
+  FolderArchive,
+  Loader2,
+  MessageCircle,
+  Printer,
+  RefreshCw,
+} from 'lucide-react';
 import type { PaymentCompletionSummary } from './ZipInspectorPanel';
 import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
+import {
+  buildInvoiceFilenameFromZip,
+  downloadInvoicePdf,
+  generateInvoicePdfBlob,
+  printInvoiceDocument,
+} from '../lib/invoicePdf';
+import { uploadZipToDriveClient } from '../lib/driveUploader';
 
 interface PaymentThankYouScreenProps {
   summary: PaymentCompletionSummary;
@@ -11,10 +28,74 @@ export function PaymentThankYouScreen({
   summary,
   onBackToHome,
 }: PaymentThankYouScreenProps) {
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [isRetryingDrive, setIsRetryingDrive] = useState(false);
+  const [driveState, setDriveState] = useState(() => ({
+    uploaded: summary.driveUploaded,
+    filename: summary.driveFilename || summary.zipFilename,
+    folder: summary.driveFolder || 'Web studio',
+    excelUpdated: summary.excelUpdated,
+    excelFilename: summary.excelFilename,
+    spreadsheetError: summary.spreadsheetError,
+    error: summary.driveError,
+  }));
+
   const customerGreeting =
     summary.customerName && summary.customerName.trim().length > 0
       ? summary.customerName.trim()
       : null;
+
+  function handleDownloadZip() {
+    if (!summary.zipBlob) return;
+    const url = URL.createObjectURL(summary.zipBlob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = summary.zipFilename || summary.invoiceData.zipFilename || 'website-rakitendw.zip';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+
+  async function handleRetryDriveUpload() {
+    if (!summary.retryDrivePayload || isRetryingDrive) return;
+    setIsRetryingDrive(true);
+    try {
+      const uploadRes = await uploadZipToDriveClient(summary.retryDrivePayload);
+      setDriveState({
+        uploaded: uploadRes.ok,
+        filename: uploadRes.filename,
+        folder: uploadRes.folderName,
+        excelUpdated: uploadRes.spreadsheetUpdated,
+        excelFilename: uploadRes.excelFilename,
+        spreadsheetError: uploadRes.spreadsheetError,
+        error: uploadRes.ok ? undefined : uploadRes.error,
+      });
+    } finally {
+      setIsRetryingDrive(false);
+    }
+  }
+
+  async function handleDownloadInvoicePdf() {
+    if (isDownloadingPdf) return;
+    setIsDownloadingPdf(true);
+    try {
+      if (summary.invoicePdfBlob) {
+        const filename =
+          summary.invoiceFilename || buildInvoiceFilenameFromZip(summary.invoiceData.zipFilename);
+        downloadInvoicePdf(summary.invoicePdfBlob, filename);
+        return;
+      }
+      const generated = await generateInvoicePdfBlob(summary.invoiceData);
+      downloadInvoicePdf(generated.blob, generated.filename);
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  }
+
+  function handlePrintInvoice() {
+    printInvoiceDocument(summary.invoiceData);
+  }
 
   return (
     <div className="min-h-screen w-full thankyou-appreciation-bg flex flex-col justify-between px-4 sm:px-6 lg:px-10 py-10 sm:py-14 text-[#0B1220]">
@@ -61,11 +142,12 @@ export function PaymentThankYouScreen({
           <p className="mt-3.5 text-sm sm:text-base text-slate-700 leading-relaxed max-w-xl">
             {customerGreeting ? (
               <>
-                Apresiasi tulus kami untuk <strong className="text-[#0B1B34]">{customerGreeting}</strong>.{' '}
+                Apresiasi tulus kami untuk{' '}
+                <strong className="text-[#0B1B34]">{customerGreeting}</strong>.{' '}
               </>
             ) : null}
-            Konfirmasi pembayaran Anda telah kami terima dengan baik dan seluruh isian formulir telah
-            dibersihkan secara otomatis. Tim kami segera memproses{' '}
+            Konfirmasi pembayaran Anda telah kami terima dengan baik dan seluruh isian formulir
+            telah dibersihkan secara otomatis. Tim kami segera memproses{' '}
             {summary.checkoutType === 'revision'
               ? 'permintaan revisi website Anda'
               : `pesanan ${summary.planSummary}${summary.domain ? ` (${summary.domain})` : ''}`}
@@ -82,13 +164,57 @@ export function PaymentThankYouScreen({
 
           {/* Structured Order Confirmation Details */}
           <div className="px-6 sm:px-10 py-6 sm:py-7">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200/80">
-              <span className="text-xs font-semibold text-[#1B5DA8]">
-                Ringkasan Konfirmasi Pesanan
-              </span>
-              <span className="text-xs font-medium text-emerald-800">
-                Pembayaran Terkonfirmasi
-              </span>
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
+              <div className="space-y-0.5 text-left">
+                <p className="text-xs font-semibold text-[#1B5DA8]">
+                  Ringkasan Konfirmasi Pesanan ·{' '}
+                  <span className="text-emerald-800">Pembayaran Terkonfirmasi</span>
+                </p>
+                <p className="text-[11px] font-mono text-slate-500 tabular-nums">
+                  No. Invoice: {summary.invoiceData.invoiceNumber}
+                </p>
+              </div>
+
+              {/* Invoice Print, Download PDF & Download ZIP Buttons */}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handlePrintInvoice}
+                  title="Cetak Invoice"
+                  aria-label="Print Invoice PDF"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-[#0B1B34] bg-slate-100 hover:bg-slate-200/85 border border-slate-200/90 rounded-xl transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#1B5DA8]"
+                >
+                  <Printer className="w-4 h-4 text-[#1B5DA8] shrink-0" aria-hidden="true" />
+                  <span>Print Invoice</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isDownloadingPdf}
+                  onClick={() => void handleDownloadInvoicePdf()}
+                  title="Unduh Invoice dalam format PDF"
+                  aria-label="Download Invoice PDF"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#1B5DA8] hover:bg-[#154A8A] disabled:opacity-70 rounded-xl transition-colors cursor-pointer whitespace-nowrap shadow-[0_8px_18px_-10px_rgba(27,93,168,0.75)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5DA8]"
+                >
+                  {isDownloadingPdf ? (
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                  ) : (
+                    <FileDown className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>Download PDF</span>
+                </button>
+                {summary.zipBlob && (
+                  <button
+                    type="button"
+                    onClick={handleDownloadZip}
+                    title="Unduh File ZIP Website Anda"
+                    aria-label="Download File ZIP Website"
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors cursor-pointer whitespace-nowrap shadow-[0_8px_18px_-10px_rgba(15,122,72,0.65)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                  >
+                    <FolderArchive className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>Download ZIP</span>
+                  </button>
+                )}
+              </div>
             </div>
 
             <dl className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
@@ -114,21 +240,26 @@ export function PaymentThankYouScreen({
               </div>
             </dl>
 
-            {(summary.receiptNumber || (summary.driveUploaded && summary.driveFilename)) && (
+            {(summary.receiptNumber ||
+              summary.invoiceFilename ||
+              (driveState.uploaded && driveState.filename)) && (
               <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] font-mono text-slate-600">
                 {summary.receiptNumber && <span>No. Resi: {summary.receiptNumber}</span>}
-                {summary.driveUploaded && summary.driveFilename && (
+                {driveState.uploaded && driveState.filename ? (
                   <span className="text-emerald-800">
-                    Berkas tersimpan: {summary.driveFilename}
-                    {summary.excelUpdated && summary.excelFilename
-                      ? ` · ${summary.excelFilename}`
+                    Berkas tersimpan di Drive ({driveState.folder}): {driveState.filename}
+                    {summary.invoiceFilename ? ` (termasuk ${summary.invoiceFilename})` : ''}
+                    {driveState.excelUpdated && driveState.excelFilename
+                      ? ` · ${driveState.excelFilename}`
                       : ''}
                   </span>
-                )}
+                ) : summary.invoiceFilename ? (
+                  <span className="text-slate-600">Invoice PDF: {summary.invoiceFilename}</span>
+                ) : null}
               </div>
             )}
 
-            {summary.driveUploaded && summary.spreadsheetError && (
+            {driveState.uploaded && driveState.spreadsheetError && (
               <div
                 role="alert"
                 className="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-950 leading-relaxed"
@@ -136,19 +267,50 @@ export function PaymentThankYouScreen({
                 <p className="font-semibold">
                   File ZIP tersimpan, namun catatan Excel perlu izin Apps Script:
                 </p>
-                <p className="mt-0.5 text-amber-900">{summary.spreadsheetError}</p>
+                <p className="mt-0.5 text-amber-900">{driveState.spreadsheetError}</p>
               </div>
             )}
 
-            {!summary.driveUploaded && summary.driveError && (
+            {!driveState.uploaded && driveState.error && (
               <div
                 role="alert"
-                className="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-950 leading-relaxed"
+                className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-950 leading-relaxed space-y-3"
               >
-                <p className="font-semibold text-amber-950">
-                  Berkas belum masuk ke Google Drive (Web studio):
-                </p>
-                <p className="mt-1 text-amber-900">{summary.driveError}</p>
+                <div>
+                  <p className="font-semibold text-amber-950">
+                    Berkas ZIP belum masuk ke Google Drive ({driveState.folder}):
+                  </p>
+                  <p className="mt-1 text-amber-900">{driveState.error}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {summary.retryDrivePayload && (
+                    <button
+                      type="button"
+                      disabled={isRetryingDrive}
+                      onClick={() => void handleRetryDriveUpload()}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-[#1B5DA8] hover:bg-[#154A8A] disabled:opacity-70 rounded-lg transition-colors cursor-pointer"
+                    >
+                      {isRetryingDrive ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                      ) : (
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                      )}
+                      <span>
+                        {isRetryingDrive ? 'Mengirim Ulang...' : 'Kirim Ulang ke Google Drive'}
+                      </span>
+                    </button>
+                  )}
+                  {summary.zipBlob && (
+                    <button
+                      type="button"
+                      onClick={handleDownloadZip}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-amber-950 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
+                    >
+                      <FolderArchive className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Unduh File ZIP Website</span>
+                    </button>
+                  )}
+                </div>
               </div>
             )}
           </div>

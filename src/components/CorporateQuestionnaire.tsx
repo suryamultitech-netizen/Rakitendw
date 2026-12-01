@@ -18,6 +18,8 @@ import { CORPORATE_PRESETS } from '../data/presets';
 import { compressImageFile } from '../lib/imageUtils';
 import { polishCopyWithGemini } from '../lib/geminiClient';
 import { ThemeAndBackgroundPicker } from './ThemeAndBackgroundPicker';
+import { BannerUploadCard } from './BannerUploadCard';
+import { BackgroundUploadCard } from './BackgroundUploadCard';
 
 interface CorporateQuestionnaireProps {
   site: CorporateSiteData;
@@ -397,6 +399,44 @@ export function CorporateQuestionnaire({
             />
           </div>
 
+          <div className="grid sm:grid-cols-2 gap-4">
+            <BannerUploadCard
+              imageUrl={site.heroImage}
+              title="Foto Banner Utama (Kantor / Fasilitas)"
+              description="Unggah file foto dari perangkat Anda untuk mengganti foto banner utama di bagian pembuka halaman perusahaan."
+              emptyLabel="Tanpa foto banner — klik untuk memilih file gambar"
+              onUpload={(e) =>
+                handleImageUpload(
+                  e,
+                  (url) => {
+                    updateField('heroImage', url);
+                    onFocusPreviewSection?.('beranda');
+                  },
+                  1400
+                )
+              }
+              onClear={() => updateField('heroImage', undefined)}
+            />
+
+            <BackgroundUploadCard
+              backgroundImage={site.backgroundImage}
+              selectedTheme={site.theme}
+              title="Foto Background Website"
+              description="Unggah file foto latar belakang untuk seluruh halaman website perusahaan Anda."
+              onUpload={(e) =>
+                handleImageUpload(
+                  e,
+                  (url) => {
+                    updateField('backgroundImage', url);
+                    onFocusPreviewSection?.('beranda');
+                  },
+                  1600
+                )
+              }
+              onClear={() => updateField('backgroundImage', undefined)}
+            />
+          </div>
+
           {/* 3 Quantified Corporate Metrics */}
           <div className="pt-4 border-t border-slate-200 space-y-3">
             <span className="block text-sm font-semibold text-slate-900">
@@ -716,47 +756,23 @@ export function CorporateQuestionnaire({
           />
 
           <div className="pt-5 border-t border-slate-200 grid sm:grid-cols-2 gap-4">
-            <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
-              <div>
-                <p className="text-sm font-semibold text-slate-900">Foto Kantor / Fasilitas Utama</p>
-                <p className="text-xs text-slate-500">Tampil di bagian hero dan ikut dikemas di ZIP.</p>
-              </div>
-              {site.heroImage ? (
-                <div className="aspect-16/9 rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
-                  <img
-                    src={site.heroImage}
-                    alt="Foto utama perusahaan"
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              ) : (
-                <div className="aspect-16/9 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-xs text-slate-500">
-                  Tanpa foto utama
-                </div>
-              )}
-              <div className="flex items-center gap-2">
-                <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-800 bg-slate-100 rounded-lg hover:bg-slate-200/80 cursor-pointer">
-                  <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{site.heroImage ? 'Ganti Foto' : 'Unggah Foto'}</span>
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={(e) => handleImageUpload(e, (url) => updateField('heroImage', url), 1400)}
-                    className="hidden"
-                  />
-                </label>
-                {site.heroImage && (
-                  <button
-                    type="button"
-                    onClick={() => updateField('heroImage', undefined)}
-                    className="px-3 py-2 text-xs font-medium text-slate-600 border border-slate-200 rounded-lg hover:text-red-700 cursor-pointer"
-                  >
-                    Hapus
-                  </button>
-                )}
-              </div>
-            </div>
+            <BannerUploadCard
+              imageUrl={site.heroImage}
+              title="Foto Banner Utama (Kantor / Fasilitas)"
+              description="Tampil di bagian banner utama dan ikut dikemas di ZIP."
+              emptyLabel="Tanpa foto banner utama"
+              onUpload={(e) =>
+                handleImageUpload(
+                  e,
+                  (url) => {
+                    updateField('heroImage', url);
+                    onFocusPreviewSection?.('beranda');
+                  },
+                  1400
+                )
+              }
+              onClear={() => updateField('heroImage', undefined)}
+            />
 
             <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
               <div>

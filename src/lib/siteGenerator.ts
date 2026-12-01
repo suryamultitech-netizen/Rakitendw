@@ -79,7 +79,12 @@ export function sanitizeUrl(raw: string, allowRelativeAssets = false): string {
   ) {
     return trimmed;
   }
-  if (allowRelativeAssets && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(trimmed)) {
+  if (
+    allowRelativeAssets &&
+    /^data:image\/(png|jpeg|jpg|webp|gif|svg\+xml|avif|bmp|x-icon|vnd\.microsoft\.icon);base64,/i.test(
+      trimmed
+    )
+  ) {
     return trimmed;
   }
   try {
@@ -529,13 +534,14 @@ function hexToRgba(hex: string, alpha: number): string {
 function generateSharedStylesCss(themeId: ThemeId, backgroundImageHref?: string): string {
   const t = THEME_TOKENS[themeId] ?? THEME_TOKENS['stone-atelier'];
   const customBgUrl = backgroundImageHref ? sanitizeCssUrlValue(backgroundImageHref) : '';
-  const scrimTop = hexToRgba(t.bg, t.isDark ? 0.68 : 0.66);
-  const scrimBottom = hexToRgba(t.bg, t.isDark ? 0.78 : 0.76);
-  const bandSurface = hexToRgba(t.surface, t.isDark ? 0.84 : 0.84);
-  const cardSurface = hexToRgba(t.surface, t.isDark ? 0.90 : 0.92);
+  const scrimTop = hexToRgba(t.bg, t.isDark ? 0.56 : 0.54);
+  const scrimBottom = hexToRgba(t.bg, t.isDark ? 0.68 : 0.66);
+  const bandSurface = hexToRgba(t.surface, t.isDark ? 0.78 : 0.78);
+  const cardSurface = hexToRgba(t.surface, t.isDark ? 0.86 : 0.88);
 
   const customBgRules = customBgUrl
     ? `
+/* Custom Uploaded Background Image — Applied Across All Tracks & Sections */
 html {
   background-color: var(--bg);
 }
@@ -560,6 +566,7 @@ body::before {
 }
 
 .band-section,
+.section-surface,
 .site-footer {
   background: ${bandSurface};
   backdrop-filter: blur(8px);
@@ -573,6 +580,10 @@ body::before {
 .exp-card,
 .contact-card,
 .payment-card,
+.info-list,
+.inquiry-box,
+.section:not(.section-surface) .inquiry-box,
+.section:not(.section-surface) .info-list,
 .story-card,
 .order-summary-card,
 .card {
@@ -625,7 +636,6 @@ body {
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
-${customBgRules}
 
 img {
   max-width: 100%;
@@ -1917,6 +1927,7 @@ button, input, textarea, select {
     font-size: 0.84rem;
   }
 }
+${customBgRules}
 `;
 }
 
@@ -3954,8 +3965,13 @@ function buildPlannedBundle(site: AnySiteData, options: BundleOptions): PlannedE
     if (clean.startsWith('data:image/png')) ext = 'png';
     else if (clean.startsWith('data:image/webp')) ext = 'webp';
     else if (clean.startsWith('data:image/gif')) ext = 'gif';
+    else if (clean.startsWith('data:image/svg+xml')) ext = 'svg';
+    else if (clean.startsWith('data:image/avif')) ext = 'avif';
     else if (clean.toLowerCase().endsWith('.png')) ext = 'png';
     else if (clean.toLowerCase().endsWith('.webp')) ext = 'webp';
+    else if (clean.toLowerCase().endsWith('.gif')) ext = 'gif';
+    else if (clean.toLowerCase().endsWith('.svg')) ext = 'svg';
+    else if (clean.toLowerCase().endsWith('.avif')) ext = 'avif';
 
     const zipPath = `assets/${baseName}.${ext}`;
     sourceToZip.set(clean, zipPath);
@@ -3973,6 +3989,9 @@ function buildPlannedBundle(site: AnySiteData, options: BundleOptions): PlannedE
       ...s,
       image: registerAsset(s.image, `layanan-${idx + 1}`),
     }));
+    (site.caseStudies || []).forEach((c, idx) => {
+      if (c.image) registerAsset(c.image, `kasus-${idx + 1}`);
+    });
     const js = generateCorporateScriptJs(site, previewMode);
     const html = generateCorporateIndexHtml(site, {
       inlineCss: inlineAll ? css : undefined,
@@ -4399,7 +4418,7 @@ function dataUrlToUint8Array(dataUrl: string): Uint8Array | null {
 
 function arrayBufferToDataUrl(buf: ArrayBuffer, mimeType: string): string {
   const bytes = new Uint8Array(buf);
-  const chunkSize = 0x8000;
+  const chunkSize = 0x2000;
   let binary = '';
   for (let i = 0; i < bytes.length; i += chunkSize) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
@@ -4430,41 +4449,154 @@ export function buildUserZipFilename(
   return `${waPart}-${namePart}-${track}.zip`;
 }
 
+function buildPortableSiteForJson(
+  site: AnySiteData,
+  sourceToZipPath: Map<string, string>
+): AnySiteData {
+  const mapAsset = (src?: string): string | undefined => {
+    if (!src) return src;
+    const clean = sanitizeUrl(src, true);
+    return sourceToZipPath.get(clean) ?? sourceToZipPath.get(src) ?? src;
+  };
+
+  if (site.track === 'corporate') {
+    return {
+      ...site,
+      heroImage: mapAsset(site.heroImage),
+      logoImage: mapAsset(site.logoImage),
+      backgroundImage: mapAsset(site.backgroundImage),
+      services: site.services.map((s) => ({ ...s, image: mapAsset(s.image) })),
+      caseStudies: site.caseStudies.map((c) => ({ ...c, image: mapAsset(c.image) })),
+    };
+  }
+
+  if (site.track === 'personal') {
+    return {
+      ...site,
+      portraitImage: mapAsset(site.portraitImage),
+      logoImage: mapAsset(site.logoImage),
+      backgroundImage: mapAsset(site.backgroundImage),
+      works: site.works.map((w) => ({ ...w, image: mapAsset(w.image) })),
+    };
+  }
+
+  return {
+    ...site,
+    heroImage: mapAsset(site.heroImage),
+    logoImage: mapAsset(site.logoImage),
+    backgroundImage: mapAsset(site.backgroundImage),
+    products: site.products.map((p) => ({ ...p, image: mapAsset(p.image) })),
+    paymentInfo: site.paymentInfo
+      ? {
+          ...site.paymentInfo,
+          qrisImage: mapAsset(site.paymentInfo.qrisImage),
+        }
+      : undefined,
+  };
+}
+
+const TARGET_MAX_ZIP_BYTES = Math.floor(3.6 * 1024 * 1024);
+
+async function compactDataUrlForZip(
+  dataUrl: string,
+  maxWidth: number,
+  quality: number
+): Promise<string> {
+  if (
+    typeof document === 'undefined' ||
+    typeof Image === 'undefined' ||
+    !dataUrl.startsWith('data:image/') ||
+    dataUrl.startsWith('data:image/svg+xml') ||
+    dataUrl.startsWith('data:image/gif')
+  ) {
+    return dataUrl;
+  }
+
+  // Skip already-compact images (~160 KB raw) unless aggressive pass requested
+  const approxBytes = Math.floor((dataUrl.length * 3) / 4);
+  if (approxBytes <= 160 * 1024 && maxWidth >= 1200) {
+    return dataUrl;
+  }
+
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width;
+        const h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          resolve(dataUrl);
+          return;
+        }
+        const scale = Math.min(1, maxWidth / Math.max(w, h));
+        const targetW = Math.max(1, Math.round(w * scale));
+        const targetH = Math.max(1, Math.round(h * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, targetW, targetH);
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+        const compressed = canvas.toDataURL('image/jpeg', quality);
+        resolve(compressed.length < dataUrl.length ? compressed : dataUrl);
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
+
 export async function exportSiteToZip(
   site: AnySiteData,
   customWaNumber?: string,
   customCompanyName?: string,
-  paymentProofJpg?: Blob
+  paymentProofJpg?: Blob,
+  invoicePdf?: { blob: Blob; filename: string },
+  options?: {
+    overrideFilename?: string;
+    extraTextFiles?: Array<{ name: string; content: string }>;
+  }
 ): Promise<{
   blob: Blob;
   filename: string;
   proofFilename?: string;
+  invoiceFilename?: string;
   fileCount: number;
   totalBytes: number;
 }> {
   const { default: JSZip } = await import('jszip');
-  const zip = new JSZip();
   const separateBundle = buildPlannedBundle(site, { previewMode: false, inlineAll: false });
   const resolvedImageMap = new Map<string, string>();
+  const sourceToZipPath = new Map<string, string>();
+  const assetBytesMap = new Map<string, Uint8Array>();
 
-  let embeddedAssets = 0;
   for (const asset of separateBundle.assets) {
+    sourceToZipPath.set(asset.source, asset.zipPath);
     try {
       if (asset.source.startsWith('data:image/')) {
-        resolvedImageMap.set(asset.source, asset.source);
-        const bytes = dataUrlToUint8Array(asset.source);
+        const compacted = await compactDataUrlForZip(asset.source, 1280, 0.78);
+        resolvedImageMap.set(asset.source, compacted);
+        const bytes = dataUrlToUint8Array(compacted) || dataUrlToUint8Array(asset.source);
         if (bytes) {
-          zip.file(asset.zipPath, bytes);
-          embeddedAssets += 1;
+          assetBytesMap.set(asset.zipPath, bytes);
         }
       } else if (asset.source.startsWith('/')) {
         const resp = await fetch(asset.source);
         if (resp.ok) {
           const buf = await resp.arrayBuffer();
           const mime = resp.headers.get('content-type')?.split(';')[0] || 'image/jpeg';
-          resolvedImageMap.set(asset.source, arrayBufferToDataUrl(buf, mime));
-          zip.file(asset.zipPath, buf);
-          embeddedAssets += 1;
+          const rawDataUrl = arrayBufferToDataUrl(buf, mime);
+          const compacted = await compactDataUrlForZip(rawDataUrl, 1280, 0.78);
+          resolvedImageMap.set(asset.source, compacted);
+          const bytes = dataUrlToUint8Array(compacted) || new Uint8Array(buf);
+          assetBytesMap.set(asset.zipPath, bytes);
         }
       }
     } catch {
@@ -4482,31 +4614,90 @@ export async function exportSiteToZip(
 
   const waSource = customWaNumber ?? site.whatsapp.phoneNumber ?? '';
   const nameSource = (customCompanyName ?? getSiteTitle(site)).trim() || getSiteTitle(site);
-  const filename = buildUserZipFilename(waSource, nameSource, site.track);
+  const filename =
+    options?.overrideFilename?.trim() || buildUserZipFilename(waSource, nameSource, site.track);
   const proofFilename = filename.replace(/\.zip$/i, '.jpg');
 
-  zip.file('index.html', standaloneBundle.html);
-  zip.file('styles.css', separateBundle.css);
-  zip.file('script.js', separateBundle.js);
-  zip.file('PANDUAN-UPLOAD.txt', separateBundle.readme);
+  const portableSite = buildPortableSiteForJson(site, sourceToZipPath);
+  const portableJsonText = JSON.stringify(
+    { version: 1, exportedAt: new Date().toISOString(), site: portableSite },
+    null,
+    2
+  );
+  const proofBytes = paymentProofJpg ? await paymentProofJpg.arrayBuffer() : null;
+  const invoiceBytes = invoicePdf ? await invoicePdf.blob.arrayBuffer() : null;
 
-  let extraFiles = 0;
-  if (paymentProofJpg) {
-    const proofBytes = await paymentProofJpg.arrayBuffer();
-    zip.file(proofFilename, proofBytes);
-    extraFiles = 1;
+  const buildArchiveBlob = async (
+    htmlContent: string,
+    assetsToWrite: Map<string, Uint8Array>
+  ): Promise<{ blob: Blob; fileCount: number }> => {
+    const zip = new JSZip();
+    for (const [zipPath, bytes] of assetsToWrite.entries()) {
+      zip.file(zipPath, bytes);
+    }
+    zip.file('index.html', htmlContent);
+    zip.file('styles.css', separateBundle.css);
+    zip.file('script.js', separateBundle.js);
+    zip.file('PANDUAN-UPLOAD.txt', separateBundle.readme);
+    zip.file('rakitendw-data.json', portableJsonText);
+
+    let extraFiles = 1;
+    if (proofBytes) {
+      zip.file(proofFilename, proofBytes);
+      extraFiles += 1;
+    }
+    if (invoicePdf && invoiceBytes) {
+      zip.file(invoicePdf.filename, invoiceBytes);
+      extraFiles += 1;
+    }
+    if (options?.extraTextFiles) {
+      for (const extra of options.extraTextFiles) {
+        if (extra.name.trim()) {
+          zip.file(extra.name.trim(), extra.content);
+          extraFiles += 1;
+        }
+      }
+    }
+
+    const blob = await zip.generateAsync({
+      type: 'blob',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 9 },
+    });
+    return { blob, fileCount: 4 + assetsToWrite.size + extraFiles };
+  };
+
+  let built = await buildArchiveBlob(standaloneBundle.html, assetBytesMap);
+
+  // If duplicating images inside standalone index.html pushes ZIP above serverless upload ceiling,
+  // switch index.html to separateBundle.html (referencing styles.css, script.js, and assets/*)
+  if (built.blob.size > TARGET_MAX_ZIP_BYTES) {
+    built = await buildArchiveBlob(separateBundle.html, assetBytesMap);
   }
 
-  const blob = await zip.generateAsync({
-    type: 'blob',
-    compression: 'DEFLATE',
-    compressionOptions: { level: 9 },
-  });
+  // If still above ceiling (e.g. many large photos), apply a tighter visual compression pass to assets/*
+  if (built.blob.size > TARGET_MAX_ZIP_BYTES && typeof document !== 'undefined') {
+    const tighterMap = new Map<string, Uint8Array>();
+    for (const asset of separateBundle.assets) {
+      const currentDataUrl = resolvedImageMap.get(asset.source);
+      if (currentDataUrl) {
+        const tighterUrl = await compactDataUrlForZip(currentDataUrl, 960, 0.68);
+        const bytes = dataUrlToUint8Array(tighterUrl) || assetBytesMap.get(asset.zipPath);
+        if (bytes) tighterMap.set(asset.zipPath, bytes);
+      } else {
+        const existing = assetBytesMap.get(asset.zipPath);
+        if (existing) tighterMap.set(asset.zipPath, existing);
+      }
+    }
+    built = await buildArchiveBlob(separateBundle.html, tighterMap);
+  }
+
   return {
-    blob,
+    blob: built.blob,
     filename,
     proofFilename: paymentProofJpg ? proofFilename : undefined,
-    fileCount: 4 + embeddedAssets + extraFiles,
-    totalBytes: blob.size,
+    invoiceFilename: invoicePdf?.filename,
+    fileCount: built.fileCount,
+    totalBytes: built.blob.size,
   };
 }
