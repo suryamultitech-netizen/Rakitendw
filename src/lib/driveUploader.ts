@@ -1,9 +1,19 @@
 const TARGET_DRIVE_FOLDER = 'Web studio';
 
+export interface AdminPaymentLogEntry {
+  namaUser: string;
+  noWaUser: string;
+  namaWebsite: string;
+  nomorResiPembayaran: string;
+  paketAtauRevisi: string;
+  waktuPembayaran?: string;
+}
+
 export interface DriveUploadPayload {
   zipBlob: Blob;
   filename: string;
   proofFilename: string;
+  adminLog: AdminPaymentLogEntry;
   metadata: {
     siteTitle: string;
     track: string;
@@ -14,6 +24,10 @@ export interface DriveUploadPayload {
     billingCycle?: string;
     selectedDomain?: string;
     totalPrice?: string;
+    receiptNumber?: string;
+    checkoutType?: 'domain' | 'revision';
+    revisionNotes?: string;
+    sourceRevisionZip?: string;
   };
 }
 
@@ -23,6 +37,9 @@ export interface DriveUploadResult {
   proofFilename: string;
   folderName: string;
   fileUrl?: string;
+  spreadsheetUpdated?: boolean;
+  excelFilename?: string;
+  spreadsheetUrl?: string;
   error?: string;
 }
 
@@ -33,10 +50,11 @@ export async function uploadZipToDriveClient(
   formData.append('file', params.zipBlob, params.filename);
   formData.append('filename', params.filename);
   formData.append('proofFilename', params.proofFilename);
+  formData.append('adminLog', JSON.stringify(params.adminLog));
   formData.append('metadata', JSON.stringify(params.metadata));
 
   const controller = new AbortController();
-  const timeoutId = window.setTimeout(() => controller.abort(), 35000);
+  const timeoutId = window.setTimeout(() => controller.abort(), 45000);
 
   try {
     const resp = await fetch('/api/drive/upload', {
@@ -76,6 +94,9 @@ export async function uploadZipToDriveClient(
       proofFilename: parsed.proofFilename || params.proofFilename,
       folderName: parsed.folderName || TARGET_DRIVE_FOLDER,
       fileUrl: typeof parsed.fileUrl === 'string' ? parsed.fileUrl : undefined,
+      spreadsheetUpdated: parsed.spreadsheetUpdated === true,
+      excelFilename: typeof parsed.excelFilename === 'string' ? parsed.excelFilename : undefined,
+      spreadsheetUrl: typeof parsed.spreadsheetUrl === 'string' ? parsed.spreadsheetUrl : undefined,
     };
   } catch {
     return {
@@ -84,7 +105,7 @@ export async function uploadZipToDriveClient(
       proofFilename: params.proofFilename,
       folderName: TARGET_DRIVE_FOLDER,
       error:
-        'Terjadi gangguan jaringan saat mengirim file ZIP & bukti pembayaran ke Google Drive.',
+        'Terjadi gangguan jaringan saat mengirim file ZIP & catatan admin ke Google Drive.',
     };
   } finally {
     window.clearTimeout(timeoutId);

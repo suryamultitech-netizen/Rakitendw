@@ -621,6 +621,7 @@ export interface ReceiptVerificationResult {
   verifiedDestinationLabel: string;
   detectedRecipient: string;
   detectedAccountOrNmid: string;
+  receiptNumber: string;
   confidence: 'high' | 'medium' | 'low';
   detectedType: string;
   reason: string;
@@ -653,6 +654,11 @@ const RECEIPT_VERIFICATION_SCHEMA: Schema = {
       description:
         'Exact destination bank account number or QRIS NMID written on the receipt (e.g. "6015114804", "601-511-4804", "ID1026652600424"). Empty string if not shown.',
     },
+    receiptNumber: {
+      type: Type.STRING,
+      description:
+        'Exact transaction reference number, RRN, No. Referensi, No. Resi, ID Transaksi, or Kode Transaksi printed on the receipt. Empty string if not visible.',
+    },
     confidence: {
       type: Type.STRING,
       description: 'One of: high, medium, low.',
@@ -674,6 +680,7 @@ const RECEIPT_VERIFICATION_SCHEMA: Schema = {
     'matchedChannel',
     'detectedRecipient',
     'detectedAccountOrNmid',
+    'receiptNumber',
     'confidence',
     'detectedType',
     'reason',
@@ -787,7 +794,7 @@ export async function verifyPaymentReceiptBufferWithGemini(
     '   - Jika resi QRIS ditujukan ke merchant lain selain RAKITENDW.ID, destinationMatched HARUS false.',
     '',
     'Jika resi tidak menampilkan tujuan penerima/rekening/merchant secara jelas atau tujuan berbeda, set destinationMatched = false dan matchedChannel = "none".',
-    'Salin persis teks nama penerima/merchant ke detectedRecipient dan nomor rekening/NMID ke detectedAccountOrNmid.',
+    'Salin persis teks nama penerima/merchant ke detectedRecipient, nomor rekening/NMID ke detectedAccountOrNmid, dan nomor resi/no. referensi/RRN/ID transaksi (jika terlihat pada struk) ke receiptNumber.',
     'Berikan jawaban ringkas dan jelas dalam Bahasa Indonesia sesuai skema JSON.',
   ].join('\n');
 
@@ -816,6 +823,7 @@ export async function verifyPaymentReceiptBufferWithGemini(
 
     const detectedRecipient = clampString(parsed.detectedRecipient, 120);
     const detectedAccountOrNmid = clampString(parsed.detectedAccountOrNmid, 80);
+    const receiptNumber = clampString(parsed.receiptNumber, 90).replace(/[\r\n\t]+/g, ' ');
     const rawChannel =
       typeof parsed.matchedChannel === 'string' ? parsed.matchedChannel.toLowerCase().trim() : 'none';
 
@@ -873,6 +881,7 @@ export async function verifyPaymentReceiptBufferWithGemini(
       verifiedDestinationLabel,
       detectedRecipient,
       detectedAccountOrNmid,
+      receiptNumber,
       confidence,
       detectedType,
       reason,

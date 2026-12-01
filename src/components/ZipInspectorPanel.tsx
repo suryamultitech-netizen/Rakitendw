@@ -10,7 +10,6 @@ import {
   Copy,
   CreditCard,
   Download,
-  ExternalLink,
   FileCode2,
   FolderArchive,
   Globe,
@@ -19,13 +18,13 @@ import {
   ImagePlus,
   Loader2,
   Lock,
-  MessageCircle,
   MinusCircle,
   QrCode,
   RefreshCw,
   Search,
   ShieldCheck,
   Trash2,
+  Upload,
   XCircle,
 } from 'lucide-react';
 import type { AnySiteData } from '../types/site';
@@ -42,6 +41,12 @@ import { formatBytes } from '../lib/imageUtils';
 import { checkDomainAvailabilityClient, type AllowedDomainTld } from '../lib/domainChecker';
 import { verifyPaymentReceiptWithGemini } from '../lib/geminiClient';
 import { uploadZipToDriveClient } from '../lib/driveUploader';
+import { isPresetSampleValue } from '../lib/sampleText';
+import {
+  buildRevisionSubmissionZip,
+  inspectRevisionZipFile,
+  type InspectedRevisionZip,
+} from '../lib/revisionZip';
 
 const RAKITEN_PAYMENT_WA_NUMBER = '6281230447408';
 const TARGET_DRIVE_FOLDER = 'Web studio';
@@ -135,6 +140,7 @@ interface UploadedPaymentProof {
   sizeBytes: number;
   detectedType: string;
   verifiedDestinationLabel: string;
+  receiptNumber: string;
 }
 
 interface ProofRejectionState {
@@ -286,14 +292,37 @@ function convertImageFileToJpeg(file: File): Promise<{ jpegFile: File; previewUr
   });
 }
 
-interface ZipInspectorPanelProps {
-  site: AnySiteData;
+export interface PaymentCompletionSummary {
+  checkoutType: 'domain' | 'revision';
+  customerName: string;
+  siteTitle: string;
+  trackName: string;
+  planSummary: string;
+  domain?: string;
+  receiptNumber?: string;
+  totalFormatted: string;
+  formattedWa: string;
+  contactWaUrl: string;
+  driveUploaded: boolean;
+  driveFilename?: string;
+  driveFolder?: string;
+  excelUpdated?: boolean;
+  excelFilename?: string;
+  driveError?: string;
 }
 
-export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
+interface ZipInspectorPanelProps {
+  site: AnySiteData;
+  onPaymentCompleted?: (summary: PaymentCompletionSummary) => void;
+}
+
+export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPanelProps) {
   const { textFiles, assetPaths } = useMemo(() => getZipTextFiles(site), [site]);
   const siteTitle = getSiteTitle(site);
-  const initialSlug = useMemo(() => slugFromSiteTitle(siteTitle), [siteTitle]);
+  const initialSlug = useMemo(
+    () => (isPresetSampleValue(siteTitle) ? '' : slugFromSiteTitle(siteTitle)),
+    [siteTitle]
+  );
   const panelTopRef = useRef<HTMLDivElement>(null);
 
   const [checkoutView, setCheckoutView] = useState<CheckoutView>('domain');
@@ -314,13 +343,27 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
 
   const [revisionCount, setRevisionCount] = useState<number>(1);
   const [revisionNotes, setRevisionNotes] = useState<string>('');
+  const [revisionSiteName, setRevisionSiteName] = useState<string>(() =>
+    isPresetSampleValue(siteTitle) ? '' : siteTitle
+  );
+  const [revisionZip, setRevisionZip] = useState<InspectedRevisionZip | null>(null);
+  const [isProcessingRevisionZip, setIsProcessingRevisionZip] = useState(false);
+  const [revisionZipError, setRevisionZipError] = useState<string | null>(null);
+  const revisionZipInputRef = useRef<HTMLInputElement>(null);
+  const revisionZipSeqRef = useRef(0);
 
-  const [registeredWa, setRegisteredWa] = useState<string>(site.whatsapp.phoneNumber || '');
-  const [customerName, setCustomerName] = useState<string>(siteTitle);
+  const [registeredWa, setRegisteredWa] = useState<string>(() => {
+    const raw = site.whatsapp.phoneNumber || '';
+    return isPresetSampleValue(raw) ? '' : raw;
+  });
+  const [customerName, setCustomerName] = useState<string>(() =>
+    isPresetSampleValue(siteTitle) ? '' : siteTitle
+  );
   const [selectedChannel, setSelectedChannel] = useState<PaymentChannelId>('qris');
   const [copiedBca, setCopiedBca] = useState(false);
 
   const [paymentProof, setPaymentProof] = useState<UploadedPaymentProof | null>(null);
+  const [receiptNumber, setReceiptNumber] = useState<string>('');
   const [isProcessingProof, setIsProcessingProof] = useState(false);
   const [proofRejection, setProofRejection] = useState<ProofRejectionState | null>(null);
   const proofInputRef = useRef<HTMLInputElement>(null);
@@ -339,10 +382,23 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
 
   const activeFile = textFiles.find((f) => f.path === selectedPath) ?? textFiles[0];
   const totalTextBytes = textFiles.reduce((sum, f) => sum + f.bytes, 0);
-  const normalizedWa = normalizeWhatsAppNumber(registeredWa || site.whatsapp.phoneNumber || '');
+  const normalizedWa = normalizeWhatsAppNumber(
+    registeredWa || (isPresetSampleValue(site.whatsapp.phoneNumber || '') ? '' : site.whatsapp.phoneNumber || '')
+  );
   const formattedWa = normalizedWa ? formatWhatsAppDisplay(normalizedWa) : '';
   const isWaValid = normalizedWa.length >= 10 && normalizedWa.length <= 15;
-  const expectedFilename = buildUserZipFilename(normalizedWa, siteTitle, site.track);
+  const effectiveRevisionWebsiteName =
+    revisionSiteName.trim() ||
+    revisionZip?.detectedWebsiteName ||
+    (isPresetSampleValue(siteTitle) ? '' : siteTitle);
+  const expectedFilename =
+    checkoutView === 'revision'
+      ? buildUserZipFilename(
+          normalizedWa,
+          effectiveRevisionWebsiteName || revisionZip?.originalFilename.replace(/\.zip$/i, '') || 'website',
+          site.track
+        ).replace(/-(umkm|corporate|personal)\.zip$/i, '-revisi.zip')
+      : buildUserZipFilename(normalizedWa, siteTitle, site.track);
   const expectedProofFilename = expectedFilename.replace(/\.zip$/i, '.jpg');
   const trackName = TRACK_BY_ID[site.track].name;
 
@@ -379,7 +435,11 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     !isProcessingProof;
 
   const canConfirmRevisionPayment =
-    isWaValid && Boolean(paymentProof) && !isProcessingProof;
+    isWaValid &&
+    Boolean(revisionZip) &&
+    !isProcessingRevisionZip &&
+    Boolean(paymentProof) &&
+    !isProcessingProof;
 
   const canConfirmCurrent =
     checkoutView === 'revision' ? canConfirmRevisionPayment : canConfirmDomainPayment;
@@ -393,19 +453,27 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
 
   useEffect(() => {
     verifySeqRef.current += 1;
+    revisionZipSeqRef.current += 1;
     domainCheckSeqRef.current.ekonomis += 1;
     domainCheckSeqRef.current.professional += 1;
-    const nextSlug = slugFromSiteTitle(getSiteTitle(site));
+    const currentTitle = getSiteTitle(site);
+    const nextSlug = isPresetSampleValue(currentTitle) ? '' : slugFromSiteTitle(currentTitle);
+    const rawWa = site.whatsapp.phoneNumber || '';
     setCheckoutView('domain');
-    setRegisteredWa(site.whatsapp.phoneNumber || '');
-    setCustomerName(getSiteTitle(site));
+    setRegisteredWa(isPresetSampleValue(rawWa) ? '' : rawWa);
+    setCustomerName(isPresetSampleValue(currentTitle) ? '' : currentTitle);
+    setRevisionSiteName(isPresetSampleValue(currentTitle) ? '' : currentTitle);
     setDomainByPlan({
       ekonomis: { name: nextSlug, tld: 'biz.id', check: { status: 'idle' } },
       professional: { name: nextSlug, tld: 'com', check: { status: 'idle' } },
     });
     setRevisionCount(1);
     setRevisionNotes('');
+    setRevisionZip(null);
+    setRevisionZipError(null);
+    setIsProcessingRevisionZip(false);
     setPaymentProof(null);
+    setReceiptNumber('');
     setProofRejection(null);
     setIsProcessingProof(false);
     setDriveStatus({ state: 'idle' });
@@ -466,6 +534,7 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
       `Ketentuan Revisi: ${activePlanObj.revisionSummary} (revisi tambahan ${REVISION_FEE_LABEL} / revisi via Admin)`,
       `Nama File ZIP: ${expectedFilename}`,
       `File Bukti Pembayaran: ${expectedProofFilename}`,
+      `Nomor Resi Pembayaran: ${receiptNumber.trim() || '-'}`,
       `Pemesan: ${customerName.trim() || siteTitle}`,
       `Nomor WA Terdaftar: ${formattedWa || registeredWa.trim() || '-'}`,
       `Metode Pembayaran: ${activeChannel.label}`,
@@ -483,6 +552,7 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     activeDomainPriceFormatted,
     expectedFilename,
     expectedProofFilename,
+    receiptNumber,
     customerName,
     formattedWa,
     registeredWa,
@@ -493,30 +563,33 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     const lines = [
       'Halo Admin RakitenDW, saya ingin melakukan pembayaran Revisi Website Tambahan:',
       '',
-      `Nama Website: ${siteTitle}`,
+      `Nama Website / Domain: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
       `Kategori: ${trackName}`,
-      `Domain Website: ${fullSelectedDomain || '-'}`,
       `Layanan: Revisi Website Tambahan (${revisionCount}x Revisi × ${REVISION_FEE_LABEL})`,
       `Total Pembayaran Revisi: ${revisionTotalFormatted}`,
+      `File ZIP dari Admin (WA): ${revisionZip?.originalFilename || '-'}`,
       `Catatan Revisi: ${revisionNotes.trim() || 'Akan dijelaskan langsung di chat WhatsApp'}`,
-      `Nama File ZIP: ${expectedFilename}`,
+      `Nama File ZIP Revisi: ${expectedFilename}`,
       `File Bukti Pembayaran: ${expectedProofFilename}`,
-      `Pemesan: ${customerName.trim() || siteTitle}`,
+      `Nomor Resi Pembayaran: ${receiptNumber.trim() || '-'}`,
+      `Pemesan: ${customerName.trim() || effectiveRevisionWebsiteName || '-'}`,
       `Nomor WA Terdaftar: ${formattedWa || registeredWa.trim() || '-'}`,
       `Metode Pembayaran: ${activeChannel.label}`,
       '',
-      'Bukti pembayaran revisi sudah saya unggah. Mohon verifikasi agar proses revisi website saya dapat segera dikerjakan. Terima kasih.',
+      'File ZIP dari Admin beserta bukti pembayaran revisi sudah saya unggah. Mohon verifikasi agar proses revisi website saya dapat segera dikerjakan. Terima kasih.',
     ];
     return lines.join('\n');
   }, [
-    siteTitle,
+    effectiveRevisionWebsiteName,
     trackName,
     fullSelectedDomain,
     revisionCount,
     revisionTotalFormatted,
+    revisionZip?.originalFilename,
     revisionNotes,
     expectedFilename,
     expectedProofFilename,
+    receiptNumber,
     customerName,
     formattedWa,
     registeredWa,
@@ -529,12 +602,48 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
 
   function switchCheckoutView(nextView: CheckoutView) {
     verifySeqRef.current += 1;
+    revisionZipSeqRef.current += 1;
     setCheckoutView(nextView);
     setPaymentProof(null);
+    setReceiptNumber('');
     setProofRejection(null);
     setIsProcessingProof(false);
+    setRevisionZipError(null);
     setDriveStatus({ state: 'idle' });
     panelTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  async function handleRevisionZipChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    const seq = ++revisionZipSeqRef.current;
+    setRevisionZipError(null);
+    setDriveStatus({ state: 'idle' });
+    setRevisionZip(null);
+    setIsProcessingRevisionZip(true);
+
+    try {
+      const inspected = await inspectRevisionZipFile(file);
+      if (seq !== revisionZipSeqRef.current) return;
+      setRevisionZip(inspected);
+      if (inspected.detectedWebsiteName && !revisionSiteName.trim()) {
+        setRevisionSiteName(inspected.detectedWebsiteName);
+      }
+    } catch (err) {
+      if (seq !== revisionZipSeqRef.current) return;
+      setRevisionZip(null);
+      setRevisionZipError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal membaca file ZIP. Pastikan Anda mengunggah file .zip asli dari Admin WhatsApp.'
+      );
+    } finally {
+      if (seq === revisionZipSeqRef.current) {
+        setIsProcessingRevisionZip(false);
+      }
+    }
   }
 
   function updatePlanDomainField(
@@ -722,7 +831,9 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
         sizeBytes: jpegFile.size,
         detectedType: verification.detectedType || 'Resi Pembayaran',
         verifiedDestinationLabel: verification.verifiedDestinationLabel,
+        receiptNumber: verification.receiptNumber || '',
       });
+      setReceiptNumber(verification.receiptNumber || '');
     } catch (err) {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       if (seq !== verifySeqRef.current) return;
@@ -740,22 +851,122 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
     }
   }
 
-  async function handleAutoUploadToDrive() {
+  function clearCheckoutInputs() {
+    if (paymentProof?.previewUrl) {
+      URL.revokeObjectURL(paymentProof.previewUrl);
+    }
+    setPaymentProof(null);
+    setReceiptNumber('');
+    setProofRejection(null);
+    if (proofInputRef.current) {
+      proofInputRef.current.value = '';
+    }
+    setRevisionZip(null);
+    setRevisionZipError(null);
+    setRevisionSiteName('');
+    if (revisionZipInputRef.current) {
+      revisionZipInputRef.current.value = '';
+    }
+    setRegisteredWa('');
+    setCustomerName('');
+    setRevisionCount(1);
+    setRevisionNotes('');
+    setDomainByPlan({
+      ekonomis: { name: '', tld: 'biz.id', check: { status: 'idle' } },
+      professional: { name: '', tld: 'com', check: { status: 'idle' } },
+    });
+    setDriveStatus({ state: 'idle' });
+  }
+
+  async function handleConfirmPayment() {
     if (!canConfirmCurrent || !paymentProof || driveStatus.state === 'uploading') return;
+    if (checkoutView === 'revision' && !revisionZip) return;
     setDriveStatus({ state: 'uploading' });
 
+    const resolvedWebsiteName =
+      checkoutView === 'revision'
+        ? effectiveRevisionWebsiteName ||
+          revisionZip?.originalFilename.replace(/\.zip$/i, '') ||
+          'Website Revisi'
+        : fullSelectedDomain || siteTitle;
+    const resolvedCustomerName = customerName.trim() || resolvedWebsiteName;
+    const resolvedReceiptNumber = receiptNumber.trim() || paymentProof.receiptNumber || '-';
+
+    const planSummary =
+      checkoutView === 'revision'
+        ? `Revisi Website (${revisionCount}x)`
+        : `${activePlanObj.name} · ${activeDurationLabel}`;
+
+    const paketAtauRevisiForExcel =
+      checkoutView === 'revision'
+        ? revisionNotes.trim()
+          ? `Revisi Website (${revisionCount}x) — ${revisionNotes.trim().slice(0, 90)}`
+          : `Revisi Website (${revisionCount}x)`
+        : `${activePlanObj.name} (${activeDurationLabel})`;
+
+    const summaryBase: PaymentCompletionSummary = {
+      checkoutType: checkoutView,
+      customerName: resolvedCustomerName,
+      siteTitle: resolvedWebsiteName,
+      trackName,
+      planSummary,
+      domain: checkoutView === 'domain' ? fullSelectedDomain : undefined,
+      receiptNumber: resolvedReceiptNumber !== '-' ? resolvedReceiptNumber : undefined,
+      totalFormatted: activeTotalFormatted,
+      formattedWa,
+      contactWaUrl: currentWaUrl,
+      driveUploaded: false,
+    };
+
     try {
-      const zipResult = await exportSiteToZip(site, normalizedWa, siteTitle, paymentProof.file);
-      const proofUploadName = zipResult.proofFilename || zipResult.filename.replace(/\.zip$/i, '.jpg');
+      let zipBlob: Blob;
+      let zipFilename: string;
+      let proofUploadName: string;
+
+      if (checkoutView === 'revision' && revisionZip) {
+        const revBundle = await buildRevisionSubmissionZip(revisionZip.file, {
+          waDigits: normalizedWa,
+          websiteName: resolvedWebsiteName,
+          customerName: resolvedCustomerName,
+          trackName,
+          revisionCount,
+          revisionNotes,
+          receiptNumber: resolvedReceiptNumber,
+          paymentMethod: activeChannel.label,
+          totalFormatted: activeTotalFormatted,
+          paymentProofJpg: paymentProof.file,
+        });
+        zipBlob = revBundle.blob;
+        zipFilename = revBundle.filename;
+        proofUploadName = revBundle.proofFilename;
+      } else {
+        const zipResult = await exportSiteToZip(
+          site,
+          normalizedWa,
+          siteTitle,
+          paymentProof.file
+        );
+        zipBlob = zipResult.blob;
+        zipFilename = zipResult.filename;
+        proofUploadName =
+          zipResult.proofFilename || zipResult.filename.replace(/\.zip$/i, '.jpg');
+      }
 
       const uploadRes = await uploadZipToDriveClient({
-        zipBlob: zipResult.blob,
-        filename: zipResult.filename,
+        zipBlob,
+        filename: zipFilename,
         proofFilename: proofUploadName,
+        adminLog: {
+          namaUser: resolvedCustomerName,
+          noWaUser: normalizedWa,
+          namaWebsite: resolvedWebsiteName,
+          nomorResiPembayaran: resolvedReceiptNumber,
+          paketAtauRevisi: paketAtauRevisiForExcel,
+        },
         metadata: {
-          siteTitle,
+          siteTitle: resolvedWebsiteName,
           track: site.track,
-          customerName: customerName.trim() || siteTitle,
+          customerName: resolvedCustomerName,
           waNumber: `+${normalizedWa}`,
           paymentMethod: activeChannel.label,
           selectedPlan:
@@ -763,33 +974,37 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
               ? `Revisi Tambahan (${revisionCount}x)`
               : activePlanObj.name,
           billingCycle: checkoutView === 'revision' ? 'Per Revisi' : activeDurationLabel,
-          selectedDomain: fullSelectedDomain || '-',
+          selectedDomain: checkoutView === 'domain' ? fullSelectedDomain || '-' : resolvedWebsiteName,
           totalPrice: activeTotalFormatted,
+          receiptNumber: resolvedReceiptNumber,
+          checkoutType: checkoutView,
+          revisionNotes: checkoutView === 'revision' ? revisionNotes.trim() : undefined,
+          sourceRevisionZip:
+            checkoutView === 'revision' ? revisionZip?.originalFilename : undefined,
         },
       });
 
-      if (!uploadRes.ok) {
-        setDriveStatus({
-          state: 'error',
-          message:
-            uploadRes.error ||
-            `Gagal menyimpan file ZIP & bukti pembayaran ke folder ${TARGET_DRIVE_FOLDER}. Silakan coba lagi.`,
-        });
-        return;
-      }
+      const finalSummary: PaymentCompletionSummary = {
+        ...summaryBase,
+        driveUploaded: uploadRes.ok,
+        driveFilename: uploadRes.filename,
+        driveFolder: uploadRes.folderName,
+        excelUpdated: uploadRes.spreadsheetUpdated,
+        excelFilename: uploadRes.excelFilename,
+        driveError: uploadRes.ok ? undefined : uploadRes.error,
+      };
 
-      setDriveStatus({
-        state: 'uploaded',
-        filename: uploadRes.filename,
-        proofFilename: uploadRes.proofFilename,
-        folderName: uploadRes.folderName,
-      });
+      clearCheckoutInputs();
+      onPaymentCompleted?.(finalSummary);
     } catch {
-      setDriveStatus({
-        state: 'error',
-        message:
-          'Terjadi gangguan jaringan saat mengirim file ZIP & bukti pembayaran ke Google Drive.',
-      });
+      const finalSummary: PaymentCompletionSummary = {
+        ...summaryBase,
+        driveUploaded: false,
+        driveError:
+          'Terjadi gangguan jaringan saat mengirim file ZIP & catatan Excel ke Google Drive.',
+      };
+      clearCheckoutInputs();
+      onPaymentCompleted?.(finalSummary);
     }
   }
 
@@ -800,7 +1015,7 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
             {checkoutView === 'revision'
-              ? '1. Data Pemesan & Nomor WhatsApp Terdaftar'
+              ? '2. Data Pemesan & Nomor WhatsApp Terdaftar'
               : '3. Data Pemesan & Nomor WhatsApp Terdaftar'}
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
@@ -867,7 +1082,7 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-slate-900">
           {checkoutView === 'revision'
-            ? '2. Pilih Metode Pembayaran'
+            ? '3. Pilih Metode Pembayaran'
             : '4. Pilih Metode Pembayaran'}
         </h2>
         <div className="space-y-2.5">
@@ -997,7 +1212,7 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
             {checkoutView === 'revision'
-              ? '3. Upload Bukti Pembayaran Revisi'
+              ? '4. Upload Bukti Pembayaran Revisi'
               : '5. Upload Bukti Pembayaran'}{' '}
             <span className="text-rose-600">*</span>
           </h2>
@@ -1021,55 +1236,79 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
         />
 
         {paymentProof ? (
-          <div className="p-3 rounded-xl bg-teal-50/45 border border-teal-200 flex flex-wrap sm:flex-nowrap items-center gap-3.5">
-            <div className="w-20 h-20 rounded-lg overflow-hidden border border-slate-200 bg-white shrink-0">
-              <img
-                src={paymentProof.previewUrl}
-                alt="Pratinjau bukti pembayaran"
-                referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            <div className="min-w-0 flex-1 space-y-1">
-              <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
-                <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
-                <span>Resi terverifikasi ({paymentProof.detectedType})</span>
+          <div className="p-3.5 rounded-xl bg-teal-50/45 border border-teal-200 space-y-3">
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-3.5">
+              <div className="w-20 h-20 rounded-lg overflow-hidden border border-slate-200 bg-white shrink-0">
+                <img
+                  src={paymentProof.previewUrl}
+                  alt="Pratinjau bukti pembayaran"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-cover"
+                />
               </div>
-              {paymentProof.verifiedDestinationLabel && (
-                <p className="text-[11px] font-semibold text-emerald-800">
-                  Tujuan sesuai: {paymentProof.verifiedDestinationLabel}
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
+                  <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+                  <span>Resi terverifikasi ({paymentProof.detectedType})</span>
+                </div>
+                {paymentProof.verifiedDestinationLabel && (
+                  <p className="text-[11px] font-semibold text-emerald-800">
+                    Tujuan sesuai: {paymentProof.verifiedDestinationLabel}
+                  </p>
+                )}
+                <p className="text-xs font-mono font-semibold text-slate-800 truncate">
+                  {expectedProofFilename}
                 </p>
-              )}
-              <p className="text-xs font-mono font-semibold text-slate-800 truncate">
-                {expectedProofFilename}
-              </p>
-              <p className="text-[11px] text-slate-500 tabular-nums">
-                Format JPG (ikut dikemas di dalam file ZIP) · {formatBytes(paymentProof.sizeBytes)}
-              </p>
-              <div className="pt-1 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={isProcessingProof}
-                  onClick={() => proofInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
-                >
-                  <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Ganti Bukti</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    verifySeqRef.current += 1;
-                    setPaymentProof(null);
-                    setProofRejection(null);
-                    setDriveStatus({ state: 'idle' });
-                  }}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:text-rose-700 hover:border-rose-200 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Hapus</span>
-                </button>
+                <p className="text-[11px] text-slate-500 tabular-nums">
+                  Format JPG (ikut dikemas di dalam file ZIP) · {formatBytes(paymentProof.sizeBytes)}
+                </p>
+                <div className="pt-1 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isProcessingProof}
+                    onClick={() => proofInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
+                  >
+                    <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Ganti Bukti</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      verifySeqRef.current += 1;
+                      setPaymentProof(null);
+                      setReceiptNumber('');
+                      setProofRejection(null);
+                      setDriveStatus({ state: 'idle' });
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:text-rose-700 hover:border-rose-200 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Hapus</span>
+                  </button>
+                </div>
               </div>
+            </div>
+
+            <div className="pt-2.5 border-t border-teal-200/80">
+              <label
+                htmlFor="zip-receipt-number"
+                className="block text-[11px] font-semibold text-slate-800 mb-1"
+              >
+                Nomor Resi / No. Referensi Pembayaran
+              </label>
+              <input
+                id="zip-receipt-number"
+                type="text"
+                value={receiptNumber}
+                onChange={(e) => setReceiptNumber(e.target.value)}
+                placeholder="Terisi otomatis dari resi (atau ketik manual jika tidak terbaca)"
+                className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-teal-300/90 bg-white text-slate-900 focus:outline-none focus:border-teal-700"
+              />
+              <p className="mt-1 text-[11px] text-slate-600">
+                Dicatat otomatis ke file Excel catatan Admin di Google Drive bersama nama, nomor WA,
+                nama website, dan paket/revisi Anda.
+              </p>
             </div>
           </div>
         ) : (
@@ -1138,50 +1377,52 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
       {/* WhatsApp Confirmation CTA */}
       <div className="space-y-3">
         {canConfirmCurrent ? (
-          <a
-            href={currentWaUrl}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            disabled={driveStatus.state === 'uploading'}
             onClick={() => {
-              void handleAutoUploadToDrive();
+              void handleConfirmPayment();
             }}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-emerald-700/75 rounded-xl transition-colors cursor-pointer"
           >
             {driveStatus.state === 'uploading' ? (
               <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
             ) : (
-              <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
             )}
             <span>
               {driveStatus.state === 'uploading'
-                ? 'Menyimpan Berkas & Bukti Pembayaran...'
+                ? 'Menyimpan Berkas & Memproses Pembayaran...'
                 : checkoutView === 'revision'
-                  ? 'Konfirmasi Pembayaran Revisi ke Admin via WhatsApp'
-                  : 'Konfirmasi Finalisasi & Pembayaran via WhatsApp'}
+                  ? 'Konfirmasi & Selesaikan Pembayaran Revisi'
+                  : 'Konfirmasi Finalisasi & Selesaikan Pembayaran'}
             </span>
-            <ExternalLink className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          </a>
+          </button>
         ) : (
           <button
             type="button"
             disabled
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-slate-400 rounded-xl cursor-not-allowed"
           >
-            {isProcessingProof ? (
+            {isProcessingProof || isProcessingRevisionZip ? (
               <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
             ) : (
               <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
             )}
             <span>
-              {checkoutView === 'domain' && !isDomainValid
-                ? 'Isi Nama Domain yang Valid Terlebih Dahulu'
-                : checkoutView === 'domain' && isSelectedDomainTaken
-                  ? 'Domain Sudah Terdaftar — Pilih Nama Domain Lain'
-                  : !isWaValid
-                    ? 'Isi Nomor WhatsApp Terdaftar Terlebih Dahulu'
-                    : isProcessingProof
-                      ? 'Memeriksa Resi Pembayaran...'
-                      : 'Unggah Resi Pembayaran Terlebih Dahulu'}
+              {checkoutView === 'revision' && isProcessingRevisionZip
+                ? 'Memeriksa File ZIP dari Admin...'
+                : checkoutView === 'revision' && !revisionZip
+                  ? 'Unggah File ZIP Website dari Admin (WA) Terlebih Dahulu'
+                  : checkoutView === 'domain' && !isDomainValid
+                    ? 'Isi Nama Domain yang Valid Terlebih Dahulu'
+                    : checkoutView === 'domain' && isSelectedDomainTaken
+                      ? 'Domain Sudah Terdaftar — Pilih Nama Domain Lain'
+                      : !isWaValid
+                        ? 'Isi Nomor WhatsApp Terdaftar Terlebih Dahulu'
+                        : isProcessingProof
+                          ? 'Memeriksa Resi Pembayaran...'
+                          : 'Unggah Resi Pembayaran Terlebih Dahulu'}
             </span>
           </button>
         )}
@@ -1192,8 +1433,8 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
             <div className="text-xs text-teal-950 space-y-1 leading-relaxed">
               <p className="font-semibold">
                 {checkoutView === 'revision'
-                  ? `Berkas revisi & bukti pembayaran JPG tersimpan di Google Drive (${driveStatus.folderName})`
-                  : `Paket website (termasuk bukti transfer JPG) tersimpan di Google Drive (${driveStatus.folderName})`}
+                  ? `Berkas revisi, bukti pembayaran JPG & catatan Excel tersimpan di Google Drive (${driveStatus.folderName})`
+                  : `Paket website, bukti transfer JPG & catatan Excel tersimpan di Google Drive (${driveStatus.folderName})`}
               </p>
               <p className="font-mono text-[11px] text-teal-900">
                 File Paket: {driveStatus.filename}
@@ -1201,7 +1442,7 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
                 Bukti transfer di dalam paket: {driveStatus.proofFilename}
               </p>
               <p>
-                Konfirmasi pembayaran dibuka di WhatsApp Admin. Setelah pembayaran terverifikasi,{' '}
+                Setelah pembayaran terverifikasi,{' '}
                 {checkoutView === 'revision'
                   ? 'permintaan revisi website Anda akan segera diproses oleh Admin melalui nomor WhatsApp terdaftar '
                   : `aktivasi domain ${fullSelectedDomain} dan paket website Anda akan segera diproses melalui nomor WhatsApp terdaftar `}
@@ -1226,9 +1467,9 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
         <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
           <ShieldCheck className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
           <span>
-            Tanpa perlu login Google — berkas website &amp; gambar bukti pembayaran langsung
-            tersimpan di folder {TARGET_DRIVE_FOLDER} ({TARGET_DRIVE_EMAIL}) setelah pembayaran
-            dikonfirmasi.
+            Tanpa perlu login Google — file ZIP website, bukti pembayaran, dan catatan Excel admin
+            otomatis tersimpan di folder {TARGET_DRIVE_FOLDER} ({TARGET_DRIVE_EMAIL}) setelah
+            pembayaran dikonfirmasi.
           </span>
         </p>
       </div>
@@ -1259,10 +1500,115 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
             Pembayaran Revisi Website Tambahan
           </h1>
           <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-            Lengkapi data pemesan, pilih metode pembayaran, dan unggah bukti pembayaran revisi
-            sebesar <strong>{REVISION_FEE_LABEL}</strong> per revisi agar Admin segera memproses
-            perubahan website Anda.
+            Unggah file <strong>.zip</strong> website yang dikirimkan Admin melalui WhatsApp,
+            lengkapi catatan revisi, lalu unggah bukti pembayaran sebesar{' '}
+            <strong>{REVISION_FEE_LABEL}</strong> per revisi.
           </p>
+        </div>
+
+        {/* Step 1 Revisi: Upload File ZIP dari Admin (WA) */}
+        <div className="p-5 rounded-xl bg-white border border-slate-200 space-y-3.5">
+          <div>
+            <h2 className="text-sm font-semibold text-slate-900">
+              1. Upload File ZIP Website dari Admin (WhatsApp){' '}
+              <span className="text-rose-600">*</span>
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
+              Pilih berkas <span className="font-mono font-semibold text-slate-700">.zip</span>{' '}
+              website yang sebelumnya dikirimkan oleh Admin RakitenDW melalui WhatsApp (maks. 25
+              MB). Catatan revisi dan bukti pembayaran akan digabungkan langsung ke dalam paket ini.
+            </p>
+          </div>
+
+          <input
+            ref={revisionZipInputRef}
+            id="revision-admin-zip"
+            type="file"
+            accept=".zip,application/zip,application/x-zip-compressed"
+            onChange={handleRevisionZipChange}
+            className="hidden"
+            aria-label="Upload file ZIP website dari Admin WhatsApp"
+          />
+
+          {revisionZip ? (
+            <div className="p-3.5 rounded-xl bg-teal-50/45 border border-teal-200 flex items-start gap-3">
+              <div className="w-11 h-11 rounded-lg bg-white border border-teal-200 flex items-center justify-center text-teal-700 shrink-0">
+                <FolderArchive className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
+                  <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+                  <span>File ZIP dari Admin siap direvisi</span>
+                </div>
+                <p className="text-xs font-mono font-semibold text-slate-900 truncate">
+                  {revisionZip.originalFilename}
+                </p>
+                <p className="text-[11px] text-slate-600 tabular-nums">
+                  {formatBytes(revisionZip.sizeBytes)} · {revisionZip.fileCount} berkas
+                  {revisionZip.hasIndexHtml ? ' · index.html terdeteksi' : ''}
+                </p>
+                <div className="pt-1 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isProcessingRevisionZip}
+                    onClick={() => revisionZipInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Ganti File ZIP</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      revisionZipSeqRef.current += 1;
+                      setRevisionZip(null);
+                      setRevisionZipError(null);
+                      setDriveStatus({ state: 'idle' });
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:text-rose-700 hover:border-rose-200 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Hapus</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={isProcessingRevisionZip}
+              onClick={() => revisionZipInputRef.current?.click()}
+              className="w-full p-5 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 hover:border-teal-700 hover:bg-teal-50/35 transition-colors flex flex-col items-center justify-center text-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <div className="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-teal-700">
+                {isProcessingRevisionZip ? (
+                  <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Upload className="w-5 h-5" aria-hidden="true" />
+                )}
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-xs sm:text-sm font-semibold text-slate-900">
+                  {isProcessingRevisionZip
+                    ? 'Memeriksa isi file ZIP dari Admin...'
+                    : 'Pilih File ZIP Website dari Admin (WA)'}
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Format .zip asli yang dikirim Admin lewat WhatsApp (maks. 25 MB)
+                </p>
+              </div>
+            </button>
+          )}
+
+          {revisionZipError && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-xs text-rose-900"
+            >
+              <AlertCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="leading-relaxed">{revisionZipError}</p>
+            </div>
+          )}
         </div>
 
         {/* Ringkasan Revisi Tambahan */}
@@ -1296,10 +1642,20 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
               </select>
             </div>
             <div>
-              <p className="text-[11px] font-medium text-emerald-950 mb-1">Domain Website</p>
-              <div className="px-3 py-2 text-xs font-mono font-semibold rounded-lg border border-emerald-200 bg-white/80 text-slate-800 truncate">
-                {fullSelectedDomain || siteTitle}
-              </div>
+              <label
+                htmlFor="revision-site-name-input"
+                className="block text-[11px] font-medium text-emerald-950 mb-1"
+              >
+                Nama Website / Domain
+              </label>
+              <input
+                id="revision-site-name-input"
+                type="text"
+                value={revisionSiteName}
+                onChange={(e) => setRevisionSiteName(e.target.value)}
+                placeholder="Contoh: senjakopi.biz.id"
+                className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-emerald-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700"
+              />
             </div>
           </div>
 
@@ -1308,7 +1664,7 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
               htmlFor="revision-notes-input"
               className="block text-[11px] font-medium text-emerald-950 mb-1"
             >
-              Catatan Perubahan yang Diinginkan (Opsional)
+              Catatan Perubahan yang Diinginkan
             </label>
             <textarea
               id="revision-notes-input"
@@ -1323,7 +1679,15 @@ export function ZipInspectorPanel({ site }: ZipInspectorPanelProps) {
           <dl className="space-y-1.5 text-xs text-emerald-950 pt-2 border-t border-emerald-200/90">
             <div className="flex items-center justify-between gap-2">
               <dt className="text-emerald-900/80">Website</dt>
-              <dd className="font-semibold text-right truncate max-w-[220px]">{siteTitle}</dd>
+              <dd className="font-semibold text-right truncate max-w-[220px]">
+                {effectiveRevisionWebsiteName || 'Menunggu file ZIP / nama website'}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-emerald-900/80">File ZIP Sumber</dt>
+              <dd className="font-mono text-[11px] text-right truncate max-w-[220px]">
+                {revisionZip ? revisionZip.originalFilename : 'Belum diunggah'}
+              </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
               <dt className="text-emerald-900/80">Rincian Biaya</dt>

@@ -10,7 +10,6 @@ import type {
 } from './types/site';
 import {
   CORPORATE_PRESETS,
-  LEGACY_IMAGE_PATH_MAP,
   PERSONAL_PRESETS,
   TRACK_BY_ID,
   UMKM_PRESETS,
@@ -20,6 +19,8 @@ import { isPresetSampleValue } from './lib/sampleText';
 import { LandingSelector } from './components/LandingSelector';
 import { TopBar } from './components/TopBar';
 import { BottomFreezeBar } from './components/BottomFreezeBar';
+import { PaymentThankYouScreen } from './components/PaymentThankYouScreen';
+import type { PaymentCompletionSummary } from './components/ZipInspectorPanel';
 
 const PdfUploadPanel = lazy(() =>
   import('./components/PdfUploadPanel').then((m) => ({ default: m.PdfUploadPanel }))
@@ -51,11 +52,29 @@ function WorkspacePanelFallback() {
   );
 }
 
-const STORAGE_KEYS: Record<WebsiteTrack, string> = {
-  umkm: 'rakitendw_draft_umkm_v2',
-  corporate: 'rakitendw_draft_corporate_v2',
-  personal: 'rakitendw_draft_personal_v2',
-};
+const LEGACY_STORAGE_KEYS: readonly string[] = [
+  'rakitendw_draft_umkm_v2',
+  'rakitendw_draft_corporate_v2',
+  'rakitendw_draft_personal_v2',
+];
+
+function clearStoredDrafts() {
+  try {
+    for (const key of LEGACY_STORAGE_KEYS) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function clonePreset<T>(data: T): T {
+  try {
+    return structuredClone(data);
+  } catch {
+    return JSON.parse(JSON.stringify(data)) as T;
+  }
+}
 
 function parseRouteFromPath(pathname: string): WebsiteTrack | null {
   const normalized = pathname.replace(/\/+$/, '').toLowerCase();
@@ -65,57 +84,41 @@ function parseRouteFromPath(pathname: string): WebsiteTrack | null {
   return null;
 }
 
-function loadDraft<T extends AnySiteData>(track: WebsiteTrack, fallback: T): T {
-  try {
-    let raw = localStorage.getItem(STORAGE_KEYS[track]);
-    if (raw) {
-      if (raw.includes('/src/assets/images/')) {
-        for (const [legacyPath, nextPath] of Object.entries(LEGACY_IMAGE_PATH_MAP)) {
-          raw = raw.split(legacyPath).join(nextPath);
-        }
-      }
-      const parsed = JSON.parse(raw) as Partial<T>;
-      if (parsed && parsed.track === track && parsed.whatsapp) {
-        const merged = {
-          ...fallback,
-          ...parsed,
-          whatsapp: {
-            ...fallback.whatsapp,
-            ...(parsed.whatsapp as Record<string, unknown>),
-          },
-        } as T;
-        if (merged.track === 'umkm' && fallback.track === 'umkm' && !merged.paymentInfo) {
-          merged.paymentInfo = fallback.paymentInfo;
-        }
-        return merged;
-      }
-    }
-  } catch {
-    // Fallback to default preset
-  }
-  return fallback;
-}
-
 export default function App() {
   const [activeTrack, setActiveTrack] = useState<WebsiteTrack | null>(() =>
     parseRouteFromPath(window.location.pathname)
   );
   const [activeTab, setActiveTab] = useState<ActiveWorkspaceTab>('statements');
+  const [sessionResetKey, setSessionResetKey] = useState(0);
+  const [completedPayment, setCompletedPayment] = useState<PaymentCompletionSummary | null>(null);
 
-  // Independent draft state per website track
-  const [umkmSite, setUmkmSite] = useState<UmkmSiteData>(() =>
-    loadDraft('umkm', UMKM_PRESETS[0].data)
-  );
+  // Fresh clean state on every newly opened page (never restored from previous sessions)
+  const [umkmSite, setUmkmSite] = useState<UmkmSiteData>(() => clonePreset(UMKM_PRESETS[0].data));
   const [corporateSite, setCorporateSite] = useState<CorporateSiteData>(() =>
-    loadDraft('corporate', CORPORATE_PRESETS[0].data)
+    clonePreset(CORPORATE_PRESETS[0].data)
   );
   const [personalSite, setPersonalSite] = useState<PersonalSiteData>(() =>
-    loadDraft('personal', PERSONAL_PRESETS[0].data)
+    clonePreset(PERSONAL_PRESETS[0].data)
   );
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [previewFocus, setPreviewFocus] = useState<{ sectionId: string; seq: number } | null>(null);
   const editorSectionRef = useRef<HTMLElement>(null);
+
+  function resetAllInputs() {
+    clearStoredDrafts();
+    setUmkmSite(clonePreset(UMKM_PRESETS[0].data));
+    setCorporateSite(clonePreset(CORPORATE_PRESETS[0].data));
+    setPersonalSite(clonePreset(PERSONAL_PRESETS[0].data));
+    setPreviewFocus(null);
+    setToastMessage(null);
+    setSessionResetKey((k) => k + 1);
+  }
+
+  // Wipe any previously stored drafts when opening a new page
+  useEffect(() => {
+    clearStoredDrafts();
+  }, []);
 
   function focusPreviewSection(sectionId: string) {
     setPreviewFocus((prev) => ({ sectionId, seq: (prev?.seq ?? 0) + 1 }));
@@ -166,39 +169,17 @@ export default function App() {
     };
   }, [activeTrack, activeTab, umkmSite, corporateSite, personalSite]);
 
-  // Sync browser back/forward navigation
+  // Sync browser back/forward navigation and clear inputs on page change
   useEffect(() => {
     function onPopState() {
+      setCompletedPayment(null);
+      resetAllInputs();
       setActiveTrack(parseRouteFromPath(window.location.pathname));
+      setActiveTab('statements');
     }
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
-
-  // Persist independent drafts per track
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.umkm, JSON.stringify(umkmSite));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [umkmSite]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.corporate, JSON.stringify(corporateSite));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [corporateSite]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEYS.personal, JSON.stringify(personalSite));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [personalSite]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -210,27 +191,32 @@ export default function App() {
     track: WebsiteTrack | null,
     initialOptions?: { name?: string; theme?: UmkmSiteData['theme'] }
   ) {
+    setCompletedPayment(null);
+    clearStoredDrafts();
+
+    const freshUmkm = clonePreset(UMKM_PRESETS[0].data);
+    const freshCorporate = clonePreset(CORPORATE_PRESETS[0].data);
+    const freshPersonal = clonePreset(PERSONAL_PRESETS[0].data);
+
     if (track && initialOptions) {
       if (track === 'umkm') {
-        setUmkmSite((prev) => ({
-          ...prev,
-          businessName: initialOptions.name || prev.businessName,
-          theme: initialOptions.theme || prev.theme,
-        }));
+        if (initialOptions.name) freshUmkm.businessName = initialOptions.name;
+        if (initialOptions.theme) freshUmkm.theme = initialOptions.theme;
       } else if (track === 'corporate') {
-        setCorporateSite((prev) => ({
-          ...prev,
-          companyName: initialOptions.name || prev.companyName,
-          theme: initialOptions.theme || prev.theme,
-        }));
+        if (initialOptions.name) freshCorporate.companyName = initialOptions.name;
+        if (initialOptions.theme) freshCorporate.theme = initialOptions.theme;
       } else if (track === 'personal') {
-        setPersonalSite((prev) => ({
-          ...prev,
-          fullName: initialOptions.name || prev.fullName,
-          theme: initialOptions.theme || prev.theme,
-        }));
+        if (initialOptions.name) freshPersonal.fullName = initialOptions.name;
+        if (initialOptions.theme) freshPersonal.theme = initialOptions.theme;
       }
     }
+
+    setUmkmSite(freshUmkm);
+    setCorporateSite(freshCorporate);
+    setPersonalSite(freshPersonal);
+    setPreviewFocus(null);
+    setToastMessage(null);
+    setSessionResetKey((k) => k + 1);
 
     const nextPath = track ? TRACK_BY_ID[track].route : '/';
     if (window.location.pathname !== nextPath) {
@@ -241,9 +227,25 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
+  function handlePaymentCompleted(summary: PaymentCompletionSummary) {
+    resetAllInputs();
+    setCompletedPayment(summary);
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  }
+
+  if (completedPayment) {
+    return (
+      <PaymentThankYouScreen
+        summary={completedPayment}
+        onBackToHome={() => navigateToTrack(null)}
+      />
+    );
+  }
+
   if (!activeTrack) {
     return (
       <LandingSelector
+        key={sessionResetKey}
         onSelectTrack={(track, initialOptions) => navigateToTrack(track, initialOptions)}
       />
     );
@@ -373,6 +375,7 @@ export default function App() {
           <Suspense fallback={<WorkspacePanelFallback />}>
             {activeTab === 'pdf' && (
               <PdfUploadPanel
+                key={`pdf-${sessionResetKey}`}
                 currentSite={currentSite}
                 onApplyExtractedSite={(nextSite) => {
                   setCurrentSite(nextSite);
@@ -387,6 +390,7 @@ export default function App() {
 
             {activeTab === 'statements' && activeTrack === 'umkm' && (
               <StatementsForm
+                key={`umkm-${sessionResetKey}`}
                 site={umkmSite}
                 onChange={setUmkmSite}
                 onApplyPreset={handleApplyPreset}
@@ -396,6 +400,7 @@ export default function App() {
 
             {activeTab === 'statements' && activeTrack === 'corporate' && (
               <CorporateQuestionnaire
+                key={`corp-${sessionResetKey}`}
                 site={corporateSite}
                 onChange={setCorporateSite}
                 onApplyPreset={handleApplyPreset}
@@ -405,6 +410,7 @@ export default function App() {
 
             {activeTab === 'statements' && activeTrack === 'personal' && (
               <PersonalQuestionnaire
+                key={`pers-${sessionResetKey}`}
                 site={personalSite}
                 onChange={setPersonalSite}
                 onApplyPreset={handleApplyPreset}
@@ -413,10 +419,20 @@ export default function App() {
             )}
 
             {activeTab === 'whatsapp' && (
-              <WhatsAppSettingsPanel site={currentSite} onChange={setCurrentSite} />
+              <WhatsAppSettingsPanel
+                key={`wa-${sessionResetKey}`}
+                site={currentSite}
+                onChange={setCurrentSite}
+              />
             )}
 
-            {activeTab === 'zip' && <ZipInspectorPanel site={currentSite} />}
+            {activeTab === 'zip' && (
+              <ZipInspectorPanel
+                key={`zip-${sessionResetKey}`}
+                site={currentSite}
+                onPaymentCompleted={handlePaymentCompleted}
+              />
+            )}
           </Suspense>
         </section>
 

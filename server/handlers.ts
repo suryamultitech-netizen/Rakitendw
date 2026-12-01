@@ -115,6 +115,29 @@ export async function handleVerifyReceipt(req: Request, res: Response): Promise<
   }
 }
 
+const ADMIN_SPREADSHEET_NAME = 'Catatan Admin Pembayaran RakitenDW';
+const ADMIN_EXCEL_FILENAME = 'Catatan-Admin-Pembayaran-RakitenDW.xlsx';
+
+function sanitizeSpreadsheetCell(value: unknown, maxLen = 180): string {
+  const cleaned = (typeof value === 'string' ? value : '')
+    .replace(/[\r\n\t]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen);
+  if (!cleaned) return '-';
+  // Prevent Excel/Sheets formula injection on user-supplied values
+  if (/^[=+\-@]/.test(cleaned)) {
+    return `'${cleaned}`;
+  }
+  return cleaned;
+}
+
+function sanitizePhoneForSpreadsheet(value: unknown): string {
+  const digits = (typeof value === 'string' ? value : '').replace(/\D/g, '').slice(0, 20);
+  if (!digits) return '-';
+  return digits;
+}
+
 export async function handleDriveUpload(req: Request, res: Response): Promise<void> {
   const filename =
     typeof req.body?.filename === 'string' && req.body.filename.trim()
@@ -137,7 +160,7 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
       filename,
       proofFilename,
       folderName: TARGET_DRIVE_FOLDER,
-      error: `Koneksi otomatis ke Google Drive (${TARGET_DRIVE_FOLDER} / ${TARGET_DRIVE_OWNER}) belum dikonfigurasi. Tambahkan GOOGLE_DRIVE_WEBHOOK_URL di variabel lingkungan agar paket ZIP tersimpan otomatis.`,
+      error: `Koneksi otomatis ke Google Drive (${TARGET_DRIVE_FOLDER} / ${TARGET_DRIVE_OWNER}) belum dikonfigurasi. Tambahkan GOOGLE_DRIVE_WEBHOOK_URL di variabel lingkungan agar paket ZIP & catatan Excel tersimpan otomatis.`,
     });
     return;
   }
@@ -179,6 +202,46 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
     }
   }
 
+  let rawAdminLog: Record<string, unknown> = {};
+  if (typeof req.body?.adminLog === 'string') {
+    try {
+      const parsedLog = JSON.parse(req.body.adminLog);
+      if (parsedLog && typeof parsedLog === 'object') {
+        rawAdminLog = parsedLog as Record<string, unknown>;
+      }
+    } catch {
+      rawAdminLog = {};
+    }
+  }
+
+  const timestampWib = new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  }).format(new Date());
+
+  const adminLog = {
+    namaUser: sanitizeSpreadsheetCell(
+      rawAdminLog.namaUser ?? metadata.customerName ?? metadata.siteTitle,
+      120
+    ),
+    noWaUser: sanitizePhoneForSpreadsheet(rawAdminLog.noWaUser ?? metadata.waNumber),
+    namaWebsite: sanitizeSpreadsheetCell(
+      rawAdminLog.namaWebsite ?? metadata.selectedDomain ?? metadata.siteTitle,
+      140
+    ),
+    nomorResiPembayaran: sanitizeSpreadsheetCell(
+      rawAdminLog.nomorResiPembayaran ?? metadata.receiptNumber,
+      90
+    ),
+    paketAtauRevisi: sanitizeSpreadsheetCell(
+      rawAdminLog.paketAtauRevisi ??
+        [metadata.selectedPlan, metadata.billingCycle].filter(Boolean).join(' · '),
+      180
+    ),
+    waktuPembayaran: `${timestampWib} WIB`,
+  };
+
   const webhookSecret = (
     process.env.GOOGLE_DRIVE_WEBHOOK_SECRET ||
     process.env.VITE_GOOGLE_DRIVE_WEBHOOK_SECRET ||
@@ -192,6 +255,18 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
     filename,
     mimeType: 'application/zip',
     base64Data: file.buffer.toString('base64'),
+    spreadsheetName: ADMIN_SPREADSHEET_NAME,
+    excelFilename: ADMIN_EXCEL_FILENAME,
+    adminLog,
+    adminLogRow: [
+      adminLog.namaUser,
+      adminLog.noWaUser,
+      adminLog.namaWebsite,
+      adminLog.nomorResiPembayaran,
+      adminLog.paketAtauRevisi,
+      adminLog.waktuPembayaran,
+      filename,
+    ],
     metadata: {
       ...metadata,
       targetDriveOwner: TARGET_DRIVE_OWNER,
@@ -201,7 +276,7 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
   };
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30000);
+  const timeoutId = setTimeout(() => controller.abort(), 40000);
 
   try {
     const resp = await fetch(allowedUrl.toString(), {
@@ -213,9 +288,23 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
     });
 
     const rawText = await resp.text();
-    let parsed: { ok?: boolean; fileUrl?: string; error?: string } | null = null;
+    let parsed: {
+      ok?: boolean;
+      fileUrl?: string;
+      spreadsheetUpdated?: boolean;
+      spreadsheetUrl?: string;
+      excelFilename?: string;
+      error?: string;
+    } | null = null;
     try {
-      parsed = JSON.parse(rawText) as { ok?: boolean; fileUrl?: string; error?: string };
+      parsed = JSON.parse(rawText) as {
+        ok?: boolean;
+        fileUrl?: string;
+        spreadsheetUpdated?: boolean;
+        spreadsheetUrl?: string;
+        excelFilename?: string;
+        error?: string;
+      };
     } catch {
       parsed = null;
     }
@@ -242,6 +331,11 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
       proofFilename,
       folderName: TARGET_DRIVE_FOLDER,
       fileUrl: typeof parsed.fileUrl === 'string' ? parsed.fileUrl : undefined,
+      spreadsheetUpdated: parsed.spreadsheetUpdated === true,
+      excelFilename:
+        typeof parsed.excelFilename === 'string' ? parsed.excelFilename : ADMIN_EXCEL_FILENAME,
+      spreadsheetUrl:
+        typeof parsed.spreadsheetUrl === 'string' ? parsed.spreadsheetUrl : undefined,
     });
   } catch {
     res.status(502).json({
@@ -250,7 +344,7 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
       proofFilename,
       folderName: TARGET_DRIVE_FOLDER,
       error:
-        'Terjadi gangguan jaringan saat mengirim file ZIP & bukti pembayaran ke Google Drive.',
+        'Terjadi gangguan jaringan saat mengirim file ZIP & catatan admin ke Google Drive.',
     });
   } finally {
     clearTimeout(timeoutId);

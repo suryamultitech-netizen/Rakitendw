@@ -164,6 +164,7 @@ export interface ReceiptVerificationResult {
   verifiedDestinationLabel: string;
   detectedRecipient: string;
   detectedAccountOrNmid: string;
+  receiptNumber: string;
   confidence: 'high' | 'medium' | 'low';
   detectedType: string;
   reason: string;
