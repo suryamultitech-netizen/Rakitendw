@@ -178,6 +178,7 @@ export function buildWhatsAppUrl(phoneNumber: string, message: string): string {
 }
 
 interface ThemeTokens {
+  isDark: boolean;
   googleFontUrl: string;
   fontDisplay: string;
   fontBody: string;
@@ -205,6 +206,7 @@ interface ThemeTokens {
 
 const THEME_TOKENS: Record<ThemeId, ThemeTokens> = {
   'stone-atelier': {
+    isDark: false,
     googleFontUrl:
       'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
     fontDisplay: "'Fraunces', Georgia, serif",
@@ -231,6 +233,7 @@ const THEME_TOKENS: Record<ThemeId, ThemeTokens> = {
     radiusLg: '14px',
   },
   'botanical-craft': {
+    isDark: false,
     googleFontUrl:
       'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap',
     fontDisplay: "'Playfair Display', Georgia, serif",
@@ -257,6 +260,7 @@ const THEME_TOKENS: Record<ThemeId, ThemeTokens> = {
     radiusLg: '14px',
   },
   'espresso-warm': {
+    isDark: false,
     googleFontUrl:
       'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap',
     fontDisplay: "'Fraunces', Georgia, serif",
@@ -283,6 +287,7 @@ const THEME_TOKENS: Record<ThemeId, ThemeTokens> = {
     radiusLg: '14px',
   },
   'midnight-boutique': {
+    isDark: true,
     googleFontUrl:
       'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
     fontDisplay: "'Cormorant Garamond', Georgia, serif",
@@ -308,10 +313,251 @@ const THEME_TOKENS: Record<ThemeId, ThemeTokens> = {
     radius: '6px',
     radiusLg: '12px',
   },
+  'ocean-corporate': {
+    isDark: false,
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap',
+    fontDisplay: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+    fontBody: "'DM Sans', system-ui, -apple-system, sans-serif",
+    bg: '#F5F8FC',
+    surface: '#FFFFFF',
+    surfaceMuted: '#EBF1F8',
+    ink: '#0F172A',
+    inkMuted: '#475569',
+    border: '#D8E2EE',
+    accent: '#1D4ED8',
+    accentHover: '#1E40AF',
+    accentContrast: '#FFFFFF',
+    headerBg: '#0F172A',
+    headerInk: '#F8FAFC',
+    headerInkMuted: '#CBD5E1',
+    headerBorder: 'rgba(255, 255, 255, 0.14)',
+    headerAccent: '#60A5FA',
+    headerCtaBg: '#1D4ED8',
+    headerCtaInk: '#FFFFFF',
+    waBg: '#15803D',
+    waHover: '#166534',
+    radius: '8px',
+    radiusLg: '14px',
+  },
+  'terracotta-studio': {
+    isDark: false,
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap',
+    fontDisplay: "'Bricolage Grotesque', system-ui, -apple-system, sans-serif",
+    fontBody: "'DM Sans', system-ui, -apple-system, sans-serif",
+    bg: '#FAF5F0',
+    surface: '#FFFFFF',
+    surfaceMuted: '#F2E8DF',
+    ink: '#2B1B14',
+    inkMuted: '#6A4F42',
+    border: '#E7D8CB',
+    accent: '#B44B2A',
+    accentHover: '#953A1E',
+    accentContrast: '#FFFFFF',
+    headerBg: '#2C1912',
+    headerInk: '#FDF8F4',
+    headerInkMuted: '#DEC9BC',
+    headerBorder: 'rgba(255, 255, 255, 0.12)',
+    headerAccent: '#F08C67',
+    headerCtaBg: '#B44B2A',
+    headerCtaInk: '#FFFFFF',
+    waBg: '#15803D',
+    waHover: '#166534',
+    radius: '10px',
+    radiusLg: '16px',
+  },
+  'royal-navy-gold': {
+    isDark: true,
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
+    fontDisplay: "'Playfair Display', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+    bg: '#0B1526',
+    surface: '#132238',
+    surfaceMuted: '#1B2E4A',
+    ink: '#F3F6FA',
+    inkMuted: '#B2C0D4',
+    border: '#243B5A',
+    accent: '#D4A853',
+    accentHover: '#BE933F',
+    accentContrast: '#0B1526',
+    headerBg: '#070E1B',
+    headerInk: '#F8FAFC',
+    headerInkMuted: '#B8C6DA',
+    headerBorder: 'rgba(212, 168, 83, 0.32)',
+    headerAccent: '#E7C278',
+    headerCtaBg: '#D4A853',
+    headerCtaInk: '#0B1526',
+    waBg: '#16A34A',
+    waHover: '#15803D',
+    radius: '6px',
+    radiusLg: '12px',
+  },
+  'nordic-slate': {
+    isDark: false,
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap',
+    fontDisplay: "'Manrope', system-ui, -apple-system, sans-serif",
+    fontBody: "'Public Sans', system-ui, -apple-system, sans-serif",
+    bg: '#F3F6F8',
+    surface: '#FFFFFF',
+    surfaceMuted: '#E7EEF2',
+    ink: '#1E293B',
+    inkMuted: '#526377',
+    border: '#D6E0E7',
+    accent: '#0369A1',
+    accentHover: '#075985',
+    accentContrast: '#FFFFFF',
+    headerBg: '#162332',
+    headerInk: '#F8FAFC',
+    headerInkMuted: '#C4D3E0',
+    headerBorder: 'rgba(255, 255, 255, 0.12)',
+    headerAccent: '#38BDF8',
+    headerCtaBg: '#0369A1',
+    headerCtaInk: '#FFFFFF',
+    waBg: '#15803D',
+    waHover: '#166534',
+    radius: '8px',
+    radiusLg: '14px',
+  },
+  'rose-editorial': {
+    isDark: false,
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=DM+Sans:wght@400;500;600;700&display=swap',
+    fontDisplay: "'Cormorant Garamond', Georgia, serif",
+    fontBody: "'DM Sans', system-ui, -apple-system, sans-serif",
+    bg: '#FBF7F8',
+    surface: '#FFFFFF',
+    surfaceMuted: '#F4EAEF',
+    ink: '#2A1822',
+    inkMuted: '#6A4C5B',
+    border: '#E9DCE3',
+    accent: '#9D174D',
+    accentHover: '#831843',
+    accentContrast: '#FFFFFF',
+    headerBg: '#27131D',
+    headerInk: '#FDF7FA',
+    headerInkMuted: '#DFC7D3',
+    headerBorder: 'rgba(255, 255, 255, 0.14)',
+    headerAccent: '#F472B6',
+    headerCtaBg: '#9D174D',
+    headerCtaInk: '#FFFFFF',
+    waBg: '#15803D',
+    waHover: '#166534',
+    radius: '8px',
+    radiusLg: '14px',
+  },
+  'forest-obsidian': {
+    isDark: true,
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
+    fontDisplay: "'Outfit', system-ui, -apple-system, sans-serif",
+    fontBody: "'Plus Jakarta Sans', system-ui, -apple-system, sans-serif",
+    bg: '#0D1714',
+    surface: '#15241F',
+    surfaceMuted: '#1C302A',
+    ink: '#EEF5F1',
+    inkMuted: '#A7BEB4',
+    border: '#274037',
+    accent: '#22A06B',
+    accentHover: '#1B8558',
+    accentContrast: '#07140F',
+    headerBg: '#08100D',
+    headerInk: '#F4FAF7',
+    headerInkMuted: '#B2C8BE',
+    headerBorder: 'rgba(34, 160, 107, 0.30)',
+    headerAccent: '#4ADE80',
+    headerCtaBg: '#22A06B',
+    headerCtaInk: '#07140F',
+    waBg: '#16A34A',
+    waHover: '#15803D',
+    radius: '8px',
+    radiusLg: '14px',
+  },
 };
 
-function generateSharedStylesCss(themeId: ThemeId): string {
+function sanitizeCssUrlValue(rawUrl: string): string {
+  const safe = sanitizeUrl(rawUrl, true);
+  if (!safe) return '';
+  return safe.replace(/["'()\\\r\n]/g, '');
+}
+
+function hexToRgba(hex: string, alpha: number): string {
+  const clean = hex.replace('#', '').trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split('')
+          .map((c) => c + c)
+          .join('')
+      : clean;
+  if (!/^[0-9a-fA-F]{6}$/.test(full)) {
+    return `rgba(250, 250, 249, ${alpha})`;
+  }
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
+function generateSharedStylesCss(themeId: ThemeId, backgroundImageHref?: string): string {
   const t = THEME_TOKENS[themeId] ?? THEME_TOKENS['stone-atelier'];
+  const customBgUrl = backgroundImageHref ? sanitizeCssUrlValue(backgroundImageHref) : '';
+  const scrimTop = hexToRgba(t.bg, t.isDark ? 0.68 : 0.66);
+  const scrimBottom = hexToRgba(t.bg, t.isDark ? 0.78 : 0.76);
+  const bandSurface = hexToRgba(t.surface, t.isDark ? 0.84 : 0.84);
+  const cardSurface = hexToRgba(t.surface, t.isDark ? 0.90 : 0.92);
+
+  const customBgRules = customBgUrl
+    ? `
+html {
+  background-color: var(--bg);
+}
+
+body {
+  position: relative;
+  z-index: 0;
+  min-height: 100vh;
+  background: transparent;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background-image: linear-gradient(${scrimTop}, ${scrimBottom}), url("${customBgUrl}");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.band-section,
+.site-footer {
+  background: ${bandSurface};
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.product-card,
+.service-card,
+.case-card,
+.work-card,
+.exp-card,
+.contact-card,
+.payment-card,
+.story-card,
+.order-summary-card,
+.card {
+  background: ${cardSurface};
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+`
+    : '';
+
   return `/* Dihasilkan oleh RakitenDW — Ringan, Elegan, Responsif & Terkoneksi WhatsApp */
 :root {
   --bg: ${t.bg};
@@ -354,6 +600,7 @@ body {
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
+${customBgRules}
 
 img {
   max-width: 100%;
@@ -3690,7 +3937,8 @@ function buildPlannedBundle(site: AnySiteData, options: BundleOptions): PlannedE
     return zipPath;
   };
 
-  const css = generateSharedStylesCss(site.theme);
+  const backgroundPath = registerAsset(site.backgroundImage, 'background');
+  const css = generateSharedStylesCss(site.theme, backgroundPath);
 
   if (site.track === 'corporate') {
     const logoPath = registerAsset(site.logoImage, 'logo');
@@ -3755,6 +4003,7 @@ export function buildPreviewSrcDoc(site: AnySiteData): string {
 
 export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
   const t = THEME_TOKENS[site.theme] || THEME_TOKENS['stone-atelier'];
+  const landingCustomBgUrl = site.backgroundImage ? sanitizeCssUrlValue(site.backgroundImage) : '';
 
   let brandName = '';
   let navItems: string[] = [];
@@ -3871,6 +4120,11 @@ export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      ${
+        landingCustomBgUrl
+          ? `background-image: linear-gradient(${hexToRgba(t.bg, t.isDark ? 0.68 : 0.66)}, ${hexToRgba(t.bg, t.isDark ? 0.78 : 0.76)}), url("${landingCustomBgUrl}"); background-size: cover; background-position: center;`
+          : ''
+      }
     }
     .lp-header {
       height: 56px;

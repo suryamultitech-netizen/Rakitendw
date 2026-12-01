@@ -211,7 +211,7 @@ function buildPdfExtractionSpec(track: WebsiteTrack): { prompt: string; schema: 
         '3. Ekstrak maksimal 3 angka pencapaian/metrik terukur (value, label, context).',
         '4. Ekstrak daftar layanan/kapabilitas inti (maksimal 6) beserta ruang lingkup (scope) dan hasil (deliverable).',
         '5. Ekstrak proyek atau studi kasus klien (maksimal 6) dengan nama klien/proyek, sektor, hasil terukur (outcomeMetric), dan ringkasan.',
-        '6. Pilih recommendedTheme dari: stone-atelier, botanical-craft, espresso-warm, midnight-boutique.',
+        '6. Pilih recommendedTheme dari: stone-atelier, botanical-craft, espresso-warm, midnight-boutique, ocean-corporate, terracotta-studio, royal-navy-gold, nordic-slate, rose-editorial, forest-obsidian.',
       ].join('\n'),
       schema: {
         type: Type.OBJECT,
@@ -294,7 +294,7 @@ function buildPdfExtractionSpec(track: WebsiteTrack): { prompt: string; schema: 
         '3. Susun 3 fokus keahlian utama (focusAreas: title, description) dan daftar 4-8 keterampilan (skills).',
         '4. Ekstrak karya / proyek terpilih (works: title, category, year, role, summary, outcome) maksimal 8 item.',
         '5. Ekstrak riwayat karier / pengalaman (experiences: period, role, organization, highlight) maksimal 6 item.',
-        '6. Pilih recommendedTheme dari: stone-atelier, botanical-craft, espresso-warm, midnight-boutique.',
+        '6. Pilih recommendedTheme dari: stone-atelier, botanical-craft, espresso-warm, midnight-boutique, ocean-corporate, terracotta-studio, royal-navy-gold, nordic-slate, rose-editorial, forest-obsidian.',
       ].join('\n'),
       schema: {
         type: Type.OBJECT,
@@ -382,7 +382,7 @@ function buildPdfExtractionSpec(track: WebsiteTrack): { prompt: string; schema: 
       '3. Jika nomor WhatsApp/telepon ditemukan, tuliskan angka saja berawalan 62 (contoh: 6281234567890). Jika tidak ada, isi "".',
       '4. Ambil semua produk/jasa relevan (maksimal 18 item) beserta kategori singkat, satuan (cup/porsi/pcs/paket/kg), dan deskripsi ringkas 1 kalimat.',
       '5. Buat 3 keunggulan utama usaha berdasarkan isi PDF.',
-      '6. Pilih recommendedTheme dari: stone-atelier, botanical-craft, espresso-warm, midnight-boutique.',
+      '6. Pilih recommendedTheme dari: stone-atelier, botanical-craft, espresso-warm, midnight-boutique, ocean-corporate, terracotta-studio, royal-navy-gold, nordic-slate, rose-editorial, forest-obsidian.',
     ].join('\n'),
     schema: {
       type: Type.OBJECT,

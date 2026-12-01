@@ -8,7 +8,7 @@ import {
   Upload,
 } from 'lucide-react';
 import type { AnySiteData, ThemeId } from '../types/site';
-import { TRACK_BY_ID } from '../data/presets';
+import { THEMES, TRACK_BY_ID } from '../data/presets';
 import { getSiteTitle, normalizeWhatsAppNumber } from '../lib/siteGenerator';
 import { formatBytes } from '../lib/imageUtils';
 import { parsePdfWithGemini } from '../lib/geminiClient';
@@ -20,12 +20,7 @@ interface PdfUploadPanelProps {
   onGoToWhatsApp: () => void;
 }
 
-const VALID_THEMES: ThemeId[] = [
-  'stone-atelier',
-  'botanical-craft',
-  'espresso-warm',
-  'midnight-boutique',
-];
+const VALID_THEMES: ThemeId[] = THEMES.map((t) => t.id);
 
 function resolveTheme(raw: unknown, fallback: ThemeId): ThemeId {
   return typeof raw === 'string' && VALID_THEMES.includes(raw as ThemeId)

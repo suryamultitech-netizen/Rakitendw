@@ -4,7 +4,13 @@ export type ThemeId =
   | 'stone-atelier'
   | 'botanical-craft'
   | 'espresso-warm'
-  | 'midnight-boutique';
+  | 'midnight-boutique'
+  | 'ocean-corporate'
+  | 'terracotta-studio'
+  | 'royal-navy-gold'
+  | 'nordic-slate'
+  | 'rose-editorial'
+  | 'forest-obsidian';
 
 export type OrderMode = 'cart-and-quick' | 'quick-only';
 
@@ -61,6 +67,7 @@ export interface UmkmSiteData {
   story: string;
   heroImage?: string;
   logoImage?: string;
+  backgroundImage?: string;
   highlights: HighlightItem[];
   products: ProductItem[];
   address: string;
@@ -108,6 +115,7 @@ export interface CorporateSiteData {
   about: string;
   heroImage?: string;
   logoImage?: string;
+  backgroundImage?: string;
   metrics: CorporateMetric[];
   services: CorporateService[];
   caseStudies: CorporateCaseStudy[];
@@ -155,6 +163,7 @@ export interface PersonalSiteData {
   bio: string;
   portraitImage?: string;
   logoImage?: string;
+  backgroundImage?: string;
   focusAreas: HighlightItem[];
   skills: string[];
   works: PersonalWorkItem[];
@@ -181,6 +190,7 @@ export interface ThemeDefinition {
   subtitle: string;
   swatches: [string, string, string, string];
   fontLabel: string;
+  tone: 'light' | 'dark';
 }
 
 export interface GeneratedTextFile {

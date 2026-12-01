@@ -13,11 +13,11 @@ import type {
   CorporateMetric,
   CorporateService,
   CorporateSiteData,
-  ThemeId,
 } from '../types/site';
-import { CORPORATE_PRESETS, THEMES } from '../data/presets';
+import { CORPORATE_PRESETS } from '../data/presets';
 import { compressImageFile } from '../lib/imageUtils';
 import { polishCopyWithGemini } from '../lib/geminiClient';
+import { ThemeAndBackgroundPicker } from './ThemeAndBackgroundPicker';
 
 interface CorporateQuestionnaireProps {
   site: CorporateSiteData;
@@ -704,43 +704,16 @@ export function CorporateQuestionnaire({
 
       {section === 'tampilan' && (
         <div className="space-y-6">
-          <div className="space-y-3">
-            <span className="block text-sm font-semibold text-slate-900">
-              Pilih nuansa visual website Corporate
-            </span>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {THEMES.map((theme) => {
-                const selected = site.theme === theme.id;
-                return (
-                  <button
-                    key={theme.id}
-                    type="button"
-                    onClick={() => updateField('theme', theme.id as ThemeId)}
-                    className={`text-left p-4 rounded-xl border transition-colors cursor-pointer ${
-                      selected
-                        ? 'border-teal-700 bg-teal-50/40'
-                        : 'border-slate-200 bg-white hover:border-slate-300'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-slate-900">{theme.name}</span>
-                      <div className="flex items-center gap-1" aria-hidden="true">
-                        {theme.swatches.map((hex) => (
-                          <span
-                            key={hex}
-                            className="w-3.5 h-3.5 rounded-full border border-slate-300"
-                            style={{ backgroundColor: hex }}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                    <p className="mt-1.5 text-xs text-slate-600 leading-relaxed">{theme.subtitle}</p>
-                    <p className="mt-2 text-[11px] font-mono text-slate-500">{theme.fontLabel}</p>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <ThemeAndBackgroundPicker
+            heading="Pilih nuansa visual website Corporate"
+            selectedTheme={site.theme}
+            backgroundImage={site.backgroundImage}
+            onSelectTheme={(themeId) => updateField('theme', themeId)}
+            onUploadBackground={(e) =>
+              handleImageUpload(e, (url) => updateField('backgroundImage', url), 1600)
+            }
+            onClearBackground={() => updateField('backgroundImage', undefined)}
+          />
 
           <div className="pt-5 border-t border-slate-200 grid sm:grid-cols-2 gap-4">
             <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
