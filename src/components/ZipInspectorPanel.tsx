@@ -44,6 +44,7 @@ import { uploadZipToDriveClient } from '../lib/driveUploader';
 import { isPresetSampleValue } from '../lib/sampleText';
 import {
   buildRevisionSubmissionZip,
+  buildRevisionZipFilename,
   inspectRevisionZipFile,
   type InspectedRevisionZip,
 } from '../lib/revisionZip';
@@ -308,15 +309,23 @@ export interface PaymentCompletionSummary {
   driveFolder?: string;
   excelUpdated?: boolean;
   excelFilename?: string;
+  spreadsheetError?: string;
   driveError?: string;
 }
 
 interface ZipInspectorPanelProps {
   site: AnySiteData;
+  onGoToStatements?: () => void;
+  onGoToWhatsApp?: () => void;
   onPaymentCompleted?: (summary: PaymentCompletionSummary) => void;
 }
 
-export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPanelProps) {
+export function ZipInspectorPanel({
+  site,
+  onGoToStatements,
+  onGoToWhatsApp,
+  onPaymentCompleted,
+}: ZipInspectorPanelProps) {
   const { textFiles, assetPaths } = useMemo(() => getZipTextFiles(site), [site]);
   const siteTitle = getSiteTitle(site);
   const initialSlug = useMemo(
@@ -352,13 +361,6 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
   const revisionZipInputRef = useRef<HTMLInputElement>(null);
   const revisionZipSeqRef = useRef(0);
 
-  const [registeredWa, setRegisteredWa] = useState<string>(() => {
-    const raw = site.whatsapp.phoneNumber || '';
-    return isPresetSampleValue(raw) ? '' : raw;
-  });
-  const [customerName, setCustomerName] = useState<string>(() =>
-    isPresetSampleValue(siteTitle) ? '' : siteTitle
-  );
   const [selectedChannel, setSelectedChannel] = useState<PaymentChannelId>('qris');
   const [copiedBca, setCopiedBca] = useState(false);
 
@@ -382,22 +384,29 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
 
   const activeFile = textFiles.find((f) => f.path === selectedPath) ?? textFiles[0];
   const totalTextBytes = textFiles.reduce((sum, f) => sum + f.bytes, 0);
-  const normalizedWa = normalizeWhatsAppNumber(
-    registeredWa || (isPresetSampleValue(site.whatsapp.phoneNumber || '') ? '' : site.whatsapp.phoneNumber || '')
-  );
+
+  // Synced directly from initial workspace inputs (Kuesioner & WhatsApp tabs)
+  const customerName = siteTitle.trim();
+  const rawWa = site.whatsapp.phoneNumber || '';
+  const normalizedWa = normalizeWhatsAppNumber(rawWa);
   const formattedWa = normalizedWa ? formatWhatsAppDisplay(normalizedWa) : '';
   const isWaValid = normalizedWa.length >= 10 && normalizedWa.length <= 15;
+  const isUsingSampleWa = isPresetSampleValue(rawWa);
   const effectiveRevisionWebsiteName =
     revisionSiteName.trim() ||
     revisionZip?.detectedWebsiteName ||
     (isPresetSampleValue(siteTitle) ? '' : siteTitle);
   const expectedFilename =
     checkoutView === 'revision'
-      ? buildUserZipFilename(
-          normalizedWa,
-          effectiveRevisionWebsiteName || revisionZip?.originalFilename.replace(/\.zip$/i, '') || 'website',
-          site.track
-        ).replace(/-(umkm|corporate|personal)\.zip$/i, '-revisi.zip')
+      ? revisionZip
+        ? buildRevisionZipFilename(revisionZip.originalFilename)
+        : buildRevisionZipFilename(
+            buildUserZipFilename(
+              normalizedWa,
+              effectiveRevisionWebsiteName || 'website',
+              site.track
+            )
+          )
       : buildUserZipFilename(normalizedWa, siteTitle, site.track);
   const expectedProofFilename = expectedFilename.replace(/\.zip$/i, '.jpg');
   const trackName = TRACK_BY_ID[site.track].name;
@@ -458,10 +467,7 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
     domainCheckSeqRef.current.professional += 1;
     const currentTitle = getSiteTitle(site);
     const nextSlug = isPresetSampleValue(currentTitle) ? '' : slugFromSiteTitle(currentTitle);
-    const rawWa = site.whatsapp.phoneNumber || '';
     setCheckoutView('domain');
-    setRegisteredWa(isPresetSampleValue(rawWa) ? '' : rawWa);
-    setCustomerName(isPresetSampleValue(currentTitle) ? '' : currentTitle);
     setRevisionSiteName(isPresetSampleValue(currentTitle) ? '' : currentTitle);
     setDomainByPlan({
       ekonomis: { name: nextSlug, tld: 'biz.id', check: { status: 'idle' } },
@@ -535,8 +541,8 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
       `Nama File ZIP: ${expectedFilename}`,
       `File Bukti Pembayaran: ${expectedProofFilename}`,
       `Nomor Resi Pembayaran: ${receiptNumber.trim() || '-'}`,
-      `Pemesan: ${customerName.trim() || siteTitle}`,
-      `Nomor WA Terdaftar: ${formattedWa || registeredWa.trim() || '-'}`,
+      `Pemesan: ${customerName || siteTitle}`,
+      `Nomor WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
       `Metode Pembayaran: ${activeChannel.label}`,
       '',
       'Bukti pembayaran sudah saya unggah. Mohon verifikasi untuk proses finalisasi domain dan pengiriman paket website saya. Terima kasih.',
@@ -555,7 +561,7 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
     receiptNumber,
     customerName,
     formattedWa,
-    registeredWa,
+    rawWa,
     activeChannel.label,
   ]);
 
@@ -572,8 +578,8 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
       `Nama File ZIP Revisi: ${expectedFilename}`,
       `File Bukti Pembayaran: ${expectedProofFilename}`,
       `Nomor Resi Pembayaran: ${receiptNumber.trim() || '-'}`,
-      `Pemesan: ${customerName.trim() || effectiveRevisionWebsiteName || '-'}`,
-      `Nomor WA Terdaftar: ${formattedWa || registeredWa.trim() || '-'}`,
+      `Pemesan: ${customerName || effectiveRevisionWebsiteName || '-'}`,
+      `Nomor WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
       `Metode Pembayaran: ${activeChannel.label}`,
       '',
       'File ZIP dari Admin beserta bukti pembayaran revisi sudah saya unggah. Mohon verifikasi agar proses revisi website saya dapat segera dikerjakan. Terima kasih.',
@@ -592,7 +598,7 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
     receiptNumber,
     customerName,
     formattedWa,
-    registeredWa,
+    rawWa,
     activeChannel.label,
   ]);
 
@@ -867,8 +873,6 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
     if (revisionZipInputRef.current) {
       revisionZipInputRef.current.value = '';
     }
-    setRegisteredWa('');
-    setCustomerName('');
     setRevisionCount(1);
     setRevisionNotes('');
     setDomainByPlan({
@@ -991,6 +995,7 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
         driveFolder: uploadRes.folderName,
         excelUpdated: uploadRes.spreadsheetUpdated,
         excelFilename: uploadRes.excelFilename,
+        spreadsheetError: uploadRes.spreadsheetError,
         driveError: uploadRes.ok ? undefined : uploadRes.error,
       };
 
@@ -1010,80 +1015,12 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
 
   const sharedPaymentSection = (
     <>
-      {/* Data Penerima (WhatsApp Terdaftar) */}
-      <div className="p-5 rounded-xl bg-white border border-slate-200 space-y-4">
-        <div>
-          <h2 className="text-sm font-semibold text-slate-900">
-            {checkoutView === 'revision'
-              ? '2. Data Pemesan & Nomor WhatsApp Terdaftar'
-              : '3. Data Pemesan & Nomor WhatsApp Terdaftar'}
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            {checkoutView === 'revision'
-              ? 'Pastikan nomor WhatsApp aktif agar Admin dapat segera menindaklanjuti revisi website Anda.'
-              : 'Pastikan nomor WhatsApp berikut aktif untuk konfirmasi domain dan pengiriman paket website Anda.'}
-          </p>
-        </div>
-
-        <div className="space-y-3">
-          <div>
-            <label
-              htmlFor="zip-payment-wa"
-              className="block text-xs font-medium text-slate-700 mb-1.5"
-            >
-              Nomor WhatsApp Terdaftar <span className="text-rose-600">*</span>
-            </label>
-            <input
-              id="zip-payment-wa"
-              type="tel"
-              value={registeredWa}
-              onChange={(e) => {
-                setRegisteredWa(e.target.value);
-                setDriveStatus({ state: 'idle' });
-              }}
-              placeholder="Contoh: 081234567890"
-              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700"
-            />
-            {isWaValid ? (
-              <p className="mt-1.5 text-xs text-teal-800">
-                Tujuan WA: <strong className="tabular-nums">{formattedWa}</strong> · File:{' '}
-                <span className="font-mono font-semibold">{expectedFilename}</span>
-              </p>
-            ) : (
-              <p className="mt-1.5 text-xs text-amber-700">
-                Masukkan nomor WhatsApp aktif (10–15 digit) untuk melanjutkan pembayaran.
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label
-              htmlFor="zip-payment-name"
-              className="block text-xs font-medium text-slate-700 mb-1.5"
-            >
-              Nama Pemesan / Usaha
-            </label>
-            <input
-              id="zip-payment-name"
-              type="text"
-              value={customerName}
-              onChange={(e) => {
-                setCustomerName(e.target.value);
-                setDriveStatus({ state: 'idle' });
-              }}
-              placeholder="Nama Anda atau nama usaha"
-              className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700"
-            />
-          </div>
-        </div>
-      </div>
-
       {/* Payment Method Selection */}
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-slate-900">
           {checkoutView === 'revision'
-            ? '3. Pilih Metode Pembayaran'
-            : '4. Pilih Metode Pembayaran'}
+            ? '2. Pilih Metode Pembayaran'
+            : '3. Pilih Metode Pembayaran'}
         </h2>
         <div className="space-y-2.5">
           {PAYMENT_CHANNELS.map((channel) => {
@@ -1212,8 +1149,8 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
             {checkoutView === 'revision'
-              ? '4. Upload Bukti Pembayaran Revisi'
-              : '5. Upload Bukti Pembayaran'}{' '}
+              ? '3. Upload Bukti Pembayaran Revisi'
+              : '4. Upload Bukti Pembayaran'}{' '}
             <span className="text-rose-600">*</span>
           </h2>
           <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
@@ -1419,7 +1356,7 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
                     : checkoutView === 'domain' && isSelectedDomainTaken
                       ? 'Domain Sudah Terdaftar — Pilih Nama Domain Lain'
                       : !isWaValid
-                        ? 'Isi Nomor WhatsApp Terdaftar Terlebih Dahulu'
+                        ? 'Lengkapi Nomor WhatsApp di Tab WhatsApp Terlebih Dahulu'
                         : isProcessingProof
                           ? 'Memeriksa Resi Pembayaran...'
                           : 'Unggah Resi Pembayaran Terlebih Dahulu'}
@@ -1678,6 +1615,38 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
 
           <dl className="space-y-1.5 text-xs text-emerald-950 pt-2 border-t border-emerald-200/90">
             <div className="flex items-center justify-between gap-2">
+              <dt className="text-emerald-900/80">Nama Pemesan</dt>
+              <dd className="font-semibold text-right flex items-center justify-end gap-2 min-w-0">
+                <span className="truncate max-w-[180px]">{customerName || '-'}</span>
+                {onGoToStatements && (
+                  <button
+                    type="button"
+                    onClick={onGoToStatements}
+                    className="text-[11px] font-semibold text-teal-800 hover:text-teal-950 underline underline-offset-2 shrink-0 cursor-pointer"
+                  >
+                    Ubah
+                  </button>
+                )}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-emerald-900/80">Nomor WhatsApp</dt>
+              <dd className="font-semibold text-right flex items-center justify-end gap-2 min-w-0">
+                <span className="font-mono tabular-nums truncate max-w-[180px]">
+                  {isWaValid ? formattedWa : 'Belum diisi'}
+                </span>
+                {onGoToWhatsApp && (
+                  <button
+                    type="button"
+                    onClick={onGoToWhatsApp}
+                    className="text-[11px] font-semibold text-teal-800 hover:text-teal-950 underline underline-offset-2 shrink-0 cursor-pointer"
+                  >
+                    {isWaValid ? 'Ubah' : 'Isi WA'}
+                  </button>
+                )}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-2">
               <dt className="text-emerald-900/80">Website</dt>
               <dd className="font-semibold text-right truncate max-w-[220px]">
                 {effectiveRevisionWebsiteName || 'Menunggu file ZIP / nama website'}
@@ -1687,6 +1656,12 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
               <dt className="text-emerald-900/80">File ZIP Sumber</dt>
               <dd className="font-mono text-[11px] text-right truncate max-w-[220px]">
                 {revisionZip ? revisionZip.originalFilename : 'Belum diunggah'}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-emerald-900/80">Berkas Revisi</dt>
+              <dd className="font-mono text-[11px] text-right truncate max-w-[220px]">
+                {expectedFilename}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -1702,6 +1677,25 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
               </dd>
             </div>
           </dl>
+
+          {(!isWaValid || isUsingSampleWa) && (
+            <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-2.5 text-[11px] text-amber-950">
+              <span>
+                {!isWaValid
+                  ? 'Nomor WhatsApp dari tab WhatsApp belum valid (min. 10 digit).'
+                  : 'Nomor WhatsApp masih menggunakan nomor contoh awal.'}
+              </span>
+              {onGoToWhatsApp && (
+                <button
+                  type="button"
+                  onClick={onGoToWhatsApp}
+                  className="px-2.5 py-1 font-semibold text-amber-950 bg-white border border-amber-300 hover:bg-amber-100 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Atur di Tab WhatsApp
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Same Payment Menu as Domain Payment */}
@@ -2058,6 +2052,38 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
 
         <dl className="space-y-1.5 text-xs text-emerald-950">
           <div className="flex items-center justify-between gap-2">
+            <dt className="text-emerald-900/80">Nama Pemesan</dt>
+            <dd className="font-semibold text-right flex items-center justify-end gap-2 min-w-0">
+              <span className="truncate max-w-[180px]">{customerName || '-'}</span>
+              {onGoToStatements && (
+                <button
+                  type="button"
+                  onClick={onGoToStatements}
+                  className="text-[11px] font-semibold text-teal-800 hover:text-teal-950 underline underline-offset-2 shrink-0 cursor-pointer"
+                >
+                  Ubah
+                </button>
+              )}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <dt className="text-emerald-900/80">Nomor WhatsApp</dt>
+            <dd className="font-semibold text-right flex items-center justify-end gap-2 min-w-0">
+              <span className="font-mono tabular-nums truncate max-w-[180px]">
+                {isWaValid ? formattedWa : 'Belum diisi'}
+              </span>
+              {onGoToWhatsApp && (
+                <button
+                  type="button"
+                  onClick={onGoToWhatsApp}
+                  className="text-[11px] font-semibold text-teal-800 hover:text-teal-950 underline underline-offset-2 shrink-0 cursor-pointer"
+                >
+                  {isWaValid ? 'Ubah' : 'Isi WA'}
+                </button>
+              )}
+            </dd>
+          </div>
+          <div className="flex items-center justify-between gap-2">
             <dt className="text-emerald-900/80">Paket Dipilih</dt>
             <dd className="font-semibold text-right">{activePlanObj.name}</dd>
           </div>
@@ -2089,9 +2115,28 @@ export function ZipInspectorPanel({ site, onPaymentCompleted }: ZipInspectorPane
             </p>
           )}
         </dl>
+
+        {(!isWaValid || isUsingSampleWa) && (
+          <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-2.5 text-[11px] text-amber-950">
+            <span>
+              {!isWaValid
+                ? 'Nomor WhatsApp dari tab WhatsApp belum valid (min. 10 digit).'
+                : 'Nomor WhatsApp masih menggunakan nomor contoh awal.'}
+            </span>
+            {onGoToWhatsApp && (
+              <button
+                type="button"
+                onClick={onGoToWhatsApp}
+                className="px-2.5 py-1 font-semibold text-amber-950 bg-white border border-amber-300 hover:bg-amber-100 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Atur di Tab WhatsApp
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Domain Registration Payment Menu (Steps 3, 4, 5 + Confirm WA) */}
+      {/* Domain Registration Payment Menu (Steps 3, 4 + Confirm) */}
       {sharedPaymentSection}
 
       {/* Revisi Tambahan — Placed AFTER Pendaftaran Domain, Opens Same Payment Menu */}

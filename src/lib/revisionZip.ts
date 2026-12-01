@@ -139,15 +139,14 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
   };
 }
 
-function slugifySegment(input: string): string {
-  const cleaned = (input || '')
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-  return cleaned || 'website';
+export function buildRevisionZipFilename(originalFilename: string): string {
+  const cleanName = (originalFilename || '')
+    .trim()
+    .replace(/^.*[\\/]/, '')
+    .replace(/[\r\n\t\0<>:"|?*]+/g, '')
+    .trim();
+  const stem = cleanName.replace(/\.zip$/i, '').trim() || 'website';
+  return `${stem}-revisi.zip`;
 }
 
 export interface BuildRevisionZipOptions {
@@ -182,9 +181,7 @@ export async function buildRevisionSubmissionZip(
     outZip.file(entry.name, bytes);
   }
 
-  const waPart = options.waDigits || 'nomor-wa';
-  const namePart = slugifySegment(options.websiteName || sourceZipFile.name.replace(/\.zip$/i, ''));
-  const filename = `${waPart}-${namePart}-revisi.zip`;
+  const filename = buildRevisionZipFilename(sourceZipFile.name);
   const proofFilename = filename.replace(/\.zip$/i, '.jpg');
 
   const proofBytes = await options.paymentProofJpg.arrayBuffer();

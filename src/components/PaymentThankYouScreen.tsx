@@ -1,7 +1,6 @@
 import { ArrowLeft, CheckCircle2, MessageCircle } from 'lucide-react';
 import type { PaymentCompletionSummary } from './ZipInspectorPanel';
-
-const BRAND_LOGO_PATH = '/assets/aistudio/image_9a12fb6c_b55c4b37.jpg';
+import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
 
 interface PaymentThankYouScreenProps {
   summary: PaymentCompletionSummary;
@@ -12,118 +11,201 @@ export function PaymentThankYouScreen({
   summary,
   onBackToHome,
 }: PaymentThankYouScreenProps) {
+  const customerGreeting =
+    summary.customerName && summary.customerName.trim().length > 0
+      ? summary.customerName.trim()
+      : null;
+
   return (
-    <div className="min-h-screen w-full flex flex-col bg-[#F5F7FA] text-[#0B1220]">
-      {/* Minimal Brand Header */}
-      <header className="w-full px-6 py-5 flex items-center justify-center border-b border-slate-200/80 bg-white">
-        <div className="inline-flex items-center gap-2.5">
+    <div className="min-h-screen w-full thankyou-appreciation-bg flex flex-col justify-between px-4 sm:px-6 lg:px-10 py-10 sm:py-14 text-[#0B1220]">
+      {/* Full-Screen Elegant Appreciation Canvas (No Header) */}
+      <main className="flex-1 flex flex-col items-center justify-center w-full max-w-3xl mx-auto">
+        {/* Commanding Frameless Brand Lockup — Integrated Directly Into Page */}
+        <div className="flex flex-col items-center text-center">
           <img
-            src={BRAND_LOGO_PATH}
-            alt="RakitenDW.id"
+            src={brandLogoTransparent}
+            alt="Logo RakitenDW.id"
             referrerPolicy="no-referrer"
-            className="w-8 h-8 rounded-lg object-cover border border-slate-200"
+            className="h-24 sm:h-32 md:h-36 w-auto object-contain select-none pointer-events-none drop-shadow-[0_12px_22px_rgba(11,26,51,0.18)]"
           />
-          <span
-            className="text-base font-bold tracking-tight text-[#0B1220]"
+
+          <p
+            className="mt-4 text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0B1B34]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            RakitenDW.id
-          </span>
-        </div>
-      </header>
+            Rakiten<span className="brand-text-gradient">DW.id</span>
+          </p>
 
-      {/* Full-Screen Centered Confirmation Canvas */}
-      <main className="flex-1 flex items-center justify-center px-4 sm:px-6 py-12">
-        <div className="w-full max-w-xl bg-white border border-slate-200 rounded-2xl p-8 sm:p-10 text-center shadow-[0_20px_50px_-32px_rgba(11,18,32,0.22)]">
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700">
-            <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
+          <div className="mt-6 flex items-center justify-center gap-3.5">
+            <span
+              className="h-px w-14 sm:w-20 bg-gradient-to-r from-transparent via-[#1B5DA8]/45 to-[#1B5DA8]/70"
+              aria-hidden="true"
+            />
+            <div className="w-11 h-11 rounded-full bg-gradient-to-br from-[#0F7A48] to-[#0D9488] text-white flex items-center justify-center shadow-[0_10px_22px_-8px_rgba(15,122,72,0.55)]">
+              <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <span
+              className="h-px w-14 sm:w-20 bg-gradient-to-l from-transparent via-[#F16A1B]/45 to-[#F16A1B]/70"
+              aria-hidden="true"
+            />
           </div>
 
           <h1
-            className="mt-6 text-2xl sm:text-3xl font-bold tracking-tight text-[#0B1220] text-balance"
+            className="mt-5 text-2xl sm:text-[2.35rem] font-extrabold tracking-tight text-[#0B1B34] leading-[1.14] text-balance max-w-2xl"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            Terima kasih telah mempercayai RakitenDW.id
+            Terima kasih telah mempercayai{' '}
+            <span className="brand-text-gradient">RakitenDW.id</span>
           </h1>
 
-          <p className="mt-3 text-sm sm:text-base text-slate-600 leading-relaxed max-w-md mx-auto">
-            Konfirmasi pembayaran Anda telah kami terima dan seluruh isian formulir telah
-            dibersihkan secara otomatis. Tim kami akan segera memproses{' '}
+          <p className="mt-3.5 text-sm sm:text-base text-slate-700 leading-relaxed max-w-xl">
+            {customerGreeting ? (
+              <>
+                Apresiasi tulus kami untuk <strong className="text-[#0B1B34]">{customerGreeting}</strong>.{' '}
+              </>
+            ) : null}
+            Konfirmasi pembayaran Anda telah kami terima dengan baik dan seluruh isian formulir telah
+            dibersihkan secara otomatis. Tim kami segera memproses{' '}
             {summary.checkoutType === 'revision'
               ? 'permintaan revisi website Anda'
               : `pesanan ${summary.planSummary}${summary.domain ? ` (${summary.domain})` : ''}`}
             .
           </p>
+        </div>
 
-          {/* Quiet Order Reference Metadata */}
-          <div className="mt-6 pt-5 border-t border-slate-100 text-xs text-slate-500 space-y-1.5">
-            <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
-              <span>{summary.trackName}</span>
-              <span aria-hidden="true">·</span>
-              <span>{summary.planSummary}</span>
-              <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums text-slate-700 font-semibold">
-                {summary.totalFormatted}
+        {/* Rich Multi-Toned Appreciation & Support Folio */}
+        <section
+          aria-label="Ringkasan konfirmasi dan bantuan pelanggan"
+          className="mt-8 w-full rounded-3xl overflow-hidden bg-white/88 backdrop-blur-md border border-[#1B5DA8]/15 shadow-[0_32px_80px_-42px_rgba(11,26,51,0.34)]"
+        >
+          <div className="h-1 w-full brand-accent-bar" aria-hidden="true" />
+
+          {/* Structured Order Confirmation Details */}
+          <div className="px-6 sm:px-10 py-6 sm:py-7">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200/80">
+              <span className="text-xs font-semibold text-[#1B5DA8]">
+                Ringkasan Konfirmasi Pesanan
+              </span>
+              <span className="text-xs font-medium text-emerald-800">
+                Pembayaran Terkonfirmasi
               </span>
             </div>
-            {summary.receiptNumber && (
-              <p className="font-mono text-[11px] text-slate-600">
-                No. Resi: {summary.receiptNumber}
-              </p>
-            )}
-            {summary.driveUploaded && summary.driveFilename && (
-              <p className="font-mono text-[11px] text-teal-800">
-                Berkas tersimpan: {summary.driveFilename}
-                {summary.excelUpdated && summary.excelFilename
-                  ? ` · ${summary.excelFilename}`
-                  : ''}
-              </p>
-            )}
-            {!summary.driveUploaded && summary.driveError && (
-              <p className="text-[11px] text-amber-800 max-w-md mx-auto leading-relaxed">
-                Catatan sinkronisasi Drive: {summary.driveError}
-              </p>
-            )}
-          </div>
 
-          {/* Support Section: "Jika ada yang ditanyakan" + "Hubungi Kami" Button */}
-          <div className="mt-8 pt-7 border-t border-slate-200 space-y-4">
-            <div className="space-y-1">
-              <p className="text-sm sm:text-base font-semibold text-[#0B1220]">
-                Jika ada yang ditanyakan
-              </p>
-              <p className="text-xs sm:text-sm text-slate-500">
-                Silakan hubungi tim kami langsung melalui WhatsApp untuk bantuan lebih lanjut.
-              </p>
-            </div>
+            <dl className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+              <div className="space-y-0.5">
+                <dt className="text-[11px] font-medium text-slate-500">Kategori &amp; Paket</dt>
+                <dd className="text-xs sm:text-sm font-bold text-[#0B1B34]">
+                  {summary.trackName} · {summary.planSummary}
+                </dd>
+              </div>
+              <div className="space-y-0.5">
+                <dt className="text-[11px] font-medium text-slate-500">
+                  {summary.domain ? 'Domain Pilihan' : 'Nama Website'}
+                </dt>
+                <dd className="text-xs sm:text-sm font-bold text-[#0B1B34] font-mono truncate">
+                  {summary.domain || summary.siteTitle}
+                </dd>
+              </div>
+              <div className="space-y-0.5 sm:text-right">
+                <dt className="text-[11px] font-medium text-slate-500">Total Pembayaran</dt>
+                <dd className="text-sm sm:text-base font-extrabold text-[#1B5DA8] font-mono tabular-nums">
+                  {summary.totalFormatted}
+                </dd>
+              </div>
+            </dl>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
-              <a
-                href={summary.contactWaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors whitespace-nowrap"
+            {(summary.receiptNumber || (summary.driveUploaded && summary.driveFilename)) && (
+              <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] font-mono text-slate-600">
+                {summary.receiptNumber && <span>No. Resi: {summary.receiptNumber}</span>}
+                {summary.driveUploaded && summary.driveFilename && (
+                  <span className="text-emerald-800">
+                    Berkas tersimpan: {summary.driveFilename}
+                    {summary.excelUpdated && summary.excelFilename
+                      ? ` · ${summary.excelFilename}`
+                      : ''}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {summary.driveUploaded && summary.spreadsheetError && (
+              <div
+                role="alert"
+                className="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-950 leading-relaxed"
               >
-                <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>Hubungi Kami</span>
-              </a>
-            </div>
+                <p className="font-semibold">
+                  File ZIP tersimpan, namun catatan Excel perlu izin Apps Script:
+                </p>
+                <p className="mt-0.5 text-amber-900">{summary.spreadsheetError}</p>
+              </div>
+            )}
+
+            {!summary.driveUploaded && summary.driveError && (
+              <div
+                role="alert"
+                className="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-950 leading-relaxed"
+              >
+                <p className="font-semibold text-amber-950">
+                  Berkas belum masuk ke Google Drive (Web studio):
+                </p>
+                <p className="mt-1 text-amber-900">{summary.driveError}</p>
+              </div>
+            )}
           </div>
 
-          <div className="mt-7 pt-5 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={onBackToHome}
-              className="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#1B5DA8] transition-colors cursor-pointer whitespace-nowrap"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Kembali ke Halaman Utama</span>
-            </button>
+          {/* Rich Royal Sapphire Support Band: "Jika ada yang ditanyakan" + "Hubungi Kami" */}
+          <div className="relative overflow-hidden bg-gradient-to-br from-[#0B1B36] via-[#133261] to-[#1B5294] px-6 sm:px-10 py-7 sm:py-8 text-center text-white">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-20 -right-16 w-60 h-60 rounded-full bg-[#F16A1B]/25 blur-3xl"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-24 -left-16 w-60 h-60 rounded-full bg-[#38BDF8]/20 blur-3xl"
+            />
+
+            <div className="relative z-10 max-w-lg mx-auto space-y-4">
+              <div className="space-y-1.5">
+                <h2
+                  className="text-lg sm:text-xl font-bold tracking-tight text-white"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  Jika ada yang ditanyakan
+                </h2>
+                <p className="text-xs sm:text-sm text-sky-100/90 leading-relaxed">
+                  Tim kami siap mendampingi Anda sampai website benar-benar online dan sesuai
+                  harapan. Jangan sungkan untuk langsung menyapa kami melalui WhatsApp.
+                </p>
+              </div>
+
+              <div className="pt-1 flex items-center justify-center">
+                <a
+                  href={summary.contactWaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 min-h-[48px] text-sm font-bold text-[#0B1B34] bg-gradient-to-r from-[#FF9F43] via-[#FFB347] to-[#F59E0B] hover:from-[#FFA952] hover:to-[#FBBF24] rounded-xl transition-[transform,filter] duration-150 hover:-translate-y-px active:scale-[0.98] whitespace-nowrap shadow-[0_14px_30px_-12px_rgba(245,158,11,0.65)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFB347]"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Hubungi Kami</span>
+                </a>
+              </div>
+            </div>
           </div>
+        </section>
+
+        <div className="mt-7">
+          <button
+            type="button"
+            onClick={onBackToHome}
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-[#1B5DA8] transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            <span>Kembali ke Halaman Utama</span>
+          </button>
         </div>
       </main>
 
-      <footer className="py-4 px-6 text-center text-xs text-slate-500 border-t border-slate-200/80 bg-white">
+      <footer className="mt-8 text-center text-xs text-slate-500">
         &copy; {new Date().getFullYear()} RakitenDW.id · Seluruh hak cipta dilindungi.
       </footer>
     </div>

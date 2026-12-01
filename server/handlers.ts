@@ -22,19 +22,20 @@ export function normalizeTrack(value: unknown): WebsiteTrack {
   return 'umkm';
 }
 
-function parseAllowedAppsScriptUrl(raw: string): URL | null {
+function parseAllowedAppsScriptUrl(raw: string): { url: URL | null; isDevUrl: boolean } {
   try {
     const parsed = new URL(raw.trim());
-    if (parsed.protocol !== 'https:') return null;
+    if (parsed.protocol !== 'https:') return { url: null, isDevUrl: false };
     if (
       parsed.hostname !== 'script.google.com' &&
       parsed.hostname !== 'script.googleusercontent.com'
     ) {
-      return null;
+      return { url: null, isDevUrl: false };
     }
-    return parsed;
+    const isDevUrl = /\/dev\/?$/i.test(parsed.pathname);
+    return { url: parsed, isDevUrl };
   } catch {
-    return null;
+    return { url: null, isDevUrl: false };
   }
 }
 
@@ -165,7 +166,7 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
     return;
   }
 
-  const allowedUrl = parseAllowedAppsScriptUrl(webhookRaw);
+  const { url: allowedUrl, isDevUrl } = parseAllowedAppsScriptUrl(webhookRaw);
   if (!allowedUrl) {
     res.status(400).json({
       ok: false,
@@ -173,7 +174,18 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
       proofFilename,
       folderName: TARGET_DRIVE_FOLDER,
       error:
-        'GOOGLE_DRIVE_WEBHOOK_URL tidak valid. Gunakan URL Web App resmi dari script.google.com.',
+        'GOOGLE_DRIVE_WEBHOOK_URL tidak valid. Gunakan URL Web App resmi dari script.google.com yang berakhiran /exec.',
+    });
+    return;
+  }
+  if (isDevUrl) {
+    res.status(400).json({
+      ok: false,
+      filename,
+      proofFilename,
+      folderName: TARGET_DRIVE_FOLDER,
+      error:
+        'GOOGLE_DRIVE_WEBHOOK_URL menggunakan URL uji coba (/dev). Ganti dengan URL Web App produksi yang berakhiran /exec lalu redeploy.',
     });
     return;
   }
@@ -276,12 +288,12 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
   };
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 40000);
+  const timeoutId = setTimeout(() => controller.abort(), 45000);
 
   try {
     const resp = await fetch(allowedUrl.toString(), {
       method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      headers: { 'Content-Type': 'application/json;charset=utf-8' },
       body: JSON.stringify(payload),
       redirect: 'follow',
       signal: controller.signal,
@@ -294,6 +306,7 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
       spreadsheetUpdated?: boolean;
       spreadsheetUrl?: string;
       excelFilename?: string;
+      spreadsheetError?: string;
       error?: string;
     } | null = null;
     try {
@@ -303,6 +316,7 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
         spreadsheetUpdated?: boolean;
         spreadsheetUrl?: string;
         excelFilename?: string;
+        spreadsheetError?: string;
         error?: string;
       };
     } catch {
@@ -312,8 +326,8 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
     if (!resp.ok || !parsed || parsed.ok !== true) {
       const looksLikeHtml = /^\s*<!doctype html|^\s*<html/i.test(rawText);
       const fallbackError = looksLikeHtml
-        ? `Webhook Google Apps Script (${TARGET_DRIVE_OWNER}) mengembalikan halaman HTML bukan JSON. Pastikan Anda menggunakan URL /exec terbaru dan menyetel "Who has access" ke "Anyone".`
-        : `Gagal mengunggah berkas ke folder ${TARGET_DRIVE_FOLDER} (${TARGET_DRIVE_OWNER}). Pastikan Web App Apps Script sudah di-deploy di akun ${TARGET_DRIVE_OWNER} dengan akses "Anyone".`;
+        ? `Webhook Google Apps Script (${TARGET_DRIVE_OWNER}) mengembalikan halaman HTML bukan JSON (HTTP ${resp.status}). Pastikan Anda memakai URL /exec hasil deploy terbaru di akun ${TARGET_DRIVE_OWNER}, menyetel "Who has access" ke "Anyone", dan sudah menjalankan setupAuthorize().`
+        : `Gagal mengunggah berkas ke folder ${TARGET_DRIVE_FOLDER} (${TARGET_DRIVE_OWNER}) (HTTP ${resp.status}). Pastikan Web App Apps Script sudah di-deploy di akun ${TARGET_DRIVE_OWNER} dengan akses "Anyone".`;
 
       res.status(502).json({
         ok: false,
@@ -336,6 +350,8 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
         typeof parsed.excelFilename === 'string' ? parsed.excelFilename : ADMIN_EXCEL_FILENAME,
       spreadsheetUrl:
         typeof parsed.spreadsheetUrl === 'string' ? parsed.spreadsheetUrl : undefined,
+      spreadsheetError:
+        typeof parsed.spreadsheetError === 'string' ? parsed.spreadsheetError : undefined,
     });
   } catch {
     res.status(502).json({
@@ -344,7 +360,124 @@ export async function handleDriveUpload(req: Request, res: Response): Promise<vo
       proofFilename,
       folderName: TARGET_DRIVE_FOLDER,
       error:
-        'Terjadi gangguan jaringan saat mengirim file ZIP & catatan admin ke Google Drive.',
+        'Terjadi gangguan jaringan atau timeout saat mengirim file ZIP & catatan admin ke Google Drive.',
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+export async function handleDriveStatus(_req: Request, res: Response): Promise<void> {
+  const webhookRaw = (
+    process.env.GOOGLE_DRIVE_WEBHOOK_URL ||
+    process.env.VITE_GOOGLE_DRIVE_WEBHOOK_URL ||
+    ''
+  ).trim();
+
+  if (!webhookRaw) {
+    res.json({
+      ok: false,
+      configured: false,
+      targetFolder: TARGET_DRIVE_FOLDER,
+      targetOwner: TARGET_DRIVE_OWNER,
+      detail:
+        'GOOGLE_DRIVE_WEBHOOK_URL belum diisi pada variabel lingkungan server (Vercel Environment Variables / AI Studio Secrets).',
+    });
+    return;
+  }
+
+  const { url: allowedUrl, isDevUrl } = parseAllowedAppsScriptUrl(webhookRaw);
+  if (!allowedUrl) {
+    res.json({
+      ok: false,
+      configured: true,
+      urlValid: false,
+      targetFolder: TARGET_DRIVE_FOLDER,
+      targetOwner: TARGET_DRIVE_OWNER,
+      detail: 'Format GOOGLE_DRIVE_WEBHOOK_URL tidak valid. Harus URL HTTPS dari script.google.com.',
+    });
+    return;
+  }
+
+  if (isDevUrl) {
+    res.json({
+      ok: false,
+      configured: true,
+      urlValid: false,
+      targetFolder: TARGET_DRIVE_FOLDER,
+      targetOwner: TARGET_DRIVE_OWNER,
+      detail:
+        'GOOGLE_DRIVE_WEBHOOK_URL berakhiran /dev (khusus uji coba). Ganti dengan URL Web App produksi yang berakhiran /exec lalu redeploy.',
+    });
+    return;
+  }
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const resp = await fetch(allowedUrl.toString(), {
+      method: 'GET',
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+    const rawText = await resp.text();
+    let parsed: {
+      ok?: boolean;
+      effectiveUser?: string;
+      folderName?: string;
+      excelFilename?: string;
+    } | null = null;
+    try {
+      parsed = JSON.parse(rawText) as {
+        ok?: boolean;
+        effectiveUser?: string;
+        folderName?: string;
+        excelFilename?: string;
+      };
+    } catch {
+      parsed = null;
+    }
+
+    if (!resp.ok || !parsed || parsed.ok !== true) {
+      const looksLikeHtml = /^\s*<!doctype html|^\s*<html/i.test(rawText);
+      res.json({
+        ok: false,
+        configured: true,
+        urlValid: true,
+        webhookReachable: true,
+        webhookReturnsJson: false,
+        httpStatus: resp.status,
+        targetFolder: TARGET_DRIVE_FOLDER,
+        targetOwner: TARGET_DRIVE_OWNER,
+        detail: looksLikeHtml
+          ? 'Apps Script mengembalikan halaman HTML/login, bukan JSON. Pastikan Web App di-deploy dengan "Execute as: Me" dan "Who has access: Anyone", lalu salin URL /exec terbaru.'
+          : `Apps Script mengembalikan respons tidak valid (HTTP ${resp.status}). Pastikan Code.gs terbaru sudah di-deploy.`,
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      configured: true,
+      urlValid: true,
+      webhookReachable: true,
+      webhookReturnsJson: true,
+      effectiveUser: parsed.effectiveUser || '(tidak dilaporkan — perbarui Code.gs terbaru)',
+      targetFolder: parsed.folderName || TARGET_DRIVE_FOLDER,
+      targetOwner: TARGET_DRIVE_OWNER,
+      excelFilename: parsed.excelFilename || ADMIN_EXCEL_FILENAME,
+      detail: 'Koneksi Google Apps Script aktif dan siap menerima file ZIP & catatan Excel.',
+    });
+  } catch {
+    res.json({
+      ok: false,
+      configured: true,
+      urlValid: true,
+      webhookReachable: false,
+      targetFolder: TARGET_DRIVE_FOLDER,
+      targetOwner: TARGET_DRIVE_OWNER,
+      detail: 'Tidak dapat menghubungi URL Google Apps Script (timeout atau gangguan jaringan).',
     });
   } finally {
     clearTimeout(timeoutId);
@@ -379,6 +512,21 @@ export function createVercelPostApp(
   });
   app.all('*', (_req, res) => {
     res.status(405).json({ error: 'Metode HTTP tidak diizinkan. Gunakan POST.' });
+  });
+  app.use(apiErrorMiddleware);
+  return app;
+}
+
+export function createVercelGetApp(
+  handler: (req: Request, res: Response) => Promise<void>
+): express.Express {
+  const app = express();
+  app.disable('x-powered-by');
+  app.get('*', (req, res) => {
+    void handler(req, res);
+  });
+  app.all('*', (_req, res) => {
+    res.status(405).json({ error: 'Metode HTTP tidak diizinkan. Gunakan GET.' });
   });
   app.use(apiErrorMiddleware);
   return app;

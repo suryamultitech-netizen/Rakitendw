@@ -17,6 +17,7 @@ import {
 import { getSiteTitle } from './lib/siteGenerator';
 import { isPresetSampleValue } from './lib/sampleText';
 import { LandingSelector } from './components/LandingSelector';
+import { IntroPosterScreen } from './components/IntroPosterScreen';
 import { TopBar } from './components/TopBar';
 import { BottomFreezeBar } from './components/BottomFreezeBar';
 import { PaymentThankYouScreen } from './components/PaymentThankYouScreen';
@@ -87,6 +88,9 @@ function parseRouteFromPath(pathname: string): WebsiteTrack | null {
 export default function App() {
   const [activeTrack, setActiveTrack] = useState<WebsiteTrack | null>(() =>
     parseRouteFromPath(window.location.pathname)
+  );
+  const [showIntroPoster, setShowIntroPoster] = useState<boolean>(
+    () => parseRouteFromPath(window.location.pathname) === null
   );
   const [activeTab, setActiveTab] = useState<ActiveWorkspaceTab>('statements');
   const [sessionResetKey, setSessionResetKey] = useState(0);
@@ -189,9 +193,10 @@ export default function App() {
 
   function navigateToTrack(
     track: WebsiteTrack | null,
-    initialOptions?: { name?: string; theme?: UmkmSiteData['theme'] }
+    initialOptions?: { name?: string; theme?: UmkmSiteData['theme']; showIntro?: boolean }
   ) {
     setCompletedPayment(null);
+    setShowIntroPoster(track === null ? Boolean(initialOptions?.showIntro) : false);
     clearStoredDrafts();
 
     const freshUmkm = clonePreset(UMKM_PRESETS[0].data);
@@ -237,15 +242,31 @@ export default function App() {
     return (
       <PaymentThankYouScreen
         summary={completedPayment}
-        onBackToHome={() => navigateToTrack(null)}
+        onBackToHome={() => navigateToTrack(null, { showIntro: true })}
       />
     );
   }
 
   if (!activeTrack) {
+    if (showIntroPoster) {
+      return (
+        <IntroPosterScreen
+          key={`intro-${sessionResetKey}`}
+          onEnter={() => {
+            setShowIntroPoster(false);
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }}
+        />
+      );
+    }
+
     return (
       <LandingSelector
         key={sessionResetKey}
+        onBackToIntro={() => {
+          setShowIntroPoster(true);
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        }}
         onSelectTrack={(track, initialOptions) => navigateToTrack(track, initialOptions)}
       />
     );
@@ -298,7 +319,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F8FB] text-[#0B1220]">
-      <TopBar onBackToLanding={() => navigateToTrack(null)} />
+      <TopBar onBackToLanding={() => navigateToTrack(null, { showIntro: true })} />
 
       <main className="flex-1 max-w-[1600px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12">
         {/* Left Independent Track Studio Editor */}
@@ -430,6 +451,13 @@ export default function App() {
               <ZipInspectorPanel
                 key={`zip-${sessionResetKey}`}
                 site={currentSite}
+                onGoToStatements={() => setActiveTab('statements')}
+                onGoToWhatsApp={() => {
+                  setActiveTab('whatsapp');
+                  if (activeTrack === 'corporate') focusPreviewSection('penawaran');
+                  else if (activeTrack === 'personal') focusPreviewSection('kolaborasi');
+                  else focusPreviewSection('pembayaran');
+                }}
                 onPaymentCompleted={handlePaymentCompleted}
               />
             )}

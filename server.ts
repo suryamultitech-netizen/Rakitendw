@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   apiErrorMiddleware,
+  handleDriveStatus,
   handleDriveUpload,
   handleParsePdf,
   handlePolishCopy,
@@ -26,6 +27,7 @@ async function startServer() {
   app.post('/api/gemini/parse-pdf', pdfUpload.single('file'), handleParsePdf);
   app.post('/api/gemini/polish-copy', handlePolishCopy);
   app.post('/api/gemini/verify-receipt', receiptUpload.single('file'), handleVerifyReceipt);
+  app.get('/api/drive/status', handleDriveStatus);
   app.post('/api/drive/upload', zipUpload.single('file'), handleDriveUpload);
 
   app.use('/api', apiErrorMiddleware);

@@ -14,6 +14,7 @@ import { TopBar } from './TopBar';
 import { BottomFreezeBar } from './BottomFreezeBar';
 
 interface LandingSelectorProps {
+  onBackToIntro?: () => void;
   onSelectTrack: (track: WebsiteTrack, initialOptions?: { name?: string; theme?: ThemeId }) => void;
 }
 
@@ -35,7 +36,7 @@ const WORKFLOW_STEPS = [
   },
 ] as const;
 
-export function LandingSelector({ onSelectTrack }: LandingSelectorProps) {
+export function LandingSelector({ onBackToIntro, onSelectTrack }: LandingSelectorProps) {
   const [selectedTrack, setSelectedTrack] = useState<WebsiteTrack>('umkm');
 
   const activeMeta = TRACK_BY_ID[selectedTrack];
@@ -58,7 +59,7 @@ export function LandingSelector({ onSelectTrack }: LandingSelectorProps) {
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col studio-grid-bg text-[#0B1220]">
       {/* Frozen Top Header: Frameless Blended Logo + RakitenDW & WhatsApp Consultation CTA */}
-      <TopBar maxWidthClass="max-w-[1440px]" />
+      <TopBar onBackToLanding={onBackToIntro} maxWidthClass="max-w-[1440px]" />
 
       {/* Standalone Iconic Obsidian Cara Kerja Architectural Ribbon Directly Below Header */}
       <section

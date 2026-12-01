@@ -40,6 +40,7 @@ export interface DriveUploadResult {
   spreadsheetUpdated?: boolean;
   excelFilename?: string;
   spreadsheetUrl?: string;
+  spreadsheetError?: string;
   error?: string;
 }
 
@@ -97,6 +98,8 @@ export async function uploadZipToDriveClient(
       spreadsheetUpdated: parsed.spreadsheetUpdated === true,
       excelFilename: typeof parsed.excelFilename === 'string' ? parsed.excelFilename : undefined,
       spreadsheetUrl: typeof parsed.spreadsheetUrl === 'string' ? parsed.spreadsheetUrl : undefined,
+      spreadsheetError:
+        typeof parsed.spreadsheetError === 'string' ? parsed.spreadsheetError : undefined,
     };
   } catch {
     return {
