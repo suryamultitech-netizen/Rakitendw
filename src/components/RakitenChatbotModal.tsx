@@ -33,9 +33,9 @@ const QUICK_PROMPTS: readonly string[] = [
 const INITIAL_ASSISTANT_MESSAGE: ClientChatMessage = {
   role: 'model',
   text: [
-    'Halo Kak! Santai aja ya, aku siap nemenin Kakak bikin website di **RakitenDW.web.id** dari awal sampai beres.',
+    'Halo Kak! Kenalin, **Radha** asisten pendamping **RakitenDW.web.id**. Santai aja ya, Radha siap nemenin Kakak bikin website dari awal sampai beres.',
     '',
-    '**Kakak bisa tanya apa aja soal:**',
+    '**Kakak bisa tanya ke Radha soal:**',
     '- Pilihan jalur **UMKM**, **Corporate**, atau **Personal Branding**',
     '- Fitur **Inspirasi Website** & **Import PDF** otomatis',
     '- Harga paket, pilihan domain, atau cara **Revisi file ZIP**',
@@ -100,10 +100,10 @@ export function RakitenChatbotModal({
           : 'greeting';
 
   const headerSubtitle = isSending
-    ? 'Sebentar ya Kak, aku siapin infonya dulu...'
+    ? 'Sebentar ya Kak, Radha siapin infonya dulu...'
     : inputValue.trim().length > 0
-      ? 'Lagi nyimak pertanyaan Kakak nih...'
-      : 'Ngobrol santai & panduan bikin website';
+      ? 'Radha lagi nyimak pertanyaan Kakak nih...'
+      : 'Ngobrol santai bareng Radha · RakitenDW.web.id';
 
   async function submitQuestion(rawText: string) {
     const cleaned = rawText.trim();
@@ -125,7 +125,7 @@ export function RakitenChatbotModal({
       setErrorText(
         err instanceof Error
           ? err.message
-          : 'Maaf ya Kak, lagi agak sibuk nih. Coba kirim ulang sebentar lagi atau langsung chat Admin via WhatsApp ya!'
+          : 'Maaf ya Kak, Radha lagi agak sibuk nih. Coba kirim ulang sebentar lagi atau langsung chat Admin via WhatsApp ya!'
       );
     } finally {
       setIsSending(false);
@@ -156,7 +156,7 @@ export function RakitenChatbotModal({
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label="Asisten Pendamping RakitenDW"
+        aria-label="Radha, Asisten Pendamping RakitenDW"
         className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-50 w-[min(452px,calc(100vw-1.5rem))] h-[min(660px,calc(100vh-2rem))] rounded-2xl bg-white border border-slate-200 shadow-[0_28px_70px_-18px_rgba(11,18,32,0.45)] flex flex-col overflow-hidden text-[#0B1220] antialiased"
       >
         {/* Header with live reactive chatbot character */}
@@ -175,7 +175,7 @@ export function RakitenChatbotModal({
                     className="text-[15px] font-bold tracking-tight text-white truncate"
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
-                    Asisten RakitenDW
+                    Radha · RakitenDW
                   </h2>
                   <Sparkles className="w-3.5 h-3.5 text-[#F3D185] shrink-0" aria-hidden="true" />
                 </div>
@@ -244,10 +244,10 @@ export function RakitenChatbotModal({
                   className="text-[14px] font-bold text-[#0B1A33] leading-snug tracking-tight"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
-                  Yuk ngobrol santai soal websitemu, Kak!
+                  Hai Kak, kenalin Radha!
                 </p>
                 <p className="text-[12.5px] font-normal text-slate-600 leading-[1.55] mt-1">
-                  Nggak perlu sungkan ya — tanya apa aja soal paket, domain, atau cara pakainya.
+                  Nggak perlu sungkan ya — tanya ke Radha apa aja soal paket, domain, atau cara pakainya.
                 </p>
               </div>
             </div>
@@ -317,7 +317,7 @@ export function RakitenChatbotModal({
               />
               <div className="inline-flex items-center gap-2.5 rounded-2xl rounded-bl-sm px-4 py-3 bg-white border border-slate-200 text-[13.5px] font-medium text-slate-600 shadow-xs">
                 <Loader2 className="w-4 h-4 animate-spin text-[#1B5DA8]" aria-hidden="true" />
-                <span>Sebentar ya Kak, aku siapin jawabannya...</span>
+                <span>Sebentar ya Kak, Radha siapin jawabannya...</span>
               </div>
             </div>
           )}
@@ -345,8 +345,8 @@ export function RakitenChatbotModal({
             onChange={(e) => setInputValue(e.target.value)}
             disabled={isSending}
             maxLength={600}
-            placeholder="Ketik pertanyaanmu di sini ya, Kak..."
-            aria-label="Ketik pertanyaan untuk Asisten RakitenDW"
+            placeholder="Ketik pertanyaan untuk Radha di sini ya, Kak..."
+            aria-label="Ketik pertanyaan untuk Radha"
             className="flex-1 min-w-0 px-3.5 py-2.5 text-[13.5px] sm:text-[14px] font-normal rounded-xl border border-slate-300 bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#1B5DA8]"
           />
           <button

@@ -22,11 +22,6 @@ export const EKONOMIS_TLD_OPTIONS: readonly DomainTldOption[] = [
     description: 'Khusus bisnis, toko online & katalog UMKM',
   },
   {
-    tld: 'online',
-    group: 'umum',
-    description: 'Modern, mudah diingat & fleksibel untuk semua usaha',
-  },
-  {
     tld: 'xyz',
     group: 'umum',
     description: 'Simpel, kreatif & populer untuk brand modern',
@@ -83,13 +78,17 @@ export const PROFESSIONAL_TLD_OPTIONS: readonly DomainTldOption[] = [
     group: 'profesional',
     description: 'Identitas resmi perusahaan & badan usaha di Indonesia',
   },
+  {
+    tld: 'online',
+    group: 'profesional',
+    description: 'Modern, mudah diingat & fleksibel untuk semua bisnis digital',
+  },
 ] as const;
 
 export const EKONOMIS_TLDS = [
   'my.id',
   'web.id',
   'biz.id',
-  'online',
   'xyz',
   'ai.id',
   'sch.id',
@@ -98,7 +97,7 @@ export const EKONOMIS_TLDS = [
   'ponpes.id',
 ] as const;
 
-export const PROFESSIONAL_TLDS = ['com', 'id', 'net', 'co.id'] as const;
+export const PROFESSIONAL_TLDS = ['com', 'id', 'net', 'co.id', 'online'] as const;
 
 export type EkonomisDomainTld = (typeof EKONOMIS_TLDS)[number];
 export type ProfessionalDomainTld = (typeof PROFESSIONAL_TLDS)[number];
@@ -227,12 +226,12 @@ export async function checkDomainAvailabilityClient(
 
   if (planScope === 'ekonomis' && !isEkonomisTld(tld)) {
     throw new Error(
-      'Paket Ekonomis mendukung ekstensi .my.id, .web.id, .biz.id, .online, .xyz, .ai.id, .sch.id, .ac.id, .or.id, dan .ponpes.id.'
+      'Paket Ekonomis mendukung ekstensi .my.id, .web.id, .biz.id, .xyz, .ai.id, .sch.id, .ac.id, .or.id, dan .ponpes.id.'
     );
   }
   if (planScope === 'professional' && !isProfessionalTld(tld)) {
     throw new Error(
-      'Paket Profesional mendukung ekstensi domain .com, .id, .net, dan .co.id.'
+      'Paket Profesional mendukung ekstensi domain .com, .id, .net, .co.id, dan .online.'
     );
   }
 

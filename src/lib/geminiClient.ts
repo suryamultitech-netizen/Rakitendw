@@ -157,13 +157,27 @@ export async function polishCopyWithGemini(input: PolishCopyInput): Promise<Poli
   );
 }
 
+export interface ReceiptVerificationOptions {
+  expectedAmount?: number;
+  expectedPlanLabel?: string;
+  clientTimestampIso?: string;
+  clientTzOffsetMinutes?: number;
+}
+
 export interface ReceiptVerificationResult {
   isPaymentReceipt: boolean;
   destinationMatched: boolean;
+  amountMatched: boolean;
+  timestampValid: boolean;
   matchedChannel: 'bca' | 'qris' | 'none';
   verifiedDestinationLabel: string;
   detectedRecipient: string;
   detectedAccountOrNmid: string;
+  detectedAmount: number;
+  expectedAmount: number;
+  detectedPaymentDate: string;
+  detectedPaymentTime: string;
+  detectedDateTimeText: string;
   receiptNumber: string;
   confidence: 'high' | 'medium' | 'low';
   detectedType: string;
@@ -171,7 +185,8 @@ export interface ReceiptVerificationResult {
 }
 
 export async function verifyPaymentReceiptWithGemini(
-  imageFile: File
+  imageFile: File,
+  options?: ReceiptVerificationOptions
 ): Promise<ReceiptVerificationResult> {
   if (!imageFile || imageFile.size < 12) {
     throw new Error('Silakan pilih gambar bukti pembayaran terlebih dahulu.');
@@ -190,6 +205,25 @@ export async function verifyPaymentReceiptWithGemini(
 
   const formData = new FormData();
   formData.append('file', imageFile);
+  if (
+    typeof options?.expectedAmount === 'number' &&
+    Number.isFinite(options.expectedAmount) &&
+    options.expectedAmount > 0
+  ) {
+    formData.append('expectedAmount', String(Math.round(options.expectedAmount)));
+  }
+  if (options?.expectedPlanLabel) {
+    formData.append('expectedPlanLabel', options.expectedPlanLabel.trim().slice(0, 120));
+  }
+  formData.append('clientTimestampIso', options?.clientTimestampIso || new Date().toISOString());
+  formData.append(
+    'clientTzOffsetMinutes',
+    String(
+      typeof options?.clientTzOffsetMinutes === 'number'
+        ? options.clientTzOffsetMinutes
+        : new Date().getTimezoneOffset()
+    )
+  );
 
   let resp: Response;
   try {

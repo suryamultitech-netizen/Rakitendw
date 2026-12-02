@@ -74,9 +74,12 @@ import {
   type InvoiceData,
 } from '../lib/invoicePdf';
 import {
+  MAX_EKONOMIS_3Y_FREE_REVISIONS,
+  MAX_PROFESSIONAL_3Y_FREE_REVISIONS,
   MAX_PROFESSIONAL_FREE_REVISIONS,
   advanceProfessionalRevisionCode,
-  createInitialProfessionalRevisionCode,
+  createInitialRevisionCodeForPlan,
+  getFreeRevisionQuotaForPlan,
   parseAndVerifyProfessionalCode,
   type ProfessionalRevisionCodeInfo,
   type ProfessionalRevisionZipMeta,
@@ -91,8 +94,8 @@ const REVISION_UNIT_PRICE_BY_TRACK: Record<AnySiteData['track'], number> = {
   personal: 50000,
   corporate: 100000,
 };
-const RAKITEN_QRIS_IMAGE_URL = '/assets/aistudio/IMG-20261201-WA0020_7998c3d6.jpg';
-const RAKITEN_QRIS_MERCHANT = 'RAKITENDW.ID';
+const RAKITEN_QRIS_IMAGE_URL = '/assets/aistudio/IMG-20261202-WA0030_0a90bc17.jpg';
+const RAKITEN_QRIS_MERCHANT = 'RAKITENDW.WEB.ID, DIGITAL & KREATIF';
 const RAKITEN_QRIS_NMID = 'ID1026652600424';
 const RAKITEN_BCA_ACCOUNT_DISPLAY = '601-511-4804';
 const RAKITEN_BCA_ACCOUNT_RAW = '6015114804';
@@ -123,50 +126,69 @@ interface PlanDefinition {
   highlights: PlanHighlight[];
 }
 
-function buildPackagePlans(trackName: string, revisionFeeLabel: string): PlanDefinition[] {
+function buildPackagePlans(
+  trackName: string,
+  revisionFeeLabel: string,
+  billingCycle: BillingCycle
+): PlanDefinition[] {
+  const isThreeYear = billingCycle === '3-tahun';
   return [
     {
       id: 'ekonomis',
       name: 'Paket Ekonomis',
-      subtitle: '10 Pilihan Ekstensi (.my.id, .web.id, .biz.id, .online, .xyz, .ai.id, & institusi)',
+      subtitle: isThreeYear
+        ? '9 Pilihan Ekstensi · Gratis 15x Revisi (Kode Khusus 3 Tahun)'
+        : '9 Pilihan Ekstensi (.my.id, .web.id, .biz.id, .xyz, .ai.id, & institusi)',
       tlds: EKONOMIS_TLDS,
       tldOptions: EKONOMIS_TLD_OPTIONS,
-      tldBadgeText: '.my.id · .web.id · .biz.id · .online · .xyz · +5 lainnya',
-      price1Year: 550000,
-      price3Year: 1450000,
-      normal3Year: 1650000,
-      revisionSummary: 'Tidak termasuk revisi perubahan',
+      tldBadgeText: '.my.id · .web.id · .biz.id · .xyz · +5 lainnya',
+      price1Year: 560000,
+      price3Year: 1480000,
+      normal3Year: 1680000,
+      revisionSummary: isThreeYear
+        ? `Gratis revisi perubahan hingga ${MAX_EKONOMIS_3Y_FREE_REVISIONS} kali selama 3 tahun (dengan Kode Khusus di Invoice PDF)`
+        : 'Tidak termasuk revisi perubahan (pilih Paket 3 Tahun untuk Gratis 15x Revisi)',
       highlights: [
         {
-          text: 'Umum: .my.id, .web.id, .biz.id, .online, .xyz, .ai.id',
+          text: 'Umum: .my.id, .web.id, .biz.id, .xyz, .ai.id',
         },
         {
           text: 'Khusus institusi/organisasi resmi (syarat dokumen): .sch.id, .ac.id, .or.id, .ponpes.id',
         },
         { text: 'Paket hemat siap online lengkap dengan hosting & domain tanpa bayar terpisah' },
-        {
-          text: `Tidak termasuk revisi perubahan (revisi tersedia terpisah ${revisionFeeLabel} / perubahan untuk ${trackName})`,
-          excluded: true,
-        },
+        isThreeYear
+          ? {
+              text: `GRATIS revisi perubahan hingga ${MAX_EKONOMIS_3Y_FREE_REVISIONS} kali selama 3 tahun — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF dalam file ZIP`,
+            }
+          : {
+              text: `Paket 1 Tahun tidak termasuk revisi gratis (revisi terpisah ${revisionFeeLabel} / perubahan untuk ${trackName}; pilih Paket 3 Tahun untuk Gratis ${MAX_EKONOMIS_3Y_FREE_REVISIONS}x Revisi)`,
+              excluded: true,
+            },
       ],
     },
     {
       id: 'professional',
       name: 'Paket Professional',
-      subtitle: 'Domain Premium .com / .id / .net / .co.id · Gratis 5x Revisi & 2 Email Domain',
+      subtitle: isThreeYear
+        ? `Domain Premium .com / .id / .net / .co.id / .online · Gratis ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x Revisi & 2 Email Domain`
+        : `Domain Premium .com / .id / .net / .co.id / .online · Gratis ${MAX_PROFESSIONAL_FREE_REVISIONS}x Revisi & 2 Email Domain`,
       tlds: PROFESSIONAL_TLDS,
       tldOptions: PROFESSIONAL_TLD_OPTIONS,
-      tldBadgeText: '.com · .id · .net · .co.id',
-      price1Year: 1200000,
-      price3Year: 3150000,
-      normal3Year: 3600000,
-      revisionSummary: 'Gratis revisi perubahan hingga 5 kali (dengan Kode Khusus di Invoice PDF)',
+      tldBadgeText: '.com · .id · .net · .co.id · .online',
+      price1Year: 1310000,
+      price3Year: 3480000,
+      normal3Year: 3930000,
+      revisionSummary: isThreeYear
+        ? `Gratis revisi perubahan hingga ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS} kali selama 3 tahun (dengan Kode Khusus di Invoice PDF)`
+        : `Gratis revisi perubahan hingga ${MAX_PROFESSIONAL_FREE_REVISIONS} kali selama 1 tahun (dengan Kode Khusus di Invoice PDF)`,
       highlights: [
         {
-          text: 'Pilihan domain profesional: .com, .id, .net, atau .co.id',
+          text: 'Pilihan domain profesional: .com, .id, .net, .co.id, atau .online',
         },
         {
-          text: 'Gratis revisi perubahan hingga 5 kali — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF dalam file ZIP',
+          text: isThreeYear
+            ? `GRATIS revisi perubahan hingga ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS} kali selama 3 tahun — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF dalam file ZIP`
+            : `Gratis revisi perubahan hingga ${MAX_PROFESSIONAL_FREE_REVISIONS} kali selama 1 tahun — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF (Paket 3 Tahun dapat ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x gratis)`,
         },
         {
           text: 'Mendapatkan 2 akun email resmi sesuai nama domain (misal: xxx@rakitendw.com)',
@@ -197,6 +219,9 @@ interface UploadedPaymentProof {
   sizeBytes: number;
   detectedType: string;
   verifiedDestinationLabel: string;
+  verifiedAmount: number;
+  verifiedForAmount: number;
+  verifiedPaymentDateTime: string;
   receiptNumber: string;
 }
 
@@ -363,9 +388,13 @@ export interface PaymentCompletionSummary {
   adminNotificationWaUrl: string;
   adminNotificationText: string;
   professionalRevisionCode?: string;
+  professionalRevisionPlanLabel?: string;
   professionalRevisionUsed?: number;
   professionalRevisionRemaining?: number;
   professionalRevisionMax?: number;
+  professionalRevisionExpiresLabel?: string;
+  professionalRevisionValiditySummary?: string;
+  professionalRevisionIsExpired?: boolean;
   isFreeProfessionalRevision?: boolean;
   driveUploaded: boolean;
   driveFilename?: string;
@@ -508,8 +537,8 @@ export function ZipInspectorPanel({
   const revisionUnitPrice = REVISION_UNIT_PRICE_BY_TRACK[site.track];
   const revisionFeeLabel = formatRupiahExact(revisionUnitPrice);
   const packagePlans = useMemo(
-    () => buildPackagePlans(trackName, revisionFeeLabel),
-    [trackName, revisionFeeLabel]
+    () => buildPackagePlans(trackName, revisionFeeLabel, billingCycle),
+    [trackName, revisionFeeLabel, billingCycle]
   );
 
   // Corporate always routes directly to Paket Professional only
@@ -548,19 +577,28 @@ export function ZipInspectorPanel({
     billingCycle === '3-tahun' ? activePlanObj.normal3Year - activePlanObj.price3Year : 0;
 
   const isFreeProRevision =
-    checkoutView === 'revision' && Boolean(verifiedProCode && !verifiedProCode.isExhausted);
+    checkoutView === 'revision' && Boolean(verifiedProCode && verifiedProCode.isEligible);
 
   const revisionTotalAmount = isFreeProRevision ? 0 : revisionCount * revisionUnitPrice;
   const revisionTotalFormatted = formatRupiahExact(revisionTotalAmount);
 
+  const activeExpectedAmount =
+    checkoutView === 'revision' ? revisionTotalAmount : activeDomainPriceAmount;
   const activeTotalFormatted =
     checkoutView === 'revision' ? revisionTotalFormatted : activeDomainPriceFormatted;
+  const activeExpectedPlanLabel =
+    checkoutView === 'revision'
+      ? `Revisi Website ${trackName} (${revisionCount}x)`
+      : `${activePlanObj.name} (${activeDurationLabel})`;
+
+  const isProofAmountStillValid =
+    Boolean(paymentProof) && paymentProof!.verifiedForAmount === activeExpectedAmount;
 
   const canConfirmDomainPayment =
     isWaValid &&
     isDomainValid &&
     !isSelectedDomainTaken &&
-    Boolean(paymentProof) &&
+    isProofAmountStillValid &&
     !isProcessingProof;
 
   const canConfirmRevisionPayment = isFreeProRevision
@@ -568,11 +606,28 @@ export function ZipInspectorPanel({
     : isWaValid &&
       Boolean(revisionZip) &&
       !isProcessingRevisionZip &&
-      Boolean(paymentProof) &&
+      isProofAmountStillValid &&
       !isProcessingProof;
 
   const canConfirmCurrent =
     checkoutView === 'revision' ? canConfirmRevisionPayment : canConfirmDomainPayment;
+
+  useEffect(() => {
+    if (
+      paymentProof &&
+      !isFreeProRevision &&
+      activeExpectedAmount > 0 &&
+      paymentProof.verifiedForAmount !== activeExpectedAmount
+    ) {
+      verifySeqRef.current += 1;
+      setPaymentProof(null);
+      setReceiptNumber('');
+      setProofRejection({
+        title: 'Nominal paket berubah — mohon unggah ulang resi',
+        message: `Nominal tagihan berubah menjadi ${formatRupiahExact(activeExpectedAmount)} (${activeExpectedPlanLabel}). Unggah ulang bukti pembayaran yang sesuai dengan nominal terbaru.`,
+      });
+    }
+  }, [paymentProof, isFreeProRevision, activeExpectedAmount, activeExpectedPlanLabel]);
 
   useEffect(() => {
     if (isFreeProRevision && verifiedProCode && revisionCount > verifiedProCode.remainingCount) {
@@ -724,6 +779,28 @@ export function ZipInspectorPanel({
   ]);
 
   const revisionPaymentConfirmMessage = useMemo(() => {
+    if (isFreeProRevision && verifiedProCode) {
+      const remainingAfter = Math.max(0, verifiedProCode.remainingCount - revisionCount);
+      const lines = [
+        `Halo Admin RakitenDW, saya mengajukan Revisi Website Gratis menggunakan Kode Khusus ${verifiedProCode.planLabel}:`,
+        '',
+        `Nama Website / Domain: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
+        `Kategori: ${trackName}`,
+        `Layanan: Revisi Website Gratis (${revisionCount}x Perubahan · Kuota ${verifiedProCode.planLabel})`,
+        `Kode Khusus Revisi: ${verifiedProCode.code}`,
+        `Status Kuota: Terpakai ${verifiedProCode.usedCount + revisionCount}/${verifiedProCode.maxCount} (Sisa ${remainingAfter}x · Berlaku s/d ${verifiedProCode.expiresDateFormatted})`,
+        `Total Pembayaran: Rp. 0.00 (GRATIS)`,
+        `File ZIP Sumber: ${revisionZip?.originalFilename || '-'}`,
+        `Catatan Revisi: ${revisionNotes.trim() || 'Perubahan telah diterapkan langsung melalui builder'}`,
+        `Nama File ZIP Revisi: ${expectedFilename}`,
+        `Pemesan: ${customerName || effectiveRevisionWebsiteName || '-'}`,
+        `Nomor WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
+        '',
+        'Berkas ZIP revisi beserta kode kuota gratis saya sudah terkirim. Mohon diproses ya Admin. Terima kasih.',
+      ];
+      return lines.join('\n');
+    }
+
     const lines = [
       'Halo Admin RakitenDW, saya ingin melakukan pembayaran Revisi Website Tambahan:',
       '',
@@ -744,6 +821,8 @@ export function ZipInspectorPanel({
     ];
     return lines.join('\n');
   }, [
+    isFreeProRevision,
+    verifiedProCode,
     effectiveRevisionWebsiteName,
     trackName,
     fullSelectedDomain,
@@ -825,14 +904,16 @@ export function ZipInspectorPanel({
     const trimmed = proCodeInput.trim();
     if (!trimmed) {
       setVerifiedProCode(null);
-      setProCodeError('Masukkan kode khusus dari Invoice PDF (contoh: RDW-PRO-XXXXXX-R0-5X-XXXX).');
+      setProCodeError(
+        'Masukkan kode khusus dari Invoice PDF (contoh: RDW-EKO3-XXXXXX-U0-S15-E20291202-XXXX atau RDW-PRO3-...).'
+      );
       return;
     }
     const parsed = parseAndVerifyProfessionalCode(trimmed, true);
     if (!parsed) {
       setVerifiedProCode(null);
       setProCodeError(
-        'Kode khusus tidak valid atau salah ketik. Pastikan menyalin persis seperti yang tercetak di Invoice PDF Paket Professional Anda.'
+        'Kode khusus tidak valid atau salah ketik. Pastikan menyalin persis seperti yang tercetak di Invoice PDF Anda.'
       );
       return;
     }
@@ -910,7 +991,7 @@ export function ZipInspectorPanel({
           name: label,
           check: {
             status: 'error',
-            message: 'Paket Profesional mendukung ekstensi .com, .id, .net, atau .co.id.',
+            message: 'Paket Profesional mendukung ekstensi .com, .id, .net, .co.id, atau .online.',
           },
         },
       }));
@@ -1016,7 +1097,16 @@ export function ZipInspectorPanel({
         return;
       }
 
-      const verification = await verifyPaymentReceiptWithGemini(jpegFile);
+      const verificationClickedAtIso = new Date().toISOString();
+      const verificationTzOffset = new Date().getTimezoneOffset();
+      const targetAmountAtVerify = activeExpectedAmount;
+
+      const verification = await verifyPaymentReceiptWithGemini(jpegFile, {
+        expectedAmount: targetAmountAtVerify,
+        expectedPlanLabel: activeExpectedPlanLabel,
+        clientTimestampIso: verificationClickedAtIso,
+        clientTzOffsetMinutes: verificationTzOffset,
+      });
 
       if (seq !== verifySeqRef.current) {
         URL.revokeObjectURL(previewUrl);
@@ -1047,6 +1137,33 @@ export function ZipInspectorPanel({
         return;
       }
 
+      if (!verification.amountMatched) {
+        URL.revokeObjectURL(previewUrl);
+        setProofRejection({
+          title: 'Nominal pembayaran pada resi tidak sesuai paket',
+          detectedType:
+            verification.detectedAmount > 0
+              ? formatRupiahExact(verification.detectedAmount)
+              : 'Nominal tidak terbaca',
+          message:
+            verification.reason ||
+            `Jumlah pembayaran pada resi harus sama persis dengan tagihan ${activeExpectedPlanLabel} sebesar ${formatRupiahExact(targetAmountAtVerify)}.`,
+        });
+        return;
+      }
+
+      if (!verification.timestampValid) {
+        URL.revokeObjectURL(previewUrl);
+        setProofRejection({
+          title: 'Tanggal & waktu pembayaran pada resi tidak valid',
+          detectedType: verification.detectedDateTimeText || 'Waktu tidak terbaca',
+          message:
+            verification.reason ||
+            'Tanggal dan waktu pembayaran pada resi tidak masuk akal atau tercatat setelah waktu verifikasi. Pastikan transaksi sudah selesai sebelum diunggah.',
+        });
+        return;
+      }
+
       // Sync selected payment method automatically with verified receipt destination
       if (verification.matchedChannel === 'bca') {
         setSelectedChannel('bank-transfer');
@@ -1060,6 +1177,9 @@ export function ZipInspectorPanel({
         sizeBytes: jpegFile.size,
         detectedType: verification.detectedType || 'Resi Pembayaran',
         verifiedDestinationLabel: verification.verifiedDestinationLabel,
+        verifiedAmount: verification.detectedAmount || targetAmountAtVerify,
+        verifiedForAmount: targetAmountAtVerify,
+        verifiedPaymentDateTime: verification.detectedDateTimeText || '',
         receiptNumber: verification.receiptNumber || '',
       });
       setReceiptNumber(verification.receiptNumber || '');
@@ -1122,47 +1242,63 @@ export function ZipInspectorPanel({
         : fullSelectedDomain || siteTitle;
     const resolvedCustomerName = customerName.trim() || resolvedWebsiteName;
 
-    // Issue or advance Professional 5x free revision special code
+    // Issue or advance Special Free Revision Code (Ekonomis 3 Thn: 15x, Pro 1 Thn: 5x, Pro 3 Thn: 30x)
+    const activePlanQuota =
+      checkoutView === 'domain'
+        ? getFreeRevisionQuotaForPlan(activePlanObj.id, billingCycle)
+        : null;
     let nextProCodeInfo: ProfessionalRevisionCodeInfo | undefined;
-    if (checkoutView === 'domain' && activePlanObj.id === 'professional') {
-      nextProCodeInfo = createInitialProfessionalRevisionCode();
+    if (checkoutView === 'domain' && activePlanQuota) {
+      nextProCodeInfo = createInitialRevisionCodeForPlan(activePlanObj.id, billingCycle) ?? undefined;
     } else if (isFreeProRevision && verifiedProCode) {
       nextProCodeInfo = advanceProfessionalRevisionCode(verifiedProCode, revisionCount);
-    } else if (checkoutView === 'revision' && verifiedProCode?.isExhausted) {
+    } else if (
+      checkoutView === 'revision' &&
+      verifiedProCode &&
+      (verifiedProCode.isExhausted || verifiedProCode.isExpired)
+    ) {
       nextProCodeInfo = verifiedProCode;
     }
 
     const proZipMeta: ProfessionalRevisionZipMeta | undefined = nextProCodeInfo
       ? {
-          plan: 'professional',
+          plan: nextProCodeInfo.planId,
+          tier: nextProCodeInfo.tier,
+          durationYears: nextProCodeInfo.durationYears,
           code: nextProCodeInfo.code,
           seriesId: nextProCodeInfo.seriesId,
           usedCount: nextProCodeInfo.usedCount,
           maxCount: nextProCodeInfo.maxCount,
+          expiresYmd: nextProCodeInfo.expiresYmd,
+          expiresAtIso: nextProCodeInfo.expiresAtIso,
           domain: checkoutView === 'domain' ? fullSelectedDomain || undefined : resolvedWebsiteName,
           updatedAt: new Date().toISOString(),
         }
       : undefined;
 
+    const codePlanShort = nextProCodeInfo?.shortLabel || verifiedProCode?.shortLabel || 'Paket Resmi';
+    const codePlanFull = nextProCodeInfo?.planLabel || verifiedProCode?.planLabel || 'Paket Resmi';
+    const codeMaxCount = nextProCodeInfo?.maxCount ?? verifiedProCode?.maxCount ?? MAX_PROFESSIONAL_FREE_REVISIONS;
+
     const resolvedReceiptNumber = isFreeProRevision
-      ? `KUOTA-PRO (${nextProCodeInfo?.code || verifiedProCode?.code || '-'})`
+      ? `KUOTA-GRATIS (${nextProCodeInfo?.code || verifiedProCode?.code || '-'})`
       : receiptNumber.trim() || paymentProof?.receiptNumber || '-';
 
     const resolvedPaymentMethodLabel = isFreeProRevision
-      ? `Gratis — Kuota Revisi Paket Professional (${nextProCodeInfo?.usedCount ?? 1}/${MAX_PROFESSIONAL_FREE_REVISIONS})`
+      ? `Gratis — Kuota Revisi ${codePlanFull} (${nextProCodeInfo?.usedCount ?? 1}/${codeMaxCount})`
       : activeChannel.label;
 
     const planSummary =
       checkoutView === 'revision'
         ? isFreeProRevision
-          ? `Revisi Gratis Paket Professional (${revisionCount}x · Kuota ${nextProCodeInfo?.usedCount ?? 1}/${MAX_PROFESSIONAL_FREE_REVISIONS})`
+          ? `Revisi Gratis ${codePlanShort} (${revisionCount}x · Kuota ${nextProCodeInfo?.usedCount ?? 1}/${codeMaxCount})`
           : `Revisi Website (${revisionCount}x)`
         : `${activePlanObj.name} · ${activeDurationLabel}`;
 
     const paketAtauRevisiForExcel =
       checkoutView === 'revision'
         ? isFreeProRevision
-          ? `Revisi Gratis PRO (${revisionCount}x · ${nextProCodeInfo?.code || ''})${
+          ? `Revisi Gratis ${codePlanShort} (${revisionCount}x · ${nextProCodeInfo?.code || ''})${
               revisionNotes.trim() ? ` — ${revisionNotes.trim().slice(0, 65)}` : ''
             }`
           : revisionNotes.trim()
@@ -1174,6 +1310,13 @@ export function ZipInspectorPanel({
 
     const issuedAtIso = new Date().toISOString();
     const invoiceNumber = generateInvoiceNumber();
+
+    const domainItemDesc =
+      activePlanObj.id === 'professional'
+        ? `${activePlanObj.name} (${activeDurationLabel}) — Website, Hosting, Domain, Gratis ${activePlanQuota?.maxCount ?? MAX_PROFESSIONAL_FREE_REVISIONS}x Revisi & 2 Email Domain (${trackName})`
+        : activePlanQuota
+          ? `${activePlanObj.name} (${activeDurationLabel}) — Website, Hosting, Domain & Gratis ${activePlanQuota.maxCount}x Revisi (${trackName})`
+          : `${activePlanObj.name} (${activeDurationLabel}) — Pembuatan Website, Hosting & Domain (${trackName})`;
 
     const invoiceData: InvoiceData = {
       invoiceNumber,
@@ -1188,11 +1331,9 @@ export function ZipInspectorPanel({
       itemDescription:
         checkoutView === 'revision'
           ? isFreeProRevision
-            ? `Layanan Revisi Website Gratis — Kuota Paket Professional (${trackName})`
+            ? `Layanan Revisi Website Gratis — Kuota ${codePlanFull} (${trackName})`
             : `Layanan Revisi Website Tambahan (${trackName})`
-          : activePlanObj.id === 'professional'
-            ? `${activePlanObj.name} — Website, Hosting, Domain, Gratis 5x Revisi & 2 Email Domain (${trackName})`
-            : `${activePlanObj.name} — Pembuatan Website, Hosting & Domain (${trackName})`,
+          : domainItemDesc,
       quantityLabel:
         checkoutView === 'revision' ? `${revisionCount}x Perubahan` : activeDurationLabel,
       unitPriceFormatted:
@@ -1207,9 +1348,13 @@ export function ZipInspectorPanel({
       revisionNotes: checkoutView === 'revision' ? revisionNotes.trim() || undefined : undefined,
       zipFilename: expectedFilename,
       professionalRevisionCode: nextProCodeInfo?.code,
+      professionalRevisionPlanLabel: nextProCodeInfo?.planLabel,
       professionalRevisionUsed: nextProCodeInfo?.usedCount,
       professionalRevisionRemaining: nextProCodeInfo?.remainingCount,
       professionalRevisionMax: nextProCodeInfo?.maxCount,
+      professionalRevisionExpiresLabel: nextProCodeInfo?.expiresDateFormatted,
+      professionalRevisionValiditySummary: nextProCodeInfo?.validitySummary,
+      professionalRevisionIsExpired: nextProCodeInfo?.isExpired,
       isFreeProfessionalRevision: isFreeProRevision,
     };
 
@@ -1219,7 +1364,7 @@ export function ZipInspectorPanel({
       `Halo Admin RakitenDW, saya telah menyelesaikan ${
         checkoutView === 'revision'
           ? isFreeProRevision
-            ? 'pengajuan Revisi Gratis (Kuota Paket Professional)'
+            ? `pengajuan Revisi Gratis (Kuota ${codePlanFull})`
             : 'pembayaran Revisi Website'
           : 'pembayaran Pembuatan Website & Domain'
       }:`,
@@ -1230,13 +1375,13 @@ export function ZipInspectorPanel({
       `• Kategori Jalur: ${trackName}`,
       `• Paket / Layanan: ${planSummary}`,
       `• Total Pembayaran: ${
-        isFreeProRevision ? 'Rp. 0.00 (GRATIS · Kuota Paket Professional)' : activeTotalFormatted
+        isFreeProRevision ? `Rp. 0.00 (GRATIS · Kuota ${codePlanShort})` : activeTotalFormatted
       }`,
       `• Metode: ${resolvedPaymentMethodLabel}`,
       `• No. Resi / Referensi: ${resolvedReceiptNumber}`,
       ...(nextProCodeInfo
         ? [
-            `• Kode Khusus Professional: ${nextProCodeInfo.code} (Terpakai ${nextProCodeInfo.usedCount}/${nextProCodeInfo.maxCount}, Sisa ${nextProCodeInfo.remainingCount}x)`,
+            `• Kode Khusus Revisi (${nextProCodeInfo.planLabel}): ${nextProCodeInfo.code} (Terpakai ${nextProCodeInfo.usedCount}/${nextProCodeInfo.maxCount}, Sisa ${nextProCodeInfo.remainingCount}x · Berlaku s/d ${nextProCodeInfo.expiresDateFormatted})`,
           ]
         : []),
       `• Nama File ZIP: ${expectedFilename}`,
@@ -1272,9 +1417,13 @@ export function ZipInspectorPanel({
       adminNotificationWaUrl,
       adminNotificationText,
       professionalRevisionCode: nextProCodeInfo?.code,
+      professionalRevisionPlanLabel: nextProCodeInfo?.planLabel,
       professionalRevisionUsed: nextProCodeInfo?.usedCount,
       professionalRevisionRemaining: nextProCodeInfo?.remainingCount,
       professionalRevisionMax: nextProCodeInfo?.maxCount,
+      professionalRevisionExpiresLabel: nextProCodeInfo?.expiresDateFormatted,
+      professionalRevisionValiditySummary: nextProCodeInfo?.validitySummary,
+      professionalRevisionIsExpired: nextProCodeInfo?.isExpired,
       isFreeProfessionalRevision: isFreeProRevision,
       driveUploaded: false,
       invoiceData,
@@ -1348,7 +1497,7 @@ export function ZipInspectorPanel({
           selectedPlan:
             checkoutView === 'revision'
               ? isFreeProRevision
-                ? `Revisi Gratis PRO (${revisionCount}x)`
+                ? `Revisi Gratis ${codePlanShort} (${revisionCount}x)`
                 : `Revisi Tambahan (${revisionCount}x)`
               : activePlanObj.name,
           billingCycle: checkoutView === 'revision' ? 'Per Revisi' : activeDurationLabel,
@@ -1456,7 +1605,7 @@ export function ZipInspectorPanel({
               </div>
               <a
                 href={RAKITEN_QRIS_IMAGE_URL}
-                download="QRIS-RAKITENDW.ID.jpg"
+                download="QRIS-RAKITENDW-WEB-ID.jpg"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-950 bg-white border border-sky-300 hover:bg-sky-100/70 rounded-lg transition-colors whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 text-sky-800" aria-hidden="true" />
@@ -1578,6 +1727,12 @@ export function ZipInspectorPanel({
                     Tujuan sesuai: {paymentProof.verifiedDestinationLabel}
                   </p>
                 )}
+                <p className="text-[11px] font-semibold text-emerald-800 tabular-nums">
+                  Nominal sesuai: {formatRupiahExact(paymentProof.verifiedAmount)}
+                  {paymentProof.verifiedPaymentDateTime
+                    ? ` · Waktu: ${paymentProof.verifiedPaymentDateTime}`
+                    : ''}
+                </p>
                 <p className="text-xs font-mono font-semibold text-slate-800 truncate">
                   {expectedProofFilename}
                 </p>
@@ -1650,13 +1805,13 @@ export function ZipInspectorPanel({
             <div className="space-y-0.5">
               <p className="text-xs sm:text-sm font-semibold text-slate-900">
                 {isProcessingProof
-                  ? 'Memeriksa resi & tujuan pembayaran...'
+                  ? 'Memeriksa tujuan, nominal, & waktu resi...'
                   : 'Pilih Gambar Resi Pembayaran'}
               </p>
               <p className="text-[11px] text-slate-500">
                 {isProcessingProof
-                  ? `Mengecek kesesuaian BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} (${RAKITEN_BCA_ACCOUNT_HOLDER}) atau QRIS ${RAKITEN_QRIS_MERCHANT}`
-                  : `Wajib terlihat tujuan BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} a.n. ${RAKITEN_BCA_ACCOUNT_HOLDER} atau QRIS ${RAKITEN_QRIS_MERCHANT}`}
+                  ? `Mengecek tujuan BCA / QRIS, nominal ${activeTotalFormatted}, & waktu transaksi`
+                  : `Wajib terlihat tujuan BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} / QRIS ${RAKITEN_QRIS_MERCHANT}, nominal ${activeTotalFormatted}, & tanggal/waktu transaksi`}
               </p>
             </div>
           </button>
@@ -1947,7 +2102,7 @@ export function ZipInspectorPanel({
           )}
         </div>
 
-        {/* Special Professional Package 5x Free Revision Code Panel */}
+        {/* Special Free Revision Code Panel (Ekonomis 3 Thn 15x / Pro 1 Thn 5x / Pro 3 Thn 30x) */}
         <div className="p-4 sm:p-5 rounded-xl bg-[#0B1A33] text-white border border-[#1B5DA8]/40 space-y-3">
           <div className="flex items-start gap-2.5">
             <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-[#F3D185] shrink-0 mt-0.5">
@@ -1955,13 +2110,14 @@ export function ZipInspectorPanel({
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold text-[#F3D185]">
-                Kode Khusus Paket Professional · Gratis Revisi s/d 5x
+                Kode Khusus Revisi Gratis · Cek Sisa Kuota &amp; Masa Berlaku
               </p>
               <p className="mt-0.5 text-[11px] text-slate-300 leading-relaxed">
-                Pengguna <strong>Paket Professional</strong> otomatis terdeteksi dari file ZIP atau
-                dapat memasukkan kode khusus yang tercetak di <strong>Invoice PDF</strong> untuk
-                revisi gratis tanpa pembayaran (batas maksimal {MAX_PROFESSIONAL_FREE_REVISIONS}{' '}
-                kali revisi).
+                Otomatis terdeteksi dari file ZIP atau masukkan kode khusus dari{' '}
+                <strong>Invoice PDF</strong> untuk mengecek sisa revisi gratis &amp; masa berlakunya:
+                <strong> Ekonomis 3 Thn ({MAX_EKONOMIS_3Y_FREE_REVISIONS}x)</strong>,{' '}
+                <strong>Pro 1 Thn ({MAX_PROFESSIONAL_FREE_REVISIONS}x)</strong>, atau{' '}
+                <strong>Pro 3 Thn ({MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x)</strong>.
               </p>
             </div>
           </div>
@@ -1980,8 +2136,8 @@ export function ZipInspectorPanel({
                   handleVerifyManualProCode();
                 }
               }}
-              placeholder="Contoh: RDW-PRO-AB12CD-R0-5X-9F4A"
-              aria-label="Kode Khusus Revisi Paket Professional"
+              placeholder="Contoh: RDW-EKO3-AB12CD-U0-S15-E20291202-9F4A"
+              aria-label="Kode Khusus Revisi Gratis"
               className="flex-1 min-w-0 px-3 py-2 text-xs font-mono uppercase rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-slate-400 focus:outline-none focus:border-[#F3D185]"
             />
             <button
@@ -1989,7 +2145,7 @@ export function ZipInspectorPanel({
               onClick={handleVerifyManualProCode}
               className="px-4 py-2 text-xs font-semibold text-[#0B1220] bg-[#F3D185] hover:bg-[#F7DE9E] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Verifikasi Kode
+              Cek Kode
             </button>
           </div>
 
@@ -2000,36 +2156,66 @@ export function ZipInspectorPanel({
             </p>
           )}
 
-          {verifiedProCode && !verifiedProCode.isExhausted && (
-            <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-xs space-y-1">
+          {verifiedProCode && verifiedProCode.isEligible && (
+            <div className="p-3.5 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-xs space-y-1.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
                   <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
-                  <span>Pengguna Paket Professional Terverifikasi — GRATIS REVISI</span>
+                  <span>{verifiedProCode.planLabel} Terverifikasi — GRATIS REVISI</span>
                 </span>
-                <span className="font-mono text-[11px] font-bold text-[#F3D185]">
+                <span className="font-mono text-[11px] font-bold text-[#F3D185] tabular-nums">
                   Sisa {verifiedProCode.remainingCount} / {verifiedProCode.maxCount}x
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-sky-100">
+                <span>
+                  Status Masa Berlaku:{' '}
+                  <strong className="text-emerald-200">{verifiedProCode.validitySummary}</strong>
                 </span>
               </div>
               <p className="text-[11px] text-emerald-100/90 leading-relaxed">
                 Kode aktif <span className="font-mono font-semibold">{verifiedProCode.code}</span>{' '}
                 (terpakai {verifiedProCode.usedCount}/{verifiedProCode.maxCount}). Pembayaran tidak
-                diperlukan — setelah diproses, kode baru akan otomatis diperbarui dan dicetak pada
+                diperlukan — setelah diproses, kode baru otomatis diperbarui &amp; dicetak pada
                 Invoice PDF di dalam file ZIP revisi Anda.
               </p>
             </div>
           )}
 
-          {verifiedProCode && verifiedProCode.isExhausted && (
-            <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs text-amber-100 space-y-1">
-              <p className="font-semibold text-amber-200">
-                Kuota Gratis 5x Revisi Paket Professional Telah Habis ({verifiedProCode.usedCount}/
-                {verifiedProCode.maxCount})
+          {verifiedProCode && verifiedProCode.isExpired && (
+            <div className="p-3.5 rounded-lg bg-rose-500/15 border border-rose-400/40 text-xs text-rose-100 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-rose-200">
+                  Masa Berlaku Kode Revisi Gratis {verifiedProCode.planLabel} Telah Berakhir
+                </p>
+                <span className="font-mono text-[11px] font-semibold text-rose-200">
+                  Kedaluwarsa · {verifiedProCode.expiresDateFormatted}
+                </span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-rose-100/90">
+                Kode <span className="font-mono">{verifiedProCode.code}</span> ({verifiedProCode.usedCount}/
+                {verifiedProCode.maxCount} terpakai) sudah melewati batas waktu masa gratisnya.
+                Revisi tetap dapat diajukan dengan tarif reguler {revisionFeeLabel} / perubahan (
+                {trackName}).
               </p>
+            </div>
+          )}
+
+          {verifiedProCode && !verifiedProCode.isExpired && verifiedProCode.isExhausted && (
+            <div className="p-3.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs text-amber-100 space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-amber-200">
+                  Kuota Gratis {verifiedProCode.maxCount}x Revisi {verifiedProCode.planLabel} Telah
+                  Habis ({verifiedProCode.usedCount}/{verifiedProCode.maxCount})
+                </p>
+                <span className="text-[11px] text-amber-200/90">
+                  Berlaku s/d {verifiedProCode.expiresDateFormatted}
+                </span>
+              </div>
               <p className="text-[11px] leading-relaxed text-amber-100/90">
                 Kode <span className="font-mono">{verifiedProCode.code}</span> sudah mencapai batas
-                maksimal 5x revisi gratis. Revisi berikutnya tetap dapat diajukan dengan tarif
-                reguler {revisionFeeLabel} / perubahan ({trackName}).
+                maksimal {verifiedProCode.maxCount}x revisi gratis. Revisi berikutnya tetap dapat
+                diajukan dengan tarif reguler {revisionFeeLabel} / perubahan ({trackName}).
               </p>
             </div>
           )}
@@ -2039,7 +2225,9 @@ export function ZipInspectorPanel({
         <div className="p-4 sm:p-5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-3.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-emerald-950">
-              {isFreeProRevision ? 'Ringkasan Revisi Gratis (Kuota Pro)' : 'Ringkasan Pembayaran Revisi'}
+              {isFreeProRevision
+                ? `Ringkasan Revisi Gratis (${verifiedProCode?.shortLabel || 'Kuota Resmi'})`
+                : 'Ringkasan Pembayaran Revisi'}
             </h2>
             <span className="text-xs font-semibold text-emerald-800 tabular-nums">
               {isFreeProRevision
@@ -2068,7 +2256,7 @@ export function ZipInspectorPanel({
                 ).map((count) => (
                   <option key={count} value={count}>
                     {isFreeProRevision
-                      ? `${count}x Perubahan (GRATIS · Kuota Pro)`
+                      ? `${count}x Perubahan (GRATIS · ${verifiedProCode?.shortLabel || 'Kuota'})`
                       : `${count}x Perubahan (${formatRupiahExact(count * revisionUnitPrice)})`}
                   </option>
                 ))}
@@ -2168,14 +2356,22 @@ export function ZipInspectorPanel({
               </dd>
             </div>
             {isFreeProRevision && verifiedProCode ? (
-              <div className="flex items-center justify-between gap-2">
-                <dt className="text-emerald-900/80">Kuota Setelah Revisi Ini</dt>
-                <dd className="font-semibold text-right tabular-nums text-emerald-900">
-                  Terpakai {Math.min(verifiedProCode.maxCount, verifiedProCode.usedCount + revisionCount)}/
-                  {verifiedProCode.maxCount} · Sisa{' '}
-                  {Math.max(0, verifiedProCode.remainingCount - revisionCount)}x
-                </dd>
-              </div>
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-emerald-900/80">Kuota Setelah Revisi Ini</dt>
+                  <dd className="font-semibold text-right tabular-nums text-emerald-900">
+                    Terpakai {Math.min(verifiedProCode.maxCount, verifiedProCode.usedCount + revisionCount)}/
+                    {verifiedProCode.maxCount} · Sisa{' '}
+                    {Math.max(0, verifiedProCode.remainingCount - revisionCount)}x
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <dt className="text-emerald-900/80">Masa Berlaku Kode</dt>
+                  <dd className="font-semibold text-right text-emerald-900">
+                    {verifiedProCode.validitySummary}
+                  </dd>
+                </div>
+              </>
             ) : (
               <div className="flex items-center justify-between gap-2">
                 <dt className="text-emerald-900/80">Rincian Biaya ({trackName})</dt>
@@ -2212,13 +2408,16 @@ export function ZipInspectorPanel({
           )}
         </div>
 
-        {/* Free Professional Revision Confirmation OR Standard Payment Menu */}
+        {/* Free Revision Confirmation OR Standard Payment Menu */}
         {isFreeProRevision ? (
           <div className="space-y-3">
             <div className="p-4 rounded-xl bg-teal-50/70 border border-teal-200 text-xs text-teal-950 space-y-1.5">
               <p className="font-bold flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
-                <span>Tanpa Pembayaran — Gunakan Kuota Gratis Paket Professional</span>
+                <span>
+                  Tanpa Pembayaran — Gunakan Kuota Gratis{' '}
+                  {verifiedProCode?.planLabel || 'Paket Resmi'}
+                </span>
               </p>
               <p className="leading-relaxed text-teal-900">
                 Anda tidak perlu mengunggah bukti transfer. Setelah tombol konfirmasi ditekan, file
@@ -2244,7 +2443,7 @@ export function ZipInspectorPanel({
                 <span>
                   {driveStatus.state === 'uploading'
                     ? 'Memproses Revisi & Memperbarui Kode Invoice...'
-                    : 'Konfirmasi & Kirim Revisi Gratis (Kuota Professional)'}
+                    : `Konfirmasi & Kirim Revisi Gratis (${verifiedProCode?.shortLabel || 'Kuota Resmi'})`}
                 </span>
               </button>
             ) : (
@@ -2322,8 +2521,8 @@ export function ZipInspectorPanel({
             </div>
             <p className="mt-0.5 text-[11px] text-slate-600">
               {isCorporateTrack
-                ? 'Rp. 1,200,000.00 / tahun (Paket Professional)'
-                : 'Mulai Rp. 550,000.00 / tahun'}
+                ? 'Rp. 1,310,000.00 / tahun · Gratis 5x Revisi'
+                : 'Mulai Rp. 560,000.00 / tahun'}
             </p>
           </button>
 
@@ -2352,8 +2551,8 @@ export function ZipInspectorPanel({
             </div>
             <p className="mt-0.5 text-[11px] font-medium text-teal-800">
               {isCorporateTrack
-                ? 'Hemat Rp. 450,000.00 · Rp. 3,150,000.00'
-                : 'Lebih hemat s/d Rp. 450,000.00'}
+                ? 'Hemat Rp. 450,000.00 · Rp. 3,480,000.00 · Gratis 30x Revisi'
+                : 'Hemat s/d Rp. 450,000.00 · Gratis 15x–30x Revisi'}
             </p>
           </button>
         </div>
@@ -2381,8 +2580,8 @@ export function ZipInspectorPanel({
             </p>
             <p className="mt-0.5 text-slate-200/90">
               Website korporasi dirancang khusus dengan standar kredibilitas tinggi, pilihan domain
-              profesional (.com, .id, .net, .co.id), 2 akun email resmi domain, serta kode khusus
-              gratis 5x revisi di Invoice PDF.
+              profesional (.com, .id, .net, .co.id, .online), 2 akun email resmi domain, serta kode
+              khusus gratis 5x revisi (Paket 1 Tahun) atau 30x revisi (Paket 3 Tahun) di Invoice PDF.
             </p>
           </div>
         )}
@@ -2490,8 +2689,8 @@ export function ZipInspectorPanel({
                     <Globe className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
                     <span>
                       {plan.id === 'ekonomis'
-                        ? 'Cek Ketersediaan Domain Paket Ekonomis (10 Ekstensi)'
-                        : 'Cek Ketersediaan Domain Paket Profesional (.com / .id / .net / .co.id)'}
+                        ? 'Cek Ketersediaan Domain Paket Ekonomis (9 Ekstensi)'
+                        : 'Cek Ketersediaan Domain Paket Profesional (.com / .id / .net / .co.id / .online)'}
                     </span>
                   </label>
                   {currentDomainPreview && (
@@ -2766,12 +2965,15 @@ export function ZipInspectorPanel({
                 Pilihan Revisi Website Tambahan
               </h2>
               <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
-                <strong>Paket Ekonomis</strong> tidak termasuk revisi perubahan, sedangkan{' '}
-                <strong>Paket Professional</strong> mendapatkan{' '}
-                <strong>gratis revisi perubahan hingga 5 kali</strong> serta{' '}
-                <strong>2 akun email sesuai nama domain</strong> (misal:{' '}
-                <span className="font-mono text-slate-800">xxx@rakitendw.com</span>). Untuk
-                pengajuan revisi tambahan, tarif per perubahan adalah{' '}
+                <strong>Paket Ekonomis 1 Tahun</strong> tidak termasuk revisi gratis, sedangkan{' '}
+                <strong>Paket Ekonomis 3 Tahun</strong> mendapat{' '}
+                <strong>gratis revisi 15x selama 3 tahun</strong>. Untuk{' '}
+                <strong>Paket Professional</strong> mendapat{' '}
+                <strong>gratis revisi 5x (1 Tahun)</strong> atau{' '}
+                <strong>30x (3 Tahun)</strong> + <strong>2 akun email resmi domain</strong> (misal:{' '}
+                <span className="font-mono text-slate-800">xxx@rakitendw.com</span>), lengkap
+                dengan Kode Khusus di Invoice PDF untuk cek sisa kuota &amp; masa berlaku otomatis.
+                Di luar kuota gratis, tarif per perubahan adalah{' '}
                 <strong>Rp. 30,000.00 (UMKM)</strong>,{' '}
                 <strong>Rp. 50,000.00 (Personal)</strong>, dan{' '}
                 <strong>Rp. 100,000.00 (Corporate)</strong>.

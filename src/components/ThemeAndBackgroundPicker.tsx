@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Globe, Loader2, RotateCcw, Sparkles } from 'lucide-react';
 import { THEMES } from '../data/presets';
 import { inspectWebsiteInspirationWithGemini } from '../lib/geminiClient';
@@ -46,6 +46,10 @@ export function ThemeAndBackgroundPicker({
   const [urlInput, setUrlInput] = useState(inspirationStyle?.sourceUrl ?? '');
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    setUrlInput(inspirationStyle?.sourceUrl ?? '');
+  }, [inspirationStyle?.sourceUrl]);
 
   async function handleAnalyzeInspiration(e: FormEvent) {
     e.preventDefault();
@@ -211,9 +215,7 @@ export function ThemeAndBackgroundPicker({
                 type="button"
                 onClick={() => {
                   onSelectTheme(theme.id);
-                  if (inspirationStyle && onClearInspiration) {
-                    onClearInspiration();
-                  }
+                  setErrorMsg(null);
                 }}
                 className={`text-left p-3.5 rounded-xl border transition-colors cursor-pointer ${
                   selected

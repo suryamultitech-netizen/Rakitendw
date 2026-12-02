@@ -187,9 +187,11 @@ export default function App() {
   // Sync browser back/forward navigation and clear inputs on page change
   useEffect(() => {
     function onPopState() {
+      const nextTrack = parseRouteFromPath(window.location.pathname);
       setCompletedPayment(null);
       resetAllInputs();
-      setActiveTrack(parseRouteFromPath(window.location.pathname));
+      setActiveTrack(nextTrack);
+      setShowIntroPoster(nextTrack === null);
       setActiveTab('statements');
     }
     window.addEventListener('popstate', onPopState);
@@ -356,7 +358,7 @@ export default function App() {
     if (activeTrack === 'corporate') {
       const found = CORPORATE_PRESETS.find((p) => p.id === presetId);
       if (found) {
-        setCorporateSite(found.data);
+        setCorporateSite(clonePreset(found.data));
         setToastMessage(`Contoh "${found.label}" berhasil dimuat.`);
       }
       return;
@@ -364,14 +366,14 @@ export default function App() {
     if (activeTrack === 'personal') {
       const found = PERSONAL_PRESETS.find((p) => p.id === presetId);
       if (found) {
-        setPersonalSite(found.data);
+        setPersonalSite(clonePreset(found.data));
         setToastMessage(`Contoh "${found.label}" berhasil dimuat.`);
       }
       return;
     }
     const found = UMKM_PRESETS.find((p) => p.id === presetId);
     if (found) {
-      setUmkmSite(found.data);
+      setUmkmSite(clonePreset(found.data));
       setToastMessage(`Contoh "${found.label}" berhasil dimuat.`);
     }
   }

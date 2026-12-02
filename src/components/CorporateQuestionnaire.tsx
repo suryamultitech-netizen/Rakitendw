@@ -852,7 +852,10 @@ export function CorporateQuestionnaire({
             selectedTheme={site.theme}
             backgroundImage={site.backgroundImage}
             inspirationStyle={site.inspirationStyle}
-            onSelectTheme={(themeId) => updateField('theme', themeId)}
+            onSelectTheme={(themeId) => {
+              onChange({ ...site, theme: themeId, inspirationStyle: undefined });
+              setInspUrlInput('');
+            }}
             onUploadBackground={(e) =>
               handleImageUpload(e, (url) => updateField('backgroundImage', url), 1600)
             }

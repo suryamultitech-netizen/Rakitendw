@@ -19,9 +19,13 @@ export interface InvoiceData {
   revisionNotes?: string;
   zipFilename: string;
   professionalRevisionCode?: string;
+  professionalRevisionPlanLabel?: string;
   professionalRevisionUsed?: number;
   professionalRevisionRemaining?: number;
   professionalRevisionMax?: number;
+  professionalRevisionExpiresLabel?: string;
+  professionalRevisionValiditySummary?: string;
+  professionalRevisionIsExpired?: boolean;
   isFreeProfessionalRevision?: boolean;
 }
 
@@ -101,15 +105,15 @@ export async function generateInvoicePdfBlob(
     compress: true,
   });
 
-  // Embed Professional revision code in uncompressed PDF properties so ZIP scanner reads it reliably
+  // Embed special revision code in uncompressed PDF properties so ZIP scanner reads it reliably
   doc.setProperties({
     title: `Invoice ${data.invoiceNumber} - RakitenDW.web.id`,
     subject: data.professionalRevisionCode
-      ? `Kode Khusus Revisi Professional: ${data.professionalRevisionCode}`
+      ? `Kode Khusus Revisi ${data.professionalRevisionPlanLabel || 'RakitenDW'}: ${data.professionalRevisionCode}`
       : `Invoice Resmi RakitenDW.web.id (${data.siteTitle})`,
     author: 'RakitenDW.web.id',
     keywords: data.professionalRevisionCode
-      ? `RakitenDW Professional ${data.professionalRevisionCode} revisi`
+      ? `RakitenDW ${data.professionalRevisionPlanLabel || ''} ${data.professionalRevisionCode} revisi`
       : 'RakitenDW Invoice',
   });
 
@@ -170,8 +174,13 @@ export async function generateInvoicePdfBlob(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(7.2);
   doc.setTextColor(6, 95, 70);
+  const freeRevisionStampLabel = data.professionalRevisionPlanLabel
+    ?.toLowerCase()
+    .includes('ekonomis')
+    ? 'GRATIS · KUOTA EKO 3T'
+    : 'GRATIS · KUOTA PRO';
   doc.text(
-    data.isFreeProfessionalRevision ? 'GRATIS · KUOTA PRO' : 'LUNAS · TERVERIFIKASI',
+    data.isFreeProfessionalRevision ? freeRevisionStampLabel : 'LUNAS · TERVERIFIKASI',
     badgeX + badgeW / 2,
     badgeY + 4.7,
     { align: 'center' }
@@ -333,17 +342,21 @@ export async function generateInvoicePdfBlob(
 
   let cursorY = tableY + 28;
 
-  // Dedicated Professional Package Special Revision Code Box
+  // Dedicated Special Revision Code Box (Paket Ekonomis 3 Thn 15x / Pro 1 Thn 5x / Pro 3 Thn 30x)
   if (data.professionalRevisionCode) {
     const maxRev = data.professionalRevisionMax ?? 5;
     const usedRev = data.professionalRevisionUsed ?? 0;
     const remRev = data.professionalRevisionRemaining ?? Math.max(0, maxRev - usedRev);
-    const proStatusText =
-      remRev > 0
-        ? `Sisa Kuota Revisi Gratis: ${remRev} dari ${maxRev} kali (terpakai ${usedRev}/${maxRev}). Unggah file ZIP ini atau masukkan kode di atas pada menu Revisi Website untuk melakukan perubahan tanpa pembayaran.`
-        : `Kuota revisi gratis Paket Professional telah habis terpakai (${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${data.trackName}.`;
+    const planLabelText = data.professionalRevisionPlanLabel || 'Paket Professional';
+    const expiresLabelText = data.professionalRevisionExpiresLabel || 'Selama kuota tersedia';
+    const isExpiredFlag = Boolean(data.professionalRevisionIsExpired);
+    const proStatusText = isExpiredFlag
+      ? `Masa berlaku kode revisi gratis ${planLabelText} telah berakhir pada ${expiresLabelText} (terpakai ${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${data.trackName}.`
+      : remRev > 0
+        ? `Sisa Kuota Revisi Gratis: ${remRev} dari ${maxRev} kali (terpakai ${usedRev}/${maxRev}) · Berlaku s/d ${expiresLabelText}. Unggah file ZIP ini atau masukkan kode di atas pada menu Revisi Website untuk mengecek sisa masa gratis & revisi tanpa pembayaran.`
+        : `Kuota revisi gratis ${planLabelText} telah habis terpakai (${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${data.trackName}.`;
     const proDescLines = doc.splitTextToSize(proStatusText, contentWidth - 10);
-    const proBoxH = Math.max(28, 18 + proDescLines.length * 4.2);
+    const proBoxH = Math.max(30, 19 + proDescLines.length * 4.2);
 
     doc.setFillColor(11, 27, 52);
     doc.setDrawColor(212, 168, 83);
@@ -351,19 +364,23 @@ export async function generateInvoicePdfBlob(
     doc.roundedRect(marginX, cursorY, contentWidth, proBoxH, 2.5, 2.5, 'FD');
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8);
+    doc.setFontSize(7.8);
     doc.setTextColor(231, 194, 120);
-    doc.text('KODE KHUSUS REVISI PAKET PROFESSIONAL (MAKS. 5X GRATIS)', marginX + 5, cursorY + 6.5);
+    doc.text(
+      `KODE KHUSUS REVISI ${planLabelText.toUpperCase()} (MAKS. ${maxRev}X GRATIS)`,
+      marginX + 5,
+      cursorY + 6.5
+    );
 
     doc.setFont('courier', 'bold');
-    doc.setFontSize(12.5);
+    doc.setFontSize(11);
     doc.setTextColor(255, 255, 255);
     doc.text(data.professionalRevisionCode, marginX + 5, cursorY + 13.8);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(7.8);
     doc.setTextColor(203, 213, 225);
-    doc.text(proDescLines, marginX + 5, cursorY + 19.5);
+    doc.text(proDescLines, marginX + 5, cursorY + 19.8);
 
     cursorY += proBoxH + 6;
   }
@@ -458,12 +475,16 @@ export function printInvoiceDocument(data: InvoiceData): void {
         const maxRev = data.professionalRevisionMax ?? 5;
         const usedRev = data.professionalRevisionUsed ?? 0;
         const remRev = data.professionalRevisionRemaining ?? Math.max(0, maxRev - usedRev);
-        const note =
-          remRev > 0
-            ? `Sisa Kuota Revisi Gratis: <strong>${remRev} dari ${maxRev} kali</strong> (terpakai ${usedRev}/${maxRev}). Unggah file ZIP atau masukkan kode khusus ini saat revisi untuk melakukan perubahan tanpa pembayaran.`
-            : `Kuota revisi gratis Paket Professional telah habis terpakai (${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${escapeHtml(data.trackName)}.`;
+        const planLabelText = data.professionalRevisionPlanLabel || 'Paket Professional';
+        const expiresLabelText = data.professionalRevisionExpiresLabel || 'Selama kuota tersedia';
+        const isExpiredFlag = Boolean(data.professionalRevisionIsExpired);
+        const note = isExpiredFlag
+          ? `Masa berlaku kode revisi gratis ${escapeHtml(planLabelText)} telah berakhir pada <strong>${escapeHtml(expiresLabelText)}</strong> (terpakai ${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${escapeHtml(data.trackName)}.`
+          : remRev > 0
+            ? `Sisa Kuota Revisi Gratis: <strong>${remRev} dari ${maxRev} kali</strong> (terpakai ${usedRev}/${maxRev}) · Berlaku s/d <strong>${escapeHtml(expiresLabelText)}</strong>. Unggah file ZIP atau masukkan kode khusus ini saat revisi untuk mengecek sisa masa gratis &amp; revisi tanpa pembayaran.`
+            : `Kuota revisi gratis ${escapeHtml(planLabelText)} telah habis terpakai (${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${escapeHtml(data.trackName)}.`;
         return `<div class="pro-code-box">
-          <div class="pro-code-label">KODE KHUSUS REVISI PAKET PROFESSIONAL (MAKS. ${maxRev}X GRATIS)</div>
+          <div class="pro-code-label">KODE KHUSUS REVISI ${escapeHtml(planLabelText.toUpperCase())} (MAKS. ${maxRev}X GRATIS)</div>
           <div class="pro-code-val">${escapeHtml(data.professionalRevisionCode)}</div>
           <div class="pro-code-desc">${note}</div>
         </div>`;
@@ -723,7 +744,13 @@ export function printInvoiceDocument(data: InvoiceData): void {
       <div class="inv-title">INVOICE</div>
       <div class="inv-num">${escapeHtml(data.invoiceNumber)}</div>
       <div class="inv-date">Tanggal: ${escapeHtml(issuedDateText)}</div>
-      <div class="paid-stamp">${data.isFreeProfessionalRevision ? 'GRATIS · KUOTA PRO' : 'LUNAS · TERVERIFIKASI'}</div>
+      <div class="paid-stamp">${
+        data.isFreeProfessionalRevision
+          ? data.professionalRevisionPlanLabel?.toLowerCase().includes('ekonomis')
+            ? 'GRATIS · KUOTA EKO 3T'
+            : 'GRATIS · KUOTA PRO'
+          : 'LUNAS · TERVERIFIKASI'
+      }</div>
     </div>
   </div>
 

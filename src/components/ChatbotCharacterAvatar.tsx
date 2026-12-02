@@ -12,10 +12,10 @@ const EXPRESSION_CLASS_MAP: Record<ChatbotExpression, string> = {
 };
 
 const EXPRESSION_ALT_MAP: Record<ChatbotExpression, string> = {
-  greeting: 'Asisten RakitenDW menyapa dengan ramah',
-  happy: 'Asisten RakitenDW tersenyum senang membantu',
-  thinking: 'Asisten RakitenDW sedang menyiapkan jawaban',
-  attentive: 'Asisten RakitenDW sedang menyimak pertanyaan Anda',
+  greeting: 'Radha menyapa dengan ramah',
+  happy: 'Radha tersenyum senang membantu',
+  thinking: 'Radha sedang menyiapkan jawaban',
+  attentive: 'Radha sedang menyimak pertanyaan Kakak',
 };
 
 const SIZE_CLASS_MAP: Record<ChatbotAvatarSize, string> = {

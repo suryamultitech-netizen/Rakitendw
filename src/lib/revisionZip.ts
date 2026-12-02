@@ -1956,7 +1956,7 @@ export async function buildRevisionSubmissionZip(
   const filename = buildRevisionZipFilename(sourceZipFile.name);
   const proofFilename = options.paymentProofJpg
     ? filename.replace(/\.zip$/i, '.jpg')
-    : 'GRATIS-KUOTA-PROFESSIONAL';
+    : 'GRATIS-KUOTA-REVISI';
 
   const notesContent = [
     '=== PERMINTAAN REVISI WEBSITE — RakitenDW.web.id ===',
@@ -1971,8 +1971,16 @@ export async function buildRevisionSubmissionZip(
     `Nomor Resi        : ${options.receiptNumber || '-'}`,
     ...(options.professionalRevision
       ? [
-          `Kode Professional : ${options.professionalRevision.code}`,
+          `Kode Khusus Revisi: ${options.professionalRevision.code}`,
+          `Paket Kuota       : ${
+            options.professionalRevision.plan === 'ekonomis'
+              ? `Paket Ekonomis (${options.professionalRevision.durationYears ?? 3} Tahun)`
+              : `Paket Professional (${options.professionalRevision.durationYears ?? 1} Tahun)`
+          }`,
           `Kuota Terpakai    : ${options.professionalRevision.usedCount} / ${options.professionalRevision.maxCount} (Sisa ${Math.max(0, options.professionalRevision.maxCount - options.professionalRevision.usedCount)}x)`,
+          ...(options.professionalRevision.expiresAtIso
+            ? [`Masa Berlaku s/d  : ${options.professionalRevision.expiresAtIso.slice(0, 10)}`]
+            : []),
         ]
       : []),
     `File ZIP Sumber   : ${sourceZipFile.name}`,

@@ -106,7 +106,24 @@ export async function handleVerifyReceipt(req: Request, res: Response): Promise<
       res.status(400).json({ error: 'Silakan pilih gambar bukti pembayaran terlebih dahulu.' });
       return;
     }
-    const result = await verifyPaymentReceiptBufferWithGemini(file.buffer);
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+    const parsedAmount = Number(body.expectedAmount);
+    const expectedAmount =
+      Number.isFinite(parsedAmount) && parsedAmount > 0 ? Math.round(parsedAmount) : undefined;
+    const expectedPlanLabel =
+      typeof body.expectedPlanLabel === 'string' ? body.expectedPlanLabel.trim().slice(0, 120) : undefined;
+    const clientTimestampIso =
+      typeof body.clientTimestampIso === 'string' ? body.clientTimestampIso.trim().slice(0, 64) : undefined;
+    const parsedTz = Number(body.clientTzOffsetMinutes);
+    const clientTzOffsetMinutes =
+      Number.isFinite(parsedTz) && parsedTz >= -840 && parsedTz <= 720 ? Math.round(parsedTz) : undefined;
+
+    const result = await verifyPaymentReceiptBufferWithGemini(file.buffer, {
+      expectedAmount,
+      expectedPlanLabel,
+      clientTimestampIso,
+      clientTzOffsetMinutes,
+    });
     res.json(result);
   } catch (err) {
     const status = err instanceof GeminiApiError ? err.statusCode : 500;

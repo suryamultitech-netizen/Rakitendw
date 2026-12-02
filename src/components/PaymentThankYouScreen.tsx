@@ -151,7 +151,7 @@ export function PaymentThankYouScreen({
               </>
             ) : null}
             {summary.isFreeProfessionalRevision
-              ? 'Pengajuan revisi gratis menggunakan kuota Paket Professional Anda telah kami terima dan berkas website terbaru telah tersimpan ke sistem tim kami.'
+              ? `Pengajuan revisi gratis menggunakan kuota ${summary.professionalRevisionPlanLabel || 'Paket Resmi'} Anda telah kami terima dan berkas website terbaru telah tersimpan ke sistem tim kami.`
               : 'Konfirmasi pembayaran Anda telah kami terima dengan baik dan seluruh isian formulir telah dibersihkan secara otomatis.'}{' '}
             Tim kami segera memproses{' '}
             {summary.checkoutType === 'revision'
@@ -176,7 +176,7 @@ export function PaymentThankYouScreen({
                   Ringkasan Konfirmasi Pesanan ·{' '}
                   <span className="text-emerald-800">
                     {summary.isFreeProfessionalRevision
-                      ? 'Gratis · Kuota Paket Professional'
+                      ? `Gratis · Kuota ${summary.professionalRevisionPlanLabel || 'Revisi Resmi'}`
                       : 'Pembayaran Terkonfirmasi'}
                   </span>
                 </p>
@@ -238,13 +238,16 @@ export function PaymentThankYouScreen({
               </div>
             </dl>
 
-            {/* Professional Special Revision Code Card */}
+            {/* Special Revision Code Card (Ekonomis 3 Thn 15x / Pro 1 Thn 5x / Pro 3 Thn 30x) */}
             {summary.professionalRevisionCode && (
               <div className="p-4 sm:p-5 rounded-2xl bg-[#0B1B34] border border-amber-400/55 text-white text-left space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-300">
                     <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Kode Khusus Revisi Paket Professional</span>
+                    <span>
+                      Kode Khusus Revisi ·{' '}
+                      {summary.professionalRevisionPlanLabel || 'Paket Professional'}
+                    </span>
                   </p>
                   <span className="text-[11px] font-semibold text-amber-200 tabular-nums">
                     Sisa Kuota: {summary.professionalRevisionRemaining ?? 0} /{' '}
@@ -253,13 +256,13 @@ export function PaymentThankYouScreen({
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
-                  <code className="text-base sm:text-lg font-extrabold tracking-wider text-white font-mono">
+                  <code className="text-sm sm:text-base font-extrabold tracking-wide text-white font-mono break-all">
                     {summary.professionalRevisionCode}
                   </code>
                   <button
                     type="button"
                     onClick={handleCopyProCode}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1B34] bg-amber-300 hover:bg-amber-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1B34] bg-amber-300 hover:bg-amber-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     {copiedProCode ? (
                       <>
@@ -275,10 +278,18 @@ export function PaymentThankYouScreen({
                   </button>
                 </div>
 
+                {summary.professionalRevisionValiditySummary && (
+                  <p className="text-[11px] font-semibold text-sky-200">
+                    Masa Berlaku: {summary.professionalRevisionValiditySummary}
+                  </p>
+                )}
+
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  {(summary.professionalRevisionRemaining ?? 0) > 0
-                    ? 'Kode ini juga tercetak otomatis di printout Invoice PDF di dalam file ZIP Anda. Saat mengajukan revisi berikutnya, cukup unggah file ZIP atau masukkan kode ini untuk revisi gratis tanpa pembayaran.'
-                    : 'Seluruh kuota 5x revisi gratis Paket Professional telah digunakan. Revisi selanjutnya mengikuti tarif reguler.'}
+                  {summary.professionalRevisionIsExpired
+                    ? `Masa berlaku kode revisi gratis ${summary.professionalRevisionPlanLabel || ''} telah berakhir. Revisi selanjutnya mengikuti tarif reguler.`
+                    : (summary.professionalRevisionRemaining ?? 0) > 0
+                      ? 'Kode ini otomatis tercetak pada Invoice PDF di dalam file ZIP Anda dan menyimpan sisa kuota serta masa berlakunya. Saat mengajukan revisi berikutnya, cukup unggah file ZIP atau masukkan kode ini agar builder langsung menampilkan sisa kuota & status masa berlakunya.'
+                      : `Seluruh kuota ${summary.professionalRevisionMax ?? 5}x revisi gratis ${summary.professionalRevisionPlanLabel || ''} telah digunakan. Revisi selanjutnya mengikuti tarif reguler.`}
                 </p>
               </div>
             )}

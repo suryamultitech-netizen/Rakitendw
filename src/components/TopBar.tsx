@@ -74,8 +74,8 @@ export function TopBar({
               decorative
               className="ring-1 ring-white/80 shadow-xs transition-transform duration-150 group-hover:scale-105"
             />
-            <span className="sm:hidden">Tanya Gratis</span>
-            <span className="hidden sm:inline">Tanya Gratis, Jangan Sungkan</span>
+            <span className="sm:hidden">Tanya Radha</span>
+            <span className="hidden sm:inline">Tanya Radha, Jangan Sungkan</span>
           </button>
         </div>
       </header>
