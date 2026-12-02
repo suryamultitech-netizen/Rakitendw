@@ -37,8 +37,8 @@ const WORKFLOW_STEPS = [
   },
   {
     num: '02',
-    title: 'Isi atau Unggah PDF / ZIP',
-    detail: 'Konten & kategori terdeteksi otomatis',
+    title: 'Isi, Unggah PDF, atau Inspirasi URL',
+    detail: 'Tempel alamat web favorit agar gaya template langsung menyesuaikan',
   },
   {
     num: '03',
@@ -173,8 +173,10 @@ export function LandingSelector({
               Kamu mau <span className="brand-text-gradient">buat web</span> untuk apa?
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md">
-              Pilih kategori untuk buat website baru, atau pilih <strong>Revisi Website</strong>{' '}
-              jika sudah memiliki file ZIP dari RakitenDW.
+              Pilih kategori untuk buat website baru (dilengkapi fasilitas{' '}
+              <strong className="text-[#0B1220]">Inspirasi Website</strong> untuk meniru gaya
+              alamat website referensi), atau pilih <strong>Revisi Website</strong> untuk pelanggan
+              lama.
             </p>
           </div>
 

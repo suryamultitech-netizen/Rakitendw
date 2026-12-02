@@ -5,10 +5,12 @@ import type {
   GeneratedTextFile,
   PersonalSiteData,
   ProductItem,
+  SiteInspirationStyle,
   ThemeId,
   UmkmSiteData,
 } from '../types/site';
 import { slugifyFilename } from './imageUtils';
+import type { ProfessionalRevisionZipMeta } from './professionalRevisionCode';
 
 export function normalizeWhatsAppNumber(raw: string): string {
   const digits = (raw || '').replace(/\D/g, '');
@@ -507,6 +509,64 @@ const THEME_TOKENS: Record<ThemeId, ThemeTokens> = {
   },
 };
 
+function resolveEffectiveThemeTokens(site: AnySiteData): ThemeTokens {
+  const base = THEME_TOKENS[site.theme] ?? THEME_TOKENS['stone-atelier'];
+  const insp: SiteInspirationStyle | undefined = site.inspirationStyle;
+  if (!insp) {
+    if (site.track === 'corporate') {
+      return {
+        ...base,
+        radius: '4px',
+        radiusLg: '8px',
+      };
+    }
+    return base;
+  }
+
+  const cornerRadii =
+    insp.cornerStyle === 'sharp'
+      ? { radius: '2px', radiusLg: '4px' }
+      : insp.cornerStyle === 'rounded'
+        ? { radius: '12px', radiusLg: '20px' }
+        : { radius: '6px', radiusLg: '12px' };
+
+  return {
+    ...base,
+    isDark: insp.isDark,
+    googleFontUrl: insp.googleFontUrl || base.googleFontUrl,
+    fontDisplay: insp.fontDisplay || base.fontDisplay,
+    fontBody: insp.fontBody || base.fontBody,
+    bg: insp.bg || base.bg,
+    surface: insp.surface || base.surface,
+    surfaceMuted: insp.surfaceMuted || base.surfaceMuted,
+    ink: insp.ink || base.ink,
+    inkMuted: insp.inkMuted || base.inkMuted,
+    border: insp.border || base.border,
+    accent: insp.accent || base.accent,
+    accentHover: insp.accentHover || base.accentHover,
+    accentContrast: insp.accentContrast || base.accentContrast,
+    headerBg: insp.headerBg || base.headerBg,
+    headerInk: insp.headerInk || base.headerInk,
+    headerInkMuted: insp.headerInkMuted || base.headerInkMuted,
+    headerBorder: insp.headerBorder || base.headerBorder,
+    headerAccent: insp.headerAccent || base.headerAccent,
+    headerCtaBg: insp.headerCtaBg || base.headerCtaBg,
+    headerCtaInk: insp.headerCtaInk || base.headerCtaInk,
+    radius: cornerRadii.radius,
+    radiusLg: cornerRadii.radiusLg,
+  };
+}
+
+function buildBodyClassAttr(site: AnySiteData): string {
+  const classes = [`track-${site.track}`];
+  if (site.inspirationStyle) {
+    classes.push('has-inspiration');
+    classes.push(`insp-layout-${site.inspirationStyle.layoutStyle}`);
+    classes.push(`insp-mood-${site.inspirationStyle.visualMood}`);
+  }
+  return classes.join(' ');
+}
+
 function sanitizeCssUrlValue(rawUrl: string): string {
   const safe = sanitizeUrl(rawUrl, true);
   if (!safe) return '';
@@ -531,8 +591,8 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-function generateSharedStylesCss(themeId: ThemeId, backgroundImageHref?: string): string {
-  const t = THEME_TOKENS[themeId] ?? THEME_TOKENS['stone-atelier'];
+function generateSharedStylesCss(site: AnySiteData, backgroundImageHref?: string): string {
+  const t = resolveEffectiveThemeTokens(site);
   const customBgUrl = backgroundImageHref ? sanitizeCssUrlValue(backgroundImageHref) : '';
   const scrimTop = hexToRgba(t.bg, t.isDark ? 0.56 : 0.54);
   const scrimBottom = hexToRgba(t.bg, t.isDark ? 0.68 : 0.66);
@@ -1927,6 +1987,236 @@ button, input, textarea, select {
     font-size: 0.84rem;
   }
 }
+
+/* ==================== AUTHORITATIVE EXECUTIVE CORPORATE ARCHITECTURE ==================== */
+body.track-corporate .site-header {
+  border-bottom: 1px solid var(--header-border);
+  box-shadow: 0 12px 32px -20px rgba(0, 0, 0, 0.55);
+}
+
+body.track-corporate .site-header::before {
+  content: '';
+  display: block;
+  height: 3px;
+  background: linear-gradient(90deg, var(--accent), var(--header-accent), var(--accent));
+}
+
+body.track-corporate .header-inner {
+  min-height: 76px;
+}
+
+body.track-corporate .brand-mark {
+  font-size: 1.38rem;
+  letter-spacing: 0.01em;
+}
+
+body.track-corporate .site-nav {
+  gap: 2.15rem;
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-weight: 500;
+}
+
+body.track-corporate .header-cta {
+  padding: 0.62rem 1.3rem;
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+body.track-corporate .hero {
+  padding: 4.5rem 0 4rem;
+}
+
+body.track-corporate .eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--accent);
+}
+
+body.track-corporate .eyebrow::before {
+  content: '';
+  width: 28px;
+  height: 1.5px;
+  background: var(--accent);
+  flex-shrink: 0;
+}
+
+body.track-corporate .hero-title {
+  font-size: clamp(2.35rem, 4.3vw, 3.65rem);
+  line-height: 1.09;
+  letter-spacing: -0.018em;
+}
+
+body.track-corporate .hero-desc {
+  font-size: 1.05rem;
+  line-height: 1.72;
+}
+
+body.track-corporate .meta-line {
+  padding-top: 1.15rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.82rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+body.track-corporate .hero-media {
+  border: 1px solid var(--border);
+  box-shadow: 0 28px 60px -30px rgba(0, 0, 0, 0.42);
+  position: relative;
+}
+
+body.track-corporate .hero-media::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+
+body.track-corporate .band-section {
+  background: var(--header-bg);
+  color: var(--header-ink);
+  border-top: 1px solid var(--header-border);
+  border-bottom: 2px solid var(--accent);
+  padding: 3rem 0;
+}
+
+body.track-corporate .band-section .three-col-grid {
+  gap: 0;
+}
+
+body.track-corporate .band-section .three-col-grid > div {
+  padding: 0.25rem 2rem;
+  border-left: 1px solid var(--header-border);
+}
+
+body.track-corporate .band-section .three-col-grid > div:first-child {
+  padding-left: 0;
+  border-left: none;
+}
+
+body.track-corporate .band-section .metric-value {
+  font-size: clamp(2.15rem, 3.3vw, 2.95rem);
+  color: var(--header-accent);
+  letter-spacing: -0.02em;
+}
+
+body.track-corporate .band-section .metric-label {
+  color: var(--header-ink);
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  letter-spacing: 0.09em;
+}
+
+body.track-corporate .band-section .metric-context {
+  color: var(--header-ink-muted);
+}
+
+body.track-corporate .numbered-list {
+  border-top: 2px solid var(--ink);
+}
+
+body.track-corporate .numbered-row {
+  padding: 2.15rem 0;
+  transition: background-color 0.2s ease;
+}
+
+body.track-corporate .row-index {
+  color: var(--accent);
+  font-size: 1.55rem;
+}
+
+body.track-corporate .case-card {
+  border-top: 3px solid var(--accent);
+  padding: 1.9rem;
+  box-shadow: 0 14px 32px -24px rgba(0, 0, 0, 0.28);
+}
+
+body.track-corporate .case-card .meta-quiet {
+  text-transform: uppercase;
+  letter-spacing: 0.11em;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+body.track-corporate .case-metric {
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  font-variant-numeric: tabular-nums;
+}
+
+body.track-corporate .inquiry-box {
+  border-top: 3px solid var(--accent);
+  box-shadow: 0 18px 40px -28px rgba(0, 0, 0, 0.25);
+}
+
+@media (max-width: 960px) {
+  body.track-corporate .band-section .three-col-grid > div {
+    padding: 1rem 0;
+    border-left: none;
+    border-top: 1px solid var(--header-border);
+  }
+  body.track-corporate .band-section .three-col-grid > div:first-child {
+    border-top: none;
+    padding-top: 0;
+  }
+}
+
+/* ==================== WEBSITE INSPIRATION LAYOUT & MOOD MODES ==================== */
+body.insp-layout-editorial-centered .hero-grid {
+  grid-template-columns: minmax(0, 860px);
+  justify-content: center;
+  text-align: center;
+  gap: 2.25rem;
+}
+
+body.insp-layout-editorial-centered .hero-copy {
+  align-items: center;
+}
+
+body.insp-layout-editorial-centered .hero-desc {
+  margin-inline: auto;
+}
+
+body.insp-layout-editorial-centered .hero-actions {
+  justify-content: center;
+}
+
+body.insp-layout-editorial-centered .hero-media {
+  max-height: 440px;
+}
+
+body.insp-layout-asymmetric-showcase .hero-grid {
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+  gap: 2.75rem;
+}
+
+body.insp-mood-bold-contemporary .hero-title {
+  letter-spacing: -0.035em;
+  font-weight: 700;
+}
+
+body.insp-mood-bold-contemporary .btn-primary {
+  box-shadow: 0 10px 24px -10px var(--accent);
+}
+
+body.insp-mood-warm-luxury .site-header {
+  border-bottom-width: 1px;
+}
+
+body.insp-mood-minimal-modern .site-header {
+  border-bottom: 1px solid var(--header-border);
+  box-shadow: none;
+}
+
 ${customBgRules}
 `;
 }
@@ -2627,7 +2917,8 @@ function generateUmkmIndexHtml(
     qrisImageHref?: string;
   }
 ): string {
-  const t = THEME_TOKENS[site.theme] ?? THEME_TOKENS['stone-atelier'];
+  const t = resolveEffectiveThemeTokens(site);
+  const bodyClass = buildBodyClassAttr(site);
   const title = escapeHtml(site.businessName || 'Website UMKM');
   const category = escapeHtml(site.businessCategory || 'UMKM Lokal');
   const tagline = escapeHtml(site.tagline || 'Produk berkualitas, pesan praktis lewat WhatsApp');
@@ -2754,7 +3045,7 @@ function generateUmkmIndexHtml(
     <link href="${t.googleFontUrl}" rel="stylesheet" />
     ${stylesBlock}
   </head>
-  <body>
+  <body class="${bodyClass}">
     <header class="site-header">
       <div class="container header-inner">
         <a href="#beranda" class="brand-mark" data-go-page="beranda">
@@ -3095,7 +3386,8 @@ function generateCorporateIndexHtml(
     servicesForHtml?: CorporateService[];
   }
 ): string {
-  const t = THEME_TOKENS[site.theme] ?? THEME_TOKENS['stone-atelier'];
+  const t = resolveEffectiveThemeTokens(site);
+  const bodyClass = buildBodyClassAttr(site);
   const name = escapeHtml(site.companyName || 'Perusahaan Anda');
   const industry = escapeHtml(site.industry || 'Layanan Korporasi');
   const metaParts = [
@@ -3196,7 +3488,7 @@ function generateCorporateIndexHtml(
     <link href="${t.googleFontUrl}" rel="stylesheet" />
     ${stylesBlock}
   </head>
-  <body>
+  <body class="${bodyClass}">
     <header class="site-header">
       <div class="container header-inner">
         <a href="#beranda" class="brand-mark" data-go-page="beranda">
@@ -3643,7 +3935,8 @@ function generatePersonalIndexHtml(
   site: PersonalSiteData,
   options: { inlineCss?: string; inlineJs?: string; portraitHref?: string; logoImageHref?: string }
 ): string {
-  const t = THEME_TOKENS[site.theme] ?? THEME_TOKENS['stone-atelier'];
+  const t = resolveEffectiveThemeTokens(site);
+  const bodyClass = buildBodyClassAttr(site);
   const fullName = escapeHtml(site.fullName || 'Nama Anda');
   const roleTitle = escapeHtml(site.roleTitle || 'Profesional & Kreator');
   const metaLine = [site.location, site.availability]
@@ -3722,7 +4015,7 @@ function generatePersonalIndexHtml(
     <link href="${t.googleFontUrl}" rel="stylesheet" />
     ${stylesBlock}
   </head>
-  <body>
+  <body class="${bodyClass}">
     <header class="site-header">
       <div class="container header-inner">
         <a href="#beranda" class="brand-mark" data-go-page="beranda">
@@ -3980,7 +4273,7 @@ function buildPlannedBundle(site: AnySiteData, options: BundleOptions): PlannedE
   };
 
   const backgroundPath = registerAsset(site.backgroundImage, 'background');
-  const css = generateSharedStylesCss(site.theme, backgroundPath);
+  const css = generateSharedStylesCss(site, backgroundPath);
 
   if (site.track === 'corporate') {
     const logoPath = registerAsset(site.logoImage, 'logo');
@@ -4047,7 +4340,8 @@ export function buildPreviewSrcDoc(site: AnySiteData): string {
 }
 
 export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
-  const t = THEME_TOKENS[site.theme] || THEME_TOKENS['stone-atelier'];
+  const t = resolveEffectiveThemeTokens(site);
+  const isCorporate = site.track === 'corporate';
   const landingCustomBgUrl = site.backgroundImage
     ? sanitizeCssUrlValue(resolvePreviewAssetUrl(sanitizeUrl(site.backgroundImage, true), true))
     : '';
@@ -4300,8 +4594,8 @@ export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
     }
     .lp-strip {
       padding: 16px 28px;
-      background: var(--surface);
-      border-top: 1px solid var(--border);
+      background: ${isCorporate ? 'var(--header-bg)' : 'var(--surface)'};
+      border-top: 1px solid ${isCorporate ? 'var(--accent)' : 'var(--border)'};
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
       gap: 18px;
@@ -4309,19 +4603,21 @@ export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
     }
     .lp-stat {
       min-width: 0;
+      ${isCorporate ? 'border-left: 1px solid rgba(255,255,255,0.14); padding-left: 14px;' : ''}
     }
+    ${isCorporate ? '.lp-stat:first-child { border-left: none; padding-left: 0; }' : ''}
     .lp-stat-val {
       font-family: var(--font-display);
-      font-size: 15px;
+      font-size: ${isCorporate ? '17px' : '15px'};
       font-weight: 600;
-      color: var(--accent);
+      color: ${isCorporate ? t.headerAccent : 'var(--accent)'};
       line-height: 1.2;
     }
     .lp-stat-lbl {
       margin-top: 3px;
       font-size: 11.5px;
       line-height: 1.35;
-      color: var(--ink-muted);
+      color: ${isCorporate ? 'var(--header-ink-muted)' : 'var(--ink-muted)'};
       display: -webkit-box;
       -webkit-line-clamp: 2;
       -webkit-box-orient: vertical;
@@ -4562,6 +4858,7 @@ export async function exportSiteToZip(
   options?: {
     overrideFilename?: string;
     extraTextFiles?: Array<{ name: string; content: string }>;
+    professionalRevision?: ProfessionalRevisionZipMeta;
   }
 ): Promise<{
   blob: Blob;
@@ -4620,7 +4917,14 @@ export async function exportSiteToZip(
 
   const portableSite = buildPortableSiteForJson(site, sourceToZipPath);
   const portableJsonText = JSON.stringify(
-    { version: 1, exportedAt: new Date().toISOString(), site: portableSite },
+    {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      site: portableSite,
+      ...(options?.professionalRevision
+        ? { professionalRevision: options.professionalRevision }
+        : {}),
+    },
     null,
     2
   );

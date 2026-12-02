@@ -6,8 +6,10 @@ import {
   apiErrorMiddleware,
   handleDriveStatus,
   handleDriveUpload,
+  handleInspectInspiration,
   handleParsePdf,
   handlePolishCopy,
+  handleRakitenChat,
   handleVerifyReceipt,
   pdfUpload,
   receiptUpload,
@@ -27,6 +29,8 @@ async function startServer() {
   app.post('/api/gemini/parse-pdf', pdfUpload.single('file'), handleParsePdf);
   app.post('/api/gemini/polish-copy', handlePolishCopy);
   app.post('/api/gemini/verify-receipt', receiptUpload.single('file'), handleVerifyReceipt);
+  app.post('/api/gemini/chat', handleRakitenChat);
+  app.post('/api/gemini/inspect-inspiration', handleInspectInspiration);
   app.get('/api/drive/status', handleDriveStatus);
   app.post('/api/drive/upload', zipUpload.single('file'), handleDriveUpload);
 

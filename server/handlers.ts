@@ -4,6 +4,8 @@ import {
   GeminiApiError,
   MAX_PDF_BYTES,
   MAX_PROOF_IMAGE_BYTES,
+  analyzeWebsiteInspirationWithGemini,
+  chatWithRakitenAssistantWithGemini,
   parsePdfBufferWithGemini,
   polishCopyServerWithGemini,
   verifyPaymentReceiptBufferWithGemini,
@@ -112,6 +114,43 @@ export async function handleVerifyReceipt(req: Request, res: Response): Promise<
       err instanceof Error
         ? err.message
         : 'Gagal memeriksa gambar bukti pembayaran saat ini. Silakan coba lagi.';
+    res.status(status).json({ error: message });
+  }
+}
+
+export async function handleRakitenChat(req: Request, res: Response): Promise<void> {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const messages = Array.isArray(body.messages) ? body.messages : [];
+    const activeTrack =
+      typeof body.activeTrack === 'string' && VALID_TRACKS.has(body.activeTrack as WebsiteTrack)
+        ? (body.activeTrack as WebsiteTrack)
+        : null;
+    const result = await chatWithRakitenAssistantWithGemini(messages, activeTrack);
+    res.json(result);
+  } catch (err) {
+    const status = err instanceof GeminiApiError ? err.statusCode : 500;
+    const message =
+      err instanceof Error
+        ? err.message
+        : 'Asisten RakitenDW sedang sibuk. Silakan coba beberapa saat lagi.';
+    res.status(status).json({ error: message });
+  }
+}
+
+export async function handleInspectInspiration(req: Request, res: Response): Promise<void> {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const rawUrl = typeof body.url === 'string' ? body.url : '';
+    const track = normalizeTrack(body.track);
+    const result = await analyzeWebsiteInspirationWithGemini(rawUrl, track);
+    res.json(result);
+  } catch (err) {
+    const status = err instanceof GeminiApiError ? err.statusCode : 500;
+    const message =
+      err instanceof Error
+        ? err.message
+        : 'Gagal menganalisis gaya website inspirasi. Pastikan alamat website valid dan coba lagi.';
     res.status(status).json({ error: message });
   }
 }

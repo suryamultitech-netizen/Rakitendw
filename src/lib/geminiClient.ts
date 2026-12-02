@@ -1,4 +1,4 @@
-import type { WebsiteTrack } from '../types/site';
+import type { SiteInspirationStyle, WebsiteTrack } from '../types/site';
 
 const MAX_PDF_BYTES = 12 * 1024 * 1024;
 const MAX_PROOF_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -206,5 +206,65 @@ export async function verifyPaymentReceiptWithGemini(
   return readJsonResponse<ReceiptVerificationResult>(
     resp,
     'Gagal memeriksa gambar bukti pembayaran saat ini. Silakan ulangi upload beberapa saat lagi.'
+  );
+}
+
+export interface ClientChatMessage {
+  role: 'user' | 'model';
+  text: string;
+}
+
+export async function sendRakitenChatMessage(
+  messages: ClientChatMessage[],
+  activeTrack?: WebsiteTrack | null
+): Promise<string> {
+  let resp: Response;
+  try {
+    resp = await fetch('/api/gemini/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        messages: messages.slice(-16),
+        activeTrack: activeTrack ?? undefined,
+      }),
+    });
+  } catch {
+    throw new Error(
+      'Koneksi ke server terputus saat menghubungi asisten. Periksa jaringan Anda lalu coba lagi.'
+    );
+  }
+
+  const parsed = await readJsonResponse<{ reply: string }>(
+    resp,
+    'Asisten RakitenDW sedang sibuk. Silakan coba kirim ulang pertanyaan Anda.'
+  );
+  return parsed.reply;
+}
+
+export async function inspectWebsiteInspirationWithGemini(
+  url: string,
+  track: WebsiteTrack
+): Promise<SiteInspirationStyle> {
+  const cleaned = clampString(url, 320);
+  if (!cleaned) {
+    throw new Error('Masukkan alamat website inspirasi terlebih dahulu.');
+  }
+
+  let resp: Response;
+  try {
+    resp = await fetch('/api/gemini/inspect-inspiration', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: cleaned, track }),
+    });
+  } catch {
+    throw new Error(
+      'Koneksi ke server terputus saat menganalisis website inspirasi. Silakan coba lagi.'
+    );
+  }
+
+  return readJsonResponse<SiteInspirationStyle>(
+    resp,
+    'Gagal menganalisis gaya alamat website tersebut. Pastikan alamat website benar lalu coba lagi.'
   );
 }

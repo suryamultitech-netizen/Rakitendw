@@ -752,13 +752,20 @@ export function PersonalQuestionnaire({
         <div className="space-y-6">
           <ThemeAndBackgroundPicker
             heading="Pilih gaya visual website Personal Branding"
+            track="personal"
             selectedTheme={site.theme}
             backgroundImage={site.backgroundImage}
+            inspirationStyle={site.inspirationStyle}
             onSelectTheme={(themeId) => updateField('theme', themeId)}
             onUploadBackground={(e) =>
               handleImageUpload(e, (url) => updateField('backgroundImage', url), 1600)
             }
             onClearBackground={() => updateField('backgroundImage', undefined)}
+            onApplyInspiration={(style) => {
+              updateField('inspirationStyle', style);
+              onFocusPreviewSection?.('beranda');
+            }}
+            onClearInspiration={() => updateField('inspirationStyle', undefined)}
           />
 
           <div className="pt-5 border-t border-slate-200 grid sm:grid-cols-2 gap-4">

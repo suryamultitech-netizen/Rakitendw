@@ -1,10 +1,13 @@
-import { useState, type ChangeEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   AlertCircle,
   Check,
+  Globe,
   ImagePlus,
   Loader2,
   Plus,
+  RotateCcw,
+  Sparkles,
   Trash2,
   Wand2,
 } from 'lucide-react';
@@ -16,7 +19,7 @@ import type {
 } from '../types/site';
 import { CORPORATE_PRESETS } from '../data/presets';
 import { compressImageFile } from '../lib/imageUtils';
-import { polishCopyWithGemini } from '../lib/geminiClient';
+import { inspectWebsiteInspirationWithGemini, polishCopyWithGemini } from '../lib/geminiClient';
 import { ThemeAndBackgroundPicker } from './ThemeAndBackgroundPicker';
 import { BannerUploadCard } from './BannerUploadCard';
 import { BackgroundUploadCard } from './BackgroundUploadCard';
@@ -39,9 +42,34 @@ export function CorporateQuestionnaire({
   const [section, setSection] = useState<CorpSection>('profil');
   const [isPolishing, setIsPolishing] = useState(false);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [inspUrlInput, setInspUrlInput] = useState(site.inspirationStyle?.sourceUrl ?? '');
+  const [isInspectingUrl, setIsInspectingUrl] = useState(false);
+  const [inspError, setInspError] = useState<string | null>(null);
 
   function updateField<K extends keyof CorporateSiteData>(key: K, value: CorporateSiteData[K]) {
     onChange({ ...site, [key]: value });
+  }
+
+  async function handleQuickInspirationSubmit(e: FormEvent) {
+    e.preventDefault();
+    const trimmed = inspUrlInput.trim();
+    if (!trimmed || isInspectingUrl) return;
+    setIsInspectingUrl(true);
+    setInspError(null);
+    try {
+      const style = await inspectWebsiteInspirationWithGemini(trimmed, 'corporate');
+      updateField('inspirationStyle', style);
+      setInspUrlInput(style.sourceUrl);
+      onFocusPreviewSection?.('beranda');
+    } catch (err) {
+      setInspError(
+        err instanceof Error
+          ? err.message
+          : 'Gagal membaca gaya alamat website tersebut. Coba alamat lain.'
+      );
+    } finally {
+      setIsInspectingUrl(false);
+    }
   }
 
   function updateMetric(index: number, patch: Partial<CorporateMetric>) {
@@ -173,9 +201,83 @@ export function CorporateQuestionnaire({
           Susun Profil &amp; Kapabilitas Perusahaan
         </h1>
         <p className="mt-1 text-sm text-slate-600">
-          Jawab pertanyaan khusus B2B di bawah ini untuk membentuk halaman korporat berwibawa dengan
-          formulir permintaan penawaran ke WhatsApp Bisnis.
+          Desain eksekutif berwibawa khusus korporasi (langsung Paket Professional — gratis 5x
+          revisi &amp; 2 email sesuai nama domain).
         </p>
+      </div>
+
+      {/* Quick Inspirasi Website Panel for Corporate */}
+      <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 text-white space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-amber-300">
+              <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Fasilitas Inspirasi Website</span>
+            </p>
+            <p className="mt-0.5 text-xs text-slate-300">
+              Masukkan alamat website referensi, seluruh warna, tipografi &amp; tata letak template
+              korporasi otomatis menyesuaikan.
+            </p>
+          </div>
+          {site.inspirationStyle && (
+            <button
+              type="button"
+              onClick={() => {
+                updateField('inspirationStyle', undefined);
+                setInspError(null);
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-white bg-white/10 hover:bg-white/20 rounded-md cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" aria-hidden="true" />
+              <span>Reset Tema</span>
+            </button>
+          )}
+        </div>
+        <form onSubmit={handleQuickInspirationSubmit} className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1 min-w-0">
+            <Globe
+              className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
+            <input
+              type="text"
+              value={inspUrlInput}
+              onChange={(e) => {
+                setInspUrlInput(e.target.value);
+                if (inspError) setInspError(null);
+              }}
+              placeholder="Contoh: mckinsey.com atau bcg.com"
+              disabled={isInspectingUrl}
+              className="w-full pl-9 pr-3 py-2 text-sm bg-white/10 text-white placeholder:text-slate-400 border border-white/20 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-300/40 focus:border-amber-300"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={isInspectingUrl || !inspUrlInput.trim()}
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-950 bg-amber-300 hover:bg-amber-200 disabled:opacity-50 rounded-lg cursor-pointer whitespace-nowrap"
+          >
+            {isInspectingUrl ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                <span>Menyesuaikan...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Ikuti Gaya Website</span>
+              </>
+            )}
+          </button>
+        </form>
+        {inspError && <p className="text-xs text-rose-300">{inspError}</p>}
+        {site.inspirationStyle && (
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs text-amber-200 border-t border-white/10">
+            <span className="truncate">
+              Aktif mengikuti: <strong>{site.inspirationStyle.siteName}</strong> —{' '}
+              <span className="text-slate-300">{site.inspirationStyle.styleSummary}</span>
+            </span>
+          </div>
+        )}
       </div>
 
       {/* 10-Type Corporate Preset Dropdown */}
@@ -746,13 +848,21 @@ export function CorporateQuestionnaire({
         <div className="space-y-6">
           <ThemeAndBackgroundPicker
             heading="Pilih nuansa visual website Corporate"
+            track="corporate"
             selectedTheme={site.theme}
             backgroundImage={site.backgroundImage}
+            inspirationStyle={site.inspirationStyle}
             onSelectTheme={(themeId) => updateField('theme', themeId)}
             onUploadBackground={(e) =>
               handleImageUpload(e, (url) => updateField('backgroundImage', url), 1600)
             }
             onClearBackground={() => updateField('backgroundImage', undefined)}
+            onApplyInspiration={(style) => {
+              updateField('inspirationStyle', style);
+              setInspUrlInput(style.sourceUrl);
+              onFocusPreviewSection?.('beranda');
+            }}
+            onClearInspiration={() => updateField('inspirationStyle', undefined)}
           />
 
           <div className="pt-5 border-t border-slate-200 grid sm:grid-cols-2 gap-4">

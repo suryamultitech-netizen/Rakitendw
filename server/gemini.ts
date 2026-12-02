@@ -1,5 +1,11 @@
 import { GoogleGenAI, ThinkingLevel, Type, type Schema } from '@google/genai';
-import type { WebsiteTrack } from '../src/types/site.ts';
+import type {
+  InspirationCornerStyle,
+  InspirationLayoutStyle,
+  InspirationVisualMood,
+  SiteInspirationStyle,
+  WebsiteTrack,
+} from '../src/types/site.ts';
 
 export const MAX_PDF_BYTES = 12 * 1024 * 1024;
 export const MAX_PROOF_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -78,7 +84,10 @@ async function callWithTransientRetry<T>(fn: () => Promise<T>, maxRetries = 1): 
   throw lastErr;
 }
 
-function mapGeminiServerError(err: unknown, context: 'pdf' | 'copy' | 'receipt'): GeminiApiError {
+function mapGeminiServerError(
+  err: unknown,
+  context: 'pdf' | 'copy' | 'receipt' | 'chat' | 'inspiration'
+): GeminiApiError {
   if (err instanceof GeminiApiError) {
     return err;
   }
@@ -124,6 +133,18 @@ function mapGeminiServerError(err: unknown, context: 'pdf' | 'copy' | 'receipt')
         504
       );
     }
+    if (context === 'chat') {
+      return new GeminiApiError(
+        'Asisten sedang sibuk merespons. Silakan kirim ulang pertanyaan Anda.',
+        504
+      );
+    }
+    if (context === 'inspiration') {
+      return new GeminiApiError(
+        'Waktu membaca inspirasi alamat website habis. Pastikan alamat website dapat diakses lalu coba lagi.',
+        504
+      );
+    }
     return new GeminiApiError(
       'Waktu pemrosesan PDF habis karena dokumen terlalu besar atau padat. Coba kompres atau kurangi halaman PDF lalu ulangi.',
       504
@@ -144,6 +165,18 @@ function mapGeminiServerError(err: unknown, context: 'pdf' | 'copy' | 'receipt')
   if (context === 'receipt') {
     return new GeminiApiError(
       'Gagal memeriksa gambar bukti pembayaran saat ini. Silakan ulangi upload beberapa saat lagi.',
+      502
+    );
+  }
+  if (context === 'chat') {
+    return new GeminiApiError(
+      'Asisten RakitenDW sedang mengalami gangguan sementara. Silakan coba lagi atau hubungi Admin via WhatsApp.',
+      502
+    );
+  }
+  if (context === 'inspiration') {
+    return new GeminiApiError(
+      'Gagal menganalisis gaya alamat website tersebut. Pastikan alamat website ditulis dengan benar lalu coba lagi.',
       502
     );
   }
@@ -888,5 +921,535 @@ export async function verifyPaymentReceiptBufferWithGemini(
     };
   } catch (err) {
     throw mapGeminiServerError(err, 'receipt');
+  }
+}
+
+export interface RakitenChatMessage {
+  role: 'user' | 'model';
+  text: string;
+}
+
+const RAKITEN_CHAT_SYSTEM_INSTRUCTION = `Anda adalah Asisten Pendamping Resmi RakitenDW (rakitendw.id), layanan pembuatan website profesional Indonesia yang praktis, transparan, dan terima beres.
+
+Tugas Anda:
+- Membantu dan memandu calon pengguna maupun pelanggan lama dengan bahasa Indonesia yang hangat, ramah, jelas, terstruktur, dan ringkas.
+- Jawab pertanyaan sesuai informasi resmi RakitenDW di bawah ini. Jangan mengarang harga atau kebijakan di luar daftar ini.
+- Gunakan format paragraf pendek atau poin singkat yang mudah dibaca. Hindari jargon teknis yang rumit.
+
+Informasi Resmi RakitenDW:
+1. Kategori Website yang Tersedia:
+   - UMKM & Toko Online: katalog produk, foto menu/produk, keranjang belanja, dan pesanan langsung ke WhatsApp.
+   - Corporate & Perusahaan: company profile berwibawa & elegan (jejak rekam metrik, kapabilitas/layanan, studi kasus klien, kontak bisnis). Khusus Corporate langsung diarahkan ke Paket Professional.
+   - Personal Branding: portofolio karya, fokus keahlian, pengalaman karier, dan ajakan kolaborasi via WhatsApp.
+   - Revisi Website (Pelanggan Lama): unggah file ZIP hasil RakitenDW untuk menambah produk, mengganti foto/banner/background, atau mengubah teks langsung di builder.
+
+2. Fitur Unggulan:
+   - Terima Beres (All-in-One): tidak perlu pusing bayar domain & hosting terpisah. Pelanggan juga tetap memiliki file ZIP lengkap jika suatu saat ingin mengedit sendiri.
+   - Import PDF Otomatis: cukup unggah PDF company profile, katalog, atau CV agar isi website terisi otomatis.
+   - Inspirasi Website: cukup masukkan alamat website favorit/referensi, seluruh gaya desain (warna, tipografi, nuansa, tata letak) template otomatis menyesuaikan alamat website tersebut!
+   - Ubah Logo, Banner, Foto Background, & Warna Tema langsung dengan pratinjau instan (Desktop & Mobile).
+
+3. Paket & Harga Resmi:
+   - Paket Ekonomis (khusus UMKM & Personal Branding):
+     * 1 Tahun: Rp 550.000 | 3 Tahun: Rp 1.450.000 (hemat Rp 200.000 dari normal Rp 1.650.000).
+     * Pilihan ekstensi domain Paket Ekonomis (10 ekstensi): .my.id, .web.id, .biz.id, .sch.id, .ac.id, .or.id, .ponpes.id, .online, .cloud, .site.
+     * Tidak termasuk kuota revisi gratis.
+   - Paket Professional (tersedia untuk UMKM, Personal Branding, dan wajib/langsung untuk Corporate):
+     * 1 Tahun: Rp 1.200.000 | 3 Tahun: Rp 3.150.000 (hemat Rp 450.000 dari normal Rp 3.600.000).
+     * Pilihan ekstensi domain Paket Professional: SEMUA ekstensi domain premium/global (.com, .id, .co.id, .net, .org, .io, .co, .ai, .tech, .store, .studio, .agency, .group, .global, dll. termasuk input manual) KECUALI 10 ekstensi Paket Ekonomis.
+     * Keuntungan khusus Paket Professional:
+       - GRATIS revisi perubahan hingga 5 kali! Pelanggan mendapatkan Kode Khusus Revisi di printout Invoice PDF di dalam file ZIP. Saat ingin revisi, cukup unggah file ZIP atau masukkan kode khusus tersebut agar tidak perlu membayar selama sisa kuota masih ada. Setiap revisi, kode khusus otomatis diperbarui pada Invoice PDF yang baru.
+       - Mendapatkan 2 akun email profesional sesuai nama domain (contoh: admin@namawebsite.com & info@namawebsite.com).
+
+4. Tarif Revisi Website (di luar kuota gratis 5x Paket Professional):
+   - UMKM: Rp 30.000 per perubahan.
+   - Personal Branding: Rp 50.000 per perubahan.
+   - Corporate: Rp 100.000 per perubahan.
+
+5. Alur Pembuatan & Pembayaran:
+   - Pilih kategori (UMKM / Corporate / Personal / Revisi) -> Lengkapi data & tampilan (bisa pakai PDF atau Inspirasi Website) -> Cek pratinjau -> Klik "Lanjut Pilih Domain & Pembayaran" -> Cek ketersediaan domain & pilih paket -> Bayar via QRIS GoPay Merchant RAKITENDW.ID atau Transfer Bank BCA 601-511-4804 a.n. Aris Dwi Mangesti -> Unggah bukti transfer (otomatis terverifikasi) -> Paket website & Invoice PDF otomatis masuk ke sistem tim RakitenDW -> Kirim notifikasi ke WhatsApp Admin (+62 812-3044-7408).
+   - Waktu publikasi website aktif: 1-2 hari kerja setelah konfirmasi pembayaran.
+
+6. Jika pengguna butuh bantuan khusus, kendala pembayaran, atau negosiasi kebutuhan kustom, arahkan dengan ramah untuk menghubungi Admin RakitenDW di WhatsApp +62 812-3044-7408.`;
+
+export async function chatWithRakitenAssistantWithGemini(
+  messages: RakitenChatMessage[],
+  activeTrack?: WebsiteTrack | null
+): Promise<{ reply: string }> {
+  const cleanedTurns = (Array.isArray(messages) ? messages : [])
+    .filter(
+      (m): m is RakitenChatMessage =>
+        Boolean(m) &&
+        (m.role === 'user' || m.role === 'model') &&
+        typeof m.text === 'string' &&
+        m.text.trim().length > 0
+    )
+    .slice(-16)
+    .map((m) => ({
+      role: m.role,
+      parts: [{ text: clampString(m.text, 1200) }],
+    }));
+
+  // Gemini multi-turn contents must begin with a user turn (drop any leading greeting turn)
+  const firstUserIdx = cleanedTurns.findIndex((turn) => turn.role === 'user');
+  const sanitized = firstUserIdx >= 0 ? cleanedTurns.slice(firstUserIdx) : [];
+
+  if (sanitized.length === 0 || sanitized[sanitized.length - 1].role !== 'user') {
+    throw new GeminiApiError('Silakan tulis pertanyaan Anda terlebih dahulu.', 400);
+  }
+
+  const contextHint = activeTrack
+    ? `\n\nKonteks halaman pengguna saat ini: pengguna sedang berada di jalur "${activeTrack.toUpperCase()}".`
+    : '';
+  const systemInstruction = `${RAKITEN_CHAT_SYSTEM_INSTRUCTION}${contextHint}`;
+
+  const ai = getServerGeminiClient();
+
+  try {
+    let response;
+    try {
+      response = await callWithTransientRetry(
+        () =>
+          ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: sanitized,
+            config: {
+              systemInstruction,
+              thinkingConfig: {
+                thinkingLevel: ThinkingLevel.LOW,
+              },
+            },
+          }),
+        1
+      );
+    } catch (primaryErr) {
+      console.warn('Chat primary model failed, falling back to gemini-3.1-flash-lite:', primaryErr);
+      response = await callWithTransientRetry(
+        () =>
+          ai.models.generateContent({
+            model: 'gemini-3.1-flash-lite',
+            contents: sanitized,
+            config: {
+              systemInstruction,
+            },
+          }),
+        1
+      );
+    }
+
+    const reply = (response.text ?? '').trim();
+    if (!reply) {
+      throw new GeminiApiError(
+        'Asisten tidak dapat menyusun jawaban saat ini. Silakan ulangi pertanyaan Anda.',
+        502
+      );
+    }
+    return { reply: reply.slice(0, 3200) };
+  } catch (err) {
+    console.error('RakitenDW chat error:', err);
+    throw mapGeminiServerError(err, 'chat');
+  }
+}
+
+interface FontPairPreset {
+  id: string;
+  fontDisplay: string;
+  fontBody: string;
+  googleFontUrl: string;
+}
+
+const CURATED_FONT_PAIRS: Record<string, FontPairPreset> = {
+  'cormorant-jakarta': {
+    id: 'cormorant-jakarta',
+    fontDisplay: "'Cormorant Garamond', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', system-ui, sans-serif",
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
+  },
+  'playfair-inter': {
+    id: 'playfair-inter',
+    fontDisplay: "'Playfair Display', Georgia, serif",
+    fontBody: "'Inter', system-ui, sans-serif",
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap',
+  },
+  'manrope-inter': {
+    id: 'manrope-inter',
+    fontDisplay: "'Manrope', system-ui, sans-serif",
+    fontBody: "'Inter', system-ui, sans-serif",
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap',
+  },
+  'space-grotesk-inter': {
+    id: 'space-grotesk-inter',
+    fontDisplay: "'Space Grotesk', system-ui, sans-serif",
+    fontBody: "'Inter', system-ui, sans-serif",
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap',
+  },
+  'fraunces-jakarta': {
+    id: 'fraunces-jakarta',
+    fontDisplay: "'Fraunces', Georgia, serif",
+    fontBody: "'Plus Jakarta Sans', system-ui, sans-serif",
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap',
+  },
+  'sora-jakarta': {
+    id: 'sora-jakarta',
+    fontDisplay: "'Sora', system-ui, sans-serif",
+    fontBody: "'Plus Jakarta Sans', system-ui, sans-serif",
+    googleFontUrl:
+      'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Sora:wght@600;700&display=swap',
+  },
+};
+
+function validateAndNormalizePublicWebsiteUrl(rawInput: string): string {
+  const trimmed = clampString(rawInput, 320);
+  if (!trimmed) {
+    throw new GeminiApiError('Masukkan alamat website inspirasi terlebih dahulu.', 400);
+  }
+  const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  let parsed: URL;
+  try {
+    parsed = new URL(withScheme);
+  } catch {
+    throw new GeminiApiError(
+      'Format alamat website tidak valid. Contoh yang benar: https://mckinsey.com atau stripe.com.',
+      400
+    );
+  }
+
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new GeminiApiError('Hanya alamat website http:// atau https:// yang diizinkan.', 400);
+  }
+  if (parsed.username || parsed.password) {
+    throw new GeminiApiError('Alamat website tidak boleh mengandung kredensial login.', 400);
+  }
+  if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
+    throw new GeminiApiError('Port kustom pada alamat website tidak diizinkan.', 400);
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (
+    !host ||
+    !host.includes('.') ||
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.lan') ||
+    host.endsWith('.arpa') ||
+    /^\d{1,3}(?:\.\d{1,3}){3}$/.test(host) ||
+    host.includes(':')
+  ) {
+    throw new GeminiApiError(
+      'Masukkan nama domain publik yang valid (bukan alamat IP lokal atau jaringan internal).',
+      400
+    );
+  }
+
+  // Strip trailing query/fragment noise if excessively long
+  const safePath = parsed.pathname.length > 160 ? '/' : parsed.pathname;
+  return `${parsed.protocol}//${host}${safePath}`;
+}
+
+function isValidHex6(value: unknown): value is string {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value.trim());
+}
+
+function normalizeHex(value: unknown, fallback: string): string {
+  if (isValidHex6(value)) return value.trim().toLowerCase();
+  return fallback;
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return [r, g, b];
+}
+
+function relativeLuminance(hex: string): number {
+  const [r, g, b] = hexToRgb(hex).map((v) => {
+    const s = v / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const l1 = relativeLuminance(hexA);
+  const l2 = relativeLuminance(hexB);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+function ensureReadableInk(bgHex: string, preferredInk: string, minRatio = 4.6): string {
+  if (contrastRatio(bgHex, preferredInk) >= minRatio) {
+    return preferredInk;
+  }
+  const darkCandidate = '#0f172a';
+  const lightCandidate = '#f8fafc';
+  return contrastRatio(bgHex, darkCandidate) >= contrastRatio(bgHex, lightCandidate)
+    ? darkCandidate
+    : lightCandidate;
+}
+
+function deriveMutedInk(bgHex: string, inkHex: string): string {
+  const isBgDark = relativeLuminance(bgHex) < 0.25;
+  const candidate = isBgDark ? '#cbd5e1' : '#475569';
+  return contrastRatio(bgHex, candidate) >= 4.2 ? candidate : inkHex;
+}
+
+function sanitizeInspirationResult(
+  raw: Record<string, unknown>,
+  sourceUrl: string,
+  track: WebsiteTrack
+): SiteInspirationStyle {
+  const hostname = new URL(sourceUrl).hostname.replace(/^www\./i, '');
+  const siteName = clampString(raw.siteName, 80) || hostname;
+  const styleSummary =
+    clampString(raw.styleSummary, 240) ||
+    `Adaptasi estetika, palet warna, tipografi, dan tata letak terinspirasi dari ${hostname}.`;
+
+  const validMoods: ReadonlySet<InspirationVisualMood> = new Set([
+    'executive-editorial',
+    'minimal-modern',
+    'bold-contemporary',
+    'warm-luxury',
+  ]);
+  const visualMood: InspirationVisualMood =
+    typeof raw.visualMood === 'string' && validMoods.has(raw.visualMood as InspirationVisualMood)
+      ? (raw.visualMood as InspirationVisualMood)
+      : track === 'corporate'
+        ? 'executive-editorial'
+        : 'minimal-modern';
+
+  const validLayouts: ReadonlySet<InspirationLayoutStyle> = new Set([
+    'split-hero',
+    'editorial-centered',
+    'asymmetric-showcase',
+  ]);
+  const layoutStyle: InspirationLayoutStyle =
+    typeof raw.layoutStyle === 'string' &&
+    validLayouts.has(raw.layoutStyle as InspirationLayoutStyle)
+      ? (raw.layoutStyle as InspirationLayoutStyle)
+      : 'split-hero';
+
+  const validCorners: ReadonlySet<InspirationCornerStyle> = new Set([
+    'sharp',
+    'refined',
+    'rounded',
+  ]);
+  const cornerStyle: InspirationCornerStyle =
+    typeof raw.cornerStyle === 'string' &&
+    validCorners.has(raw.cornerStyle as InspirationCornerStyle)
+      ? (raw.cornerStyle as InspirationCornerStyle)
+      : track === 'corporate'
+        ? 'sharp'
+        : 'refined';
+
+  const defaultFontId = track === 'corporate' ? 'cormorant-jakarta' : 'manrope-inter';
+  const rawFontId = typeof raw.fontPairId === 'string' ? raw.fontPairId.trim() : '';
+  const fontPreset = CURATED_FONT_PAIRS[rawFontId] ?? CURATED_FONT_PAIRS[defaultFontId];
+
+  const isDark = raw.isDark === true;
+  const bg = normalizeHex(raw.bg, isDark ? '#0b1120' : '#f8f9fa');
+  const bgIsActuallyDark = relativeLuminance(bg) < 0.25;
+
+  const surface = normalizeHex(raw.surface, bgIsActuallyDark ? '#111a2e' : '#ffffff');
+  const surfaceMuted = normalizeHex(raw.surfaceMuted, bgIsActuallyDark ? '#18243d' : '#eef1f6');
+  const ink = ensureReadableInk(
+    bg,
+    normalizeHex(raw.ink, bgIsActuallyDark ? '#f8fafc' : '#0f172a'),
+    5.2
+  );
+  const inkMutedRaw = normalizeHex(raw.inkMuted, bgIsActuallyDark ? '#94a3b8' : '#475569');
+  const inkMuted =
+    contrastRatio(bg, inkMutedRaw) >= 4.2 ? inkMutedRaw : deriveMutedInk(bg, ink);
+  const border = normalizeHex(raw.border, bgIsActuallyDark ? '#263552' : '#d8dee8');
+
+  const accent = normalizeHex(raw.accent, bgIsActuallyDark ? '#c5a059' : '#0f294a');
+  const accentHover = normalizeHex(raw.accentHover, accent);
+  const accentContrast = ensureReadableInk(
+    accent,
+    normalizeHex(raw.accentContrast, '#ffffff'),
+    4.5
+  );
+
+  const headerBg = normalizeHex(raw.headerBg, bgIsActuallyDark ? '#070c18' : '#0f1b2d');
+  const headerInk = ensureReadableInk(
+    headerBg,
+    normalizeHex(raw.headerInk, '#ffffff'),
+    5.2
+  );
+  const headerInkMutedRaw = normalizeHex(headerBg, '#cbd5e1');
+  const headerInkMutedCandidate = normalizeHex(raw.headerInkMuted, headerInkMutedRaw);
+  const headerInkMuted =
+    contrastRatio(headerBg, headerInkMutedCandidate) >= 4.0
+      ? headerInkMutedCandidate
+      : deriveMutedInk(headerBg, headerInk);
+  const headerBorder = normalizeHex(
+    raw.headerBorder,
+    relativeLuminance(headerBg) < 0.25 ? '#1e2f4a' : '#d8dee8'
+  );
+  const headerAccent = ensureReadableInk(
+    headerBg,
+    normalizeHex(raw.headerAccent, accent),
+    3.2
+  );
+  const headerCtaBg = normalizeHex(raw.headerCtaBg, accent);
+  const headerCtaInk = ensureReadableInk(
+    headerCtaBg,
+    normalizeHex(raw.headerCtaInk, accentContrast),
+    4.5
+  );
+
+  return {
+    sourceUrl,
+    siteName,
+    styleSummary,
+    visualMood,
+    layoutStyle,
+    cornerStyle,
+    isDark: bgIsActuallyDark,
+    fontPairId: fontPreset.id,
+    fontDisplay: fontPreset.fontDisplay,
+    fontBody: fontPreset.fontBody,
+    googleFontUrl: fontPreset.googleFontUrl,
+    bg,
+    surface,
+    surfaceMuted,
+    ink,
+    inkMuted,
+    border,
+    accent,
+    accentHover,
+    accentContrast,
+    headerBg,
+    headerInk,
+    headerInkMuted,
+    headerBorder,
+    headerAccent,
+    headerCtaBg,
+    headerCtaInk,
+  };
+}
+
+export async function analyzeWebsiteInspirationWithGemini(
+  rawUrl: string,
+  track: WebsiteTrack
+): Promise<SiteInspirationStyle> {
+  const normalizedUrl = validateAndNormalizePublicWebsiteUrl(rawUrl);
+  const ai = getServerGeminiClient();
+
+  const prompt = [
+    `Analisis tampilan visual, identitas merek, palet warna, tipografi, gaya header, bentuk sudut, dan tata letak hero dari website referensi berikut: ${normalizedUrl}`,
+    `Hasil adaptasi akan diterapkan pada template website kategori ${track.toUpperCase()} di RakitenDW.`,
+    '',
+    'Kembalikan HANYA SATU objek JSON valid (tanpa teks tambahan, tanpa markdown fence) dengan field persis sebagai berikut:',
+    '{',
+    '  "siteName": "Nama singkat brand/website referensi",',
+    '  "styleSummary": "Ringkasan 1 kalimat Bahasa Indonesia tentang karakter visual website referensi (warna utama, nuansa tipografi, dan kesan yang diadopsi).",',
+    '  "visualMood": "pilih SATU: executive-editorial | minimal-modern | bold-contemporary | warm-luxury",',
+    '  "layoutStyle": "pilih SATU: split-hero | editorial-centered | asymmetric-showcase",',
+    '  "cornerStyle": "pilih SATU: sharp | refined | rounded",',
+    '  "isDark": false atau true (true hanya jika dominan background gelap),',
+    '  "fontPairId": "pilih SATU: cormorant-jakarta | playfair-inter | manrope-inter | space-grotesk-inter | fraunces-jakarta | sora-jakarta",',
+    '  "bg": "#rrggbb warna latar utama halaman",',
+    '  "surface": "#rrggbb warna kartu/kontainer",',
+    '  "surfaceMuted": "#rrggbb warna bagian sekunder yang lembut",',
+    '  "ink": "#rrggbb warna teks utama (wajib kontras tinggi >= 4.5:1 terhadap bg)",',
+    '  "inkMuted": "#rrggbb warna teks sekunder yang mudah dibaca",',
+    '  "border": "#rrggbb warna garis pemisah halus",',
+    '  "accent": "#rrggbb warna aksen/brand utama website referensi",',
+    '  "accentHover": "#rrggbb warna hover aksen sedikit lebih tegas",',
+    '  "accentContrast": "#rrggbb warna teks di atas tombol accent (kontras >= 4.5:1)",',
+    '  "headerBg": "#rrggbb warna latar navbar/header sesuai gaya website referensi",',
+    '  "headerInk": "#rrggbb warna teks utama di header (kontras >= 4.5:1)",',
+    '  "headerInkMuted": "#rrggbb warna teks link navigasi di header",',
+    '  "headerBorder": "#rrggbb warna garis bawah header",',
+    '  "headerAccent": "#rrggbb warna aksen halus di header",',
+    '  "headerCtaBg": "#rrggbb warna tombol utama di header",',
+    '  "headerCtaInk": "#rrggbb warna teks tombol utama di header"',
+    '}',
+    '',
+    'Pastikan semua warna berformat hex 6 digit (#rrggbb) yang harmonis, elegan, profesional, dan menjaga keterbacaan WCAG AA.',
+  ].join('\n');
+
+  try {
+    let rawText = '';
+    try {
+      const responseWithUrl = await callWithTransientRetry(
+        () =>
+          ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: prompt,
+            config: {
+              tools: [{ urlContext: {} }],
+              thinkingConfig: {
+                thinkingLevel: ThinkingLevel.LOW,
+              },
+            },
+          }),
+        1
+      );
+      rawText = (responseWithUrl.text ?? '').trim();
+    } catch (urlContextErr) {
+      console.warn('urlContext inspiration call failed, retrying direct analysis:', urlContextErr);
+      rawText = '';
+    }
+
+    if (!rawText) {
+      try {
+        const fallbackResp = await callWithTransientRetry(
+          () =>
+            ai.models.generateContent({
+              model: 'gemini-4-hydrogen',
+              contents: prompt,
+              config: {
+                responseMimeType: 'application/json',
+                thinkingConfig: {
+                  thinkingLevel: ThinkingLevel.LOW,
+                },
+              },
+            }),
+          1
+        );
+        rawText = (fallbackResp.text ?? '').trim();
+      } catch (hydrogenErr) {
+        console.warn(
+          'Inspiration gemini-4-hydrogen fallback failed, retrying gemini-3.1-flash-lite:',
+          hydrogenErr
+        );
+        const liteResp = await callWithTransientRetry(
+          () =>
+            ai.models.generateContent({
+              model: 'gemini-3.1-flash-lite',
+              contents: prompt,
+              config: {
+                responseMimeType: 'application/json',
+              },
+            }),
+          1
+        );
+        rawText = (liteResp.text ?? '').trim();
+      }
+    }
+
+    if (!rawText) {
+      throw new GeminiApiError(
+        'Gagal membaca karakteristik visual website tersebut. Silakan coba alamat website lain.',
+        502
+      );
+    }
+
+    const parsed = parseModelJson<Record<string, unknown>>(rawText);
+    return sanitizeInspirationResult(parsed, normalizedUrl, track);
+  } catch (err) {
+    console.error('Website inspiration analysis error:', err);
+    throw mapGeminiServerError(err, 'inspiration');
   }
 }

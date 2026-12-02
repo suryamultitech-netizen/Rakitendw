@@ -684,13 +684,20 @@ export function StatementsForm({
         <div className="space-y-6">
           <ThemeAndBackgroundPicker
             heading="Pilih nuansa visual website Anda"
+            track="umkm"
             selectedTheme={site.theme}
             backgroundImage={site.backgroundImage}
+            inspirationStyle={site.inspirationStyle}
             onSelectTheme={(themeId) => updateField('theme', themeId)}
             onUploadBackground={(e) =>
               handleImageUpload(e, (url) => updateField('backgroundImage', url), 1600)
             }
             onClearBackground={() => updateField('backgroundImage', undefined)}
+            onApplyInspiration={(style) => {
+              updateField('inspirationStyle', style);
+              onFocusPreviewSection?.('beranda');
+            }}
+            onClearInspiration={() => updateField('inspirationStyle', undefined)}
           />
 
           {/* Hero Banner & Logo Uploads */}

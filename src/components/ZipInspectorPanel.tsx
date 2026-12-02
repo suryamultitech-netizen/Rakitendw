@@ -16,6 +16,7 @@ import {
   Headphones,
   Image as ImageIcon,
   ImagePlus,
+  KeyRound,
   Loader2,
   Lock,
   MinusCircle,
@@ -24,6 +25,7 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
+  Sparkles,
   Trash2,
   Upload,
   XCircle,
@@ -40,7 +42,14 @@ import {
   normalizeWhatsAppNumber,
 } from '../lib/siteGenerator';
 import { formatBytes } from '../lib/imageUtils';
-import { checkDomainAvailabilityClient, type AllowedDomainTld } from '../lib/domainChecker';
+import {
+  EKONOMIS_TLDS,
+  PROFESSIONAL_TLD_GROUPS,
+  checkDomainAvailabilityClient,
+  isEkonomisTld,
+  isValidTldFormat,
+  type AllowedDomainTld,
+} from '../lib/domainChecker';
 import { verifyPaymentReceiptWithGemini } from '../lib/geminiClient';
 import {
   uploadZipToDriveClient,
@@ -58,6 +67,14 @@ import {
   generateInvoicePdfBlob,
   type InvoiceData,
 } from '../lib/invoicePdf';
+import {
+  MAX_PROFESSIONAL_FREE_REVISIONS,
+  advanceProfessionalRevisionCode,
+  createInitialProfessionalRevisionCode,
+  parseAndVerifyProfessionalCode,
+  type ProfessionalRevisionCodeInfo,
+  type ProfessionalRevisionZipMeta,
+} from '../lib/professionalRevisionCode';
 
 const RAKITEN_PAYMENT_WA_NUMBER = '6281230447408';
 const TARGET_DRIVE_FOLDER = 'Web studio';
@@ -91,6 +108,8 @@ interface PlanDefinition {
   name: string;
   subtitle: string;
   tlds: readonly AllowedTld[];
+  tldBadgeText: string;
+  allowCustomTld?: boolean;
   price1Year: number;
   price3Year: number;
   normal3Year: number;
@@ -103,15 +122,18 @@ function buildPackagePlans(trackName: string, revisionFeeLabel: string): PlanDef
     {
       id: 'ekonomis',
       name: 'Paket Ekonomis',
-      subtitle: 'Paket Hemat UMKM · Domain .biz.id / .my.id',
-      tlds: ['biz.id', 'my.id'] as const,
+      subtitle: '10 Pilihan Ekstensi Hemat (.my.id, .web.id, .biz.id, .online, .cloud, .site, dll.)',
+      tlds: EKONOMIS_TLDS,
+      tldBadgeText: '.my.id · .web.id · .biz.id · +7 ekstensi',
       price1Year: 550000,
       price3Year: 1450000,
       normal3Year: 1650000,
       revisionSummary: 'Tidak termasuk revisi perubahan',
       highlights: [
-        { text: 'Pilihan domain resmi .biz.id atau .my.id' },
-        { text: 'Paket hemat siap online untuk UMKM & usaha berkembang' },
+        {
+          text: 'Pilihan domain: .my.id, .web.id, .biz.id, .sch.id, .ac.id, .or.id, .ponpes.id, .online, .cloud, .site',
+        },
+        { text: 'Paket hemat siap online lengkap dengan hosting & domain tanpa bayar terpisah' },
         {
           text: `Tidak termasuk revisi perubahan (revisi tersedia terpisah ${revisionFeeLabel} / perubahan untuk ${trackName})`,
           excluded: true,
@@ -121,19 +143,25 @@ function buildPackagePlans(trackName: string, revisionFeeLabel: string): PlanDef
     {
       id: 'professional',
       name: 'Paket Professional',
-      subtitle: 'Domain Premium .id / .com · Gratis 5x Revisi & 2 Email Domain',
-      tlds: ['id', 'com'] as const,
+      subtitle: 'Semua Ekstensi Premium Non-Ekonomis · Gratis 5x Revisi & 2 Email Domain',
+      tlds: PROFESSIONAL_TLD_GROUPS.flatMap((group) => [...group.tlds]),
+      tldBadgeText: 'Semua ekstensi non-Ekonomis (.com, .id, .co.id, .io, dll.)',
+      allowCustomTld: true,
       price1Year: 1200000,
       price3Year: 3150000,
       normal3Year: 3600000,
-      revisionSummary: 'Gratis revisi perubahan hingga 5 kali',
+      revisionSummary: 'Gratis revisi perubahan hingga 5 kali (dengan Kode Khusus di Invoice PDF)',
       highlights: [
-        { text: 'Pilihan domain premium .id atau .com' },
-        { text: 'Gratis revisi perubahan hingga 5 kali' },
         {
-          text: 'Mendapatkan 2 akun email sesuai nama domain (misal: xxx@rakitendw.com)',
+          text: 'Bebas pilih semua ekstensi domain premium selain Paket Ekonomis (.com, .id, .co.id, .net, .org, .io, .ai, .co, dll. termasuk input manual)',
         },
-        { text: 'Ideal untuk perusahaan, brand profesional & personal' },
+        {
+          text: 'Gratis revisi perubahan hingga 5 kali — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF dalam file ZIP',
+        },
+        {
+          text: 'Mendapatkan 2 akun email resmi sesuai nama domain (misal: xxx@rakitendw.com)',
+        },
+        { text: 'Desain prestisius & berwibawa untuk korporasi, brand mapan & personal profesional' },
       ],
     },
   ];
@@ -150,7 +178,16 @@ interface DomainCheckState {
 interface PlanDomainState {
   name: string;
   tld: AllowedTld;
+  customTldMode?: boolean;
+  customTld?: string;
   check: DomainCheckState;
+}
+
+function getEffectivePlanTld(planDomain: PlanDomainState): string {
+  if (planDomain.customTldMode) {
+    return (planDomain.customTld || '').trim().toLowerCase().replace(/^\.+/, '');
+  }
+  return planDomain.tld.trim().toLowerCase().replace(/^\.+/, '');
 }
 
 interface UploadedPaymentProof {
@@ -201,7 +238,7 @@ function sanitizeDomainLabelInput(raw: string): string {
     .toLowerCase()
     .replace(/^https?:\/\//, '')
     .replace(/^www\./, '')
-    .replace(/\.(biz\.id|my\.id|id|com)$/i, '')
+    .replace(/\.[a-z]{2,24}(?:\.[a-z]{2,12})?$/i, '')
     .replace(/[^a-z0-9-]/g, '')
     .replace(/--+/g, '-')
     .slice(0, 63);
@@ -322,6 +359,13 @@ export interface PaymentCompletionSummary {
   totalFormatted: string;
   formattedWa: string;
   contactWaUrl: string;
+  adminNotificationWaUrl: string;
+  adminNotificationText: string;
+  professionalRevisionCode?: string;
+  professionalRevisionUsed?: number;
+  professionalRevisionRemaining?: number;
+  professionalRevisionMax?: number;
+  isFreeProfessionalRevision?: boolean;
   driveUploaded: boolean;
   driveFilename?: string;
   driveFolder?: string;
@@ -365,18 +409,23 @@ export function ZipInspectorPanel({
   const panelTopRef = useRef<HTMLDivElement>(null);
   const prevTrackRef = useRef(site.track);
 
+  const isCorporateTrack = site.track === 'corporate';
   const [checkoutView, setCheckoutView] = useState<CheckoutView>(initialCheckoutView);
-  const [selectedPlan, setSelectedPlan] = useState<PlanId>('ekonomis');
+  const [selectedPlan, setSelectedPlan] = useState<PlanId>(() =>
+    site.track === 'corporate' ? 'professional' : 'ekonomis'
+  );
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('1-tahun');
   const [domainByPlan, setDomainByPlan] = useState<Record<PlanId, PlanDomainState>>(() => ({
     ekonomis: {
       name: initialSlug,
-      tld: 'biz.id',
+      tld: 'my.id',
       check: { status: 'idle' },
     },
     professional: {
       name: initialSlug,
       tld: 'com',
+      customTldMode: false,
+      customTld: '',
       check: { status: 'idle' },
     },
   }));
@@ -397,6 +446,15 @@ export function ZipInspectorPanel({
   const [revisionZipError, setRevisionZipError] = useState<string | null>(null);
   const revisionZipInputRef = useRef<HTMLInputElement>(null);
   const revisionZipSeqRef = useRef(0);
+
+  // Special Professional revision code state (auto-detected from ZIP or entered from Invoice PDF)
+  const [proCodeInput, setProCodeInput] = useState<string>(
+    () => initialRevisionZip?.detectedProfessionalRevision?.code || ''
+  );
+  const [verifiedProCode, setVerifiedProCode] = useState<ProfessionalRevisionCodeInfo | null>(
+    () => initialRevisionZip?.detectedProfessionalRevision || null
+  );
+  const [proCodeError, setProCodeError] = useState<string | null>(null);
 
   const [selectedChannel, setSelectedChannel] = useState<PaymentChannelId>('qris');
   const [copiedBca, setCopiedBca] = useState(false);
@@ -455,13 +513,29 @@ export function ZipInspectorPanel({
     [trackName, revisionFeeLabel]
   );
 
+  // Corporate always routes directly to Paket Professional only
+  const effectivePlanId: PlanId = isCorporateTrack ? 'professional' : selectedPlan;
+  const visiblePlans = useMemo(
+    () =>
+      isCorporateTrack
+        ? packagePlans.filter((p) => p.id === 'professional')
+        : packagePlans,
+    [isCorporateTrack, packagePlans]
+  );
+
   const activePlanObj =
-    packagePlans.find((p) => p.id === selectedPlan) ?? packagePlans[0];
-  const activePlanDomain = domainByPlan[selectedPlan];
+    packagePlans.find((p) => p.id === effectivePlanId) ?? packagePlans[0];
+  const activePlanDomain = domainByPlan[effectivePlanId];
+  const activeEffectiveTld = getEffectivePlanTld(activePlanDomain);
+  const isActiveTldValidForPlan =
+    isValidTldFormat(activeEffectiveTld) &&
+    (effectivePlanId === 'ekonomis'
+      ? isEkonomisTld(activeEffectiveTld)
+      : !isEkonomisTld(activeEffectiveTld));
   const cleanedSelectedLabel = activePlanDomain.name.replace(/^-+|-+$/g, '');
-  const isDomainValid = isValidDomainLabel(cleanedSelectedLabel);
+  const isDomainValid = isValidDomainLabel(cleanedSelectedLabel) && isActiveTldValidForPlan;
   const fullSelectedDomain = isDomainValid
-    ? `${cleanedSelectedLabel}.${activePlanDomain.tld}`
+    ? `${cleanedSelectedLabel}.${activeEffectiveTld}`
     : '';
   const isSelectedDomainTaken =
     activePlanDomain.check.status === 'taken' &&
@@ -474,7 +548,10 @@ export function ZipInspectorPanel({
   const activeSavingsAmount =
     billingCycle === '3-tahun' ? activePlanObj.normal3Year - activePlanObj.price3Year : 0;
 
-  const revisionTotalAmount = revisionCount * revisionUnitPrice;
+  const isFreeProRevision =
+    checkoutView === 'revision' && Boolean(verifiedProCode && !verifiedProCode.isExhausted);
+
+  const revisionTotalAmount = isFreeProRevision ? 0 : revisionCount * revisionUnitPrice;
   const revisionTotalFormatted = formatRupiahExact(revisionTotalAmount);
 
   const activeTotalFormatted =
@@ -487,15 +564,22 @@ export function ZipInspectorPanel({
     Boolean(paymentProof) &&
     !isProcessingProof;
 
-  const canConfirmRevisionPayment =
-    isWaValid &&
-    Boolean(revisionZip) &&
-    !isProcessingRevisionZip &&
-    Boolean(paymentProof) &&
-    !isProcessingProof;
+  const canConfirmRevisionPayment = isFreeProRevision
+    ? isWaValid && Boolean(revisionZip) && !isProcessingRevisionZip
+    : isWaValid &&
+      Boolean(revisionZip) &&
+      !isProcessingRevisionZip &&
+      Boolean(paymentProof) &&
+      !isProcessingProof;
 
   const canConfirmCurrent =
     checkoutView === 'revision' ? canConfirmRevisionPayment : canConfirmDomainPayment;
+
+  useEffect(() => {
+    if (isFreeProRevision && verifiedProCode && revisionCount > verifiedProCode.remainingCount) {
+      setRevisionCount(Math.max(1, verifiedProCode.remainingCount));
+    }
+  }, [isFreeProRevision, verifiedProCode, revisionCount]);
 
   useEffect(() => {
     const urlToCleanup = paymentProof?.previewUrl;
@@ -513,17 +597,27 @@ export function ZipInspectorPanel({
     domainCheckSeqRef.current.professional += 1;
     const currentTitle = getSiteTitle(site);
     const nextSlug = isPresetSampleValue(currentTitle) ? '' : slugFromSiteTitle(currentTitle);
+    setSelectedPlan(site.track === 'corporate' ? 'professional' : 'ekonomis');
     setCheckoutView('domain');
     setRevisionSiteName(isPresetSampleValue(currentTitle) ? '' : currentTitle);
     setDomainByPlan({
-      ekonomis: { name: nextSlug, tld: 'biz.id', check: { status: 'idle' } },
-      professional: { name: nextSlug, tld: 'com', check: { status: 'idle' } },
+      ekonomis: { name: nextSlug, tld: 'my.id', check: { status: 'idle' } },
+      professional: {
+        name: nextSlug,
+        tld: 'com',
+        customTldMode: false,
+        customTld: '',
+        check: { status: 'idle' },
+      },
     });
     setRevisionCount(1);
     setRevisionNotes('');
     setRevisionZip(null);
     setRevisionZipError(null);
     setIsProcessingRevisionZip(false);
+    setProCodeInput('');
+    setVerifiedProCode(null);
+    setProCodeError(null);
     setPaymentProof(null);
     setReceiptNumber('');
     setProofRejection(null);
@@ -541,6 +635,11 @@ export function ZipInspectorPanel({
       setRevisionSiteName(latestTitle);
     } else if (initialRevisionZip.detectedWebsiteName) {
       setRevisionSiteName(initialRevisionZip.detectedWebsiteName);
+    }
+    if (initialRevisionZip.detectedProfessionalRevision) {
+      setVerifiedProCode(initialRevisionZip.detectedProfessionalRevision);
+      setProCodeInput(initialRevisionZip.detectedProfessionalRevision.code);
+      setProCodeError(null);
     }
   }, [initialRevisionZip]);
 
@@ -704,6 +803,14 @@ export function ZipInspectorPanel({
       if (inspected.detectedWebsiteName) {
         setRevisionSiteName(inspected.detectedWebsiteName);
       }
+      if (inspected.detectedProfessionalRevision) {
+        setVerifiedProCode(inspected.detectedProfessionalRevision);
+        setProCodeInput(inspected.detectedProfessionalRevision.code);
+        setProCodeError(null);
+      } else {
+        setVerifiedProCode(null);
+        setProCodeError(null);
+      }
       onRevisionZipLoaded?.(inspected);
     } catch (err) {
       if (seq !== revisionZipSeqRef.current) return;
@@ -720,11 +827,37 @@ export function ZipInspectorPanel({
     }
   }
 
+  function handleVerifyManualProCode() {
+    setProCodeError(null);
+    const trimmed = proCodeInput.trim();
+    if (!trimmed) {
+      setVerifiedProCode(null);
+      setProCodeError('Masukkan kode khusus dari Invoice PDF (contoh: RDW-PRO-XXXXXX-R0-5X-XXXX).');
+      return;
+    }
+    const parsed = parseAndVerifyProfessionalCode(trimmed, true);
+    if (!parsed) {
+      setVerifiedProCode(null);
+      setProCodeError(
+        'Kode khusus tidak valid atau salah ketik. Pastikan menyalin persis seperti yang tercetak di Invoice PDF Paket Professional Anda.'
+      );
+      return;
+    }
+    setVerifiedProCode(parsed);
+    setProCodeInput(parsed.code);
+    setProCodeError(null);
+  }
+
   function updatePlanDomainField(
     planId: PlanId,
-    updates: Partial<{ name: string; tld: AllowedTld }>
+    updates: Partial<{
+      name: string;
+      tld: AllowedTld;
+      customTldMode: boolean;
+      customTld: string;
+    }>
   ) {
-    setSelectedPlan(planId);
+    setSelectedPlan(isCorporateTrack ? 'professional' : planId);
     setDriveStatus({ state: 'idle' });
     setDomainByPlan((prev) => ({
       ...prev,
@@ -741,10 +874,13 @@ export function ZipInspectorPanel({
     overrideName?: string,
     overrideTld?: AllowedTld
   ) {
-    setSelectedPlan(planId);
+    setSelectedPlan(isCorporateTrack ? 'professional' : planId);
     const current = domainByPlan[planId];
     const label = sanitizeDomainLabelInput(overrideName ?? current.name).replace(/^-+|-+$/g, '');
-    const tld = overrideTld ?? current.tld;
+    const tld = (overrideTld ?? getEffectivePlanTld(current))
+      .trim()
+      .toLowerCase()
+      .replace(/^\.+/, '');
 
     if (!isValidDomainLabel(label)) {
       setDomainByPlan((prev) => ({
@@ -752,11 +888,41 @@ export function ZipInspectorPanel({
         [planId]: {
           ...prev[planId],
           name: label,
-          tld,
           check: {
             status: 'error',
             message:
               'Masukkan nama domain minimal 3 karakter (huruf kecil a-z, angka 0-9, atau tanda hubung di tengah).',
+          },
+        },
+      }));
+      return;
+    }
+
+    if (!isValidTldFormat(tld)) {
+      setDomainByPlan((prev) => ({
+        ...prev,
+        [planId]: {
+          ...prev[planId],
+          name: label,
+          check: {
+            status: 'error',
+            message:
+              'Masukkan ekstensi domain yang valid (misalnya: com, id, co.id, io, tech, studio).',
+          },
+        },
+      }));
+      return;
+    }
+
+    if (planId === 'professional' && isEkonomisTld(tld)) {
+      setDomainByPlan((prev) => ({
+        ...prev,
+        [planId]: {
+          ...prev[planId],
+          name: label,
+          check: {
+            status: 'error',
+            message: `Ekstensi .${tld} merupakan ekstensi Paket Ekonomis. Untuk Paket Professional silakan pilih ekstensi premium selain daftar Ekonomis (misal: .com, .id, .co.id, .net, .org, .io).`,
           },
         },
       }));
@@ -769,8 +935,9 @@ export function ZipInspectorPanel({
     setDomainByPlan((prev) => ({
       ...prev,
       [planId]: {
+        ...prev[planId],
         name: label,
-        tld,
+        ...(overrideTld && !prev[planId].customTldMode ? { tld: overrideTld } : {}),
         check: {
           status: 'checking',
           checkedDomain: targetDomain,
@@ -779,7 +946,7 @@ export function ZipInspectorPanel({
     }));
 
     try {
-      const result = await checkDomainAvailabilityClient(label, tld);
+      const result = await checkDomainAvailabilityClient(label, tld, planId);
       if (seq !== domainCheckSeqRef.current[planId]) return;
 
       setDomainByPlan((prev) => ({
@@ -943,15 +1110,25 @@ export function ZipInspectorPanel({
     }
     setRevisionCount(1);
     setRevisionNotes('');
+    setProCodeInput('');
+    setVerifiedProCode(null);
+    setProCodeError(null);
     setDomainByPlan({
-      ekonomis: { name: '', tld: 'biz.id', check: { status: 'idle' } },
-      professional: { name: '', tld: 'com', check: { status: 'idle' } },
+      ekonomis: { name: '', tld: 'my.id', check: { status: 'idle' } },
+      professional: {
+        name: '',
+        tld: 'com',
+        customTldMode: false,
+        customTld: '',
+        check: { status: 'idle' },
+      },
     });
     setDriveStatus({ state: 'idle' });
   }
 
   async function handleConfirmPayment() {
-    if (!canConfirmCurrent || !paymentProof || driveStatus.state === 'uploading') return;
+    if (!canConfirmCurrent || driveStatus.state === 'uploading') return;
+    if (!isFreeProRevision && !paymentProof) return;
     if (checkoutView === 'revision' && !revisionZip) return;
     setDriveStatus({ state: 'uploading' });
 
@@ -962,19 +1139,56 @@ export function ZipInspectorPanel({
           'Website Revisi'
         : fullSelectedDomain || siteTitle;
     const resolvedCustomerName = customerName.trim() || resolvedWebsiteName;
-    const resolvedReceiptNumber = receiptNumber.trim() || paymentProof.receiptNumber || '-';
+
+    // Issue or advance Professional 5x free revision special code
+    let nextProCodeInfo: ProfessionalRevisionCodeInfo | undefined;
+    if (checkoutView === 'domain' && activePlanObj.id === 'professional') {
+      nextProCodeInfo = createInitialProfessionalRevisionCode();
+    } else if (isFreeProRevision && verifiedProCode) {
+      nextProCodeInfo = advanceProfessionalRevisionCode(verifiedProCode, revisionCount);
+    } else if (checkoutView === 'revision' && verifiedProCode?.isExhausted) {
+      nextProCodeInfo = verifiedProCode;
+    }
+
+    const proZipMeta: ProfessionalRevisionZipMeta | undefined = nextProCodeInfo
+      ? {
+          plan: 'professional',
+          code: nextProCodeInfo.code,
+          seriesId: nextProCodeInfo.seriesId,
+          usedCount: nextProCodeInfo.usedCount,
+          maxCount: nextProCodeInfo.maxCount,
+          domain: checkoutView === 'domain' ? fullSelectedDomain || undefined : resolvedWebsiteName,
+          updatedAt: new Date().toISOString(),
+        }
+      : undefined;
+
+    const resolvedReceiptNumber = isFreeProRevision
+      ? `KUOTA-PRO (${nextProCodeInfo?.code || verifiedProCode?.code || '-'})`
+      : receiptNumber.trim() || paymentProof?.receiptNumber || '-';
+
+    const resolvedPaymentMethodLabel = isFreeProRevision
+      ? `Gratis — Kuota Revisi Paket Professional (${nextProCodeInfo?.usedCount ?? 1}/${MAX_PROFESSIONAL_FREE_REVISIONS})`
+      : activeChannel.label;
 
     const planSummary =
       checkoutView === 'revision'
-        ? `Revisi Website (${revisionCount}x)`
+        ? isFreeProRevision
+          ? `Revisi Gratis Paket Professional (${revisionCount}x · Kuota ${nextProCodeInfo?.usedCount ?? 1}/${MAX_PROFESSIONAL_FREE_REVISIONS})`
+          : `Revisi Website (${revisionCount}x)`
         : `${activePlanObj.name} · ${activeDurationLabel}`;
 
     const paketAtauRevisiForExcel =
       checkoutView === 'revision'
-        ? revisionNotes.trim()
-          ? `Revisi Website (${revisionCount}x) — ${revisionNotes.trim().slice(0, 90)}`
-          : `Revisi Website (${revisionCount}x)`
-        : `${activePlanObj.name} (${activeDurationLabel})`;
+        ? isFreeProRevision
+          ? `Revisi Gratis PRO (${revisionCount}x · ${nextProCodeInfo?.code || ''})${
+              revisionNotes.trim() ? ` — ${revisionNotes.trim().slice(0, 65)}` : ''
+            }`
+          : revisionNotes.trim()
+            ? `Revisi Website (${revisionCount}x) — ${revisionNotes.trim().slice(0, 90)}`
+            : `Revisi Website (${revisionCount}x)`
+        : `${activePlanObj.name} (${activeDurationLabel})${
+            nextProCodeInfo ? ` [${nextProCodeInfo.code}]` : ''
+          }`;
 
     const issuedAtIso = new Date().toISOString();
     const invoiceNumber = generateInvoiceNumber();
@@ -991,20 +1205,69 @@ export function ZipInspectorPanel({
       domain: checkoutView === 'domain' ? fullSelectedDomain : undefined,
       itemDescription:
         checkoutView === 'revision'
-          ? `Layanan Revisi Website Tambahan (${trackName})`
+          ? isFreeProRevision
+            ? `Layanan Revisi Website Gratis — Kuota Paket Professional (${trackName})`
+            : `Layanan Revisi Website Tambahan (${trackName})`
           : activePlanObj.id === 'professional'
             ? `${activePlanObj.name} — Website, Hosting, Domain, Gratis 5x Revisi & 2 Email Domain (${trackName})`
             : `${activePlanObj.name} — Pembuatan Website, Hosting & Domain (${trackName})`,
       quantityLabel:
         checkoutView === 'revision' ? `${revisionCount}x Perubahan` : activeDurationLabel,
       unitPriceFormatted:
-        checkoutView === 'revision' ? revisionFeeLabel : activeDomainPriceFormatted,
+        checkoutView === 'revision'
+          ? isFreeProRevision
+            ? formatRupiahExact(0)
+            : revisionFeeLabel
+          : activeDomainPriceFormatted,
       totalFormatted: activeTotalFormatted,
-      paymentMethod: activeChannel.label,
+      paymentMethod: resolvedPaymentMethodLabel,
       receiptNumber: resolvedReceiptNumber,
       revisionNotes: checkoutView === 'revision' ? revisionNotes.trim() || undefined : undefined,
       zipFilename: expectedFilename,
+      professionalRevisionCode: nextProCodeInfo?.code,
+      professionalRevisionUsed: nextProCodeInfo?.usedCount,
+      professionalRevisionRemaining: nextProCodeInfo?.remainingCount,
+      professionalRevisionMax: nextProCodeInfo?.maxCount,
+      isFreeProfessionalRevision: isFreeProRevision,
     };
+
+    const adminNotificationLines = [
+      `[NOTIFIKASI PEMBAYARAN SELESAI — RAKITENDW.ID]`,
+      ``,
+      `Halo Admin RakitenDW, saya telah menyelesaikan ${
+        checkoutView === 'revision'
+          ? isFreeProRevision
+            ? 'pengajuan Revisi Gratis (Kuota Paket Professional)'
+            : 'pembayaran Revisi Website'
+          : 'pembayaran Pembuatan Website & Domain'
+      }:`,
+      `• Dari WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
+      `• Nomor Invoice: ${invoiceNumber}`,
+      `• Nama Pemesan: ${resolvedCustomerName}`,
+      `• Nama Website / Domain: ${resolvedWebsiteName}`,
+      `• Kategori Jalur: ${trackName}`,
+      `• Paket / Layanan: ${planSummary}`,
+      `• Total Pembayaran: ${
+        isFreeProRevision ? 'Rp. 0.00 (GRATIS · Kuota Paket Professional)' : activeTotalFormatted
+      }`,
+      `• Metode: ${resolvedPaymentMethodLabel}`,
+      `• No. Resi / Referensi: ${resolvedReceiptNumber}`,
+      ...(nextProCodeInfo
+        ? [
+            `• Kode Khusus Professional: ${nextProCodeInfo.code} (Terpakai ${nextProCodeInfo.usedCount}/${nextProCodeInfo.maxCount}, Sisa ${nextProCodeInfo.remainingCount}x)`,
+          ]
+        : []),
+      `• Nama File ZIP: ${expectedFilename}`,
+      ...(checkoutView === 'revision' && revisionNotes.trim()
+        ? [`• Catatan Revisi: ${revisionNotes.trim()}`]
+        : []),
+      ``,
+      `Mohon diproses ya Admin. Pesan ini dikirim melalui nomor WhatsApp terdaftar saya. Terima kasih.`,
+    ];
+    const adminNotificationText = adminNotificationLines.join('\n');
+    const adminNotificationWaUrl = `https://wa.me/${RAKITEN_PAYMENT_WA_NUMBER}?text=${encodeURIComponent(
+      adminNotificationText
+    )}`;
 
     let generatedInvoice: { blob: Blob; filename: string } | undefined;
     try {
@@ -1024,6 +1287,13 @@ export function ZipInspectorPanel({
       totalFormatted: activeTotalFormatted,
       formattedWa,
       contactWaUrl: currentWaUrl,
+      adminNotificationWaUrl,
+      adminNotificationText,
+      professionalRevisionCode: nextProCodeInfo?.code,
+      professionalRevisionUsed: nextProCodeInfo?.usedCount,
+      professionalRevisionRemaining: nextProCodeInfo?.remainingCount,
+      professionalRevisionMax: nextProCodeInfo?.maxCount,
+      isFreeProfessionalRevision: isFreeProRevision,
       driveUploaded: false,
       invoiceData,
       invoicePdfBlob: generatedInvoice?.blob,
@@ -1049,10 +1319,11 @@ export function ZipInspectorPanel({
           revisionCount,
           revisionNotes,
           receiptNumber: resolvedReceiptNumber,
-          paymentMethod: activeChannel.label,
+          paymentMethod: resolvedPaymentMethodLabel,
           totalFormatted: activeTotalFormatted,
-          paymentProofJpg: paymentProof.file,
+          paymentProofJpg: isFreeProRevision ? undefined : paymentProof?.file,
           invoicePdf: generatedInvoice,
+          professionalRevision: proZipMeta,
         });
         zipBlob = revBundle.blob;
         zipFilename = revBundle.filename;
@@ -1062,8 +1333,9 @@ export function ZipInspectorPanel({
           site,
           normalizedWa,
           siteTitle,
-          paymentProof.file,
-          generatedInvoice
+          paymentProof?.file,
+          generatedInvoice,
+          proZipMeta ? { professionalRevision: proZipMeta } : undefined
         );
         zipBlob = zipResult.blob;
         zipFilename = zipResult.filename;
@@ -1090,10 +1362,12 @@ export function ZipInspectorPanel({
           track: site.track,
           customerName: resolvedCustomerName,
           waNumber: `+${normalizedWa}`,
-          paymentMethod: activeChannel.label,
+          paymentMethod: resolvedPaymentMethodLabel,
           selectedPlan:
             checkoutView === 'revision'
-              ? `Revisi Tambahan (${revisionCount}x)`
+              ? isFreeProRevision
+                ? `Revisi Gratis PRO (${revisionCount}x)`
+                : `Revisi Tambahan (${revisionCount}x)`
               : activePlanObj.name,
           billingCycle: checkoutView === 'revision' ? 'Per Revisi' : activeDurationLabel,
           selectedDomain: checkoutView === 'domain' ? fullSelectedDomain || '-' : resolvedWebsiteName,
@@ -1636,21 +1910,24 @@ export function ZipInspectorPanel({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      revisionZipSeqRef.current += 1;
-                      setRevisionZip(null);
-                      setRevisionZipError(null);
-                      setDriveStatus({ state: 'idle' });
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:text-rose-700 hover:border-rose-200 cursor-pointer"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Hapus</span>
-                  </button>
+                      onClick={() => {
+                        revisionZipSeqRef.current += 1;
+                        setRevisionZip(null);
+                        setRevisionZipError(null);
+                        setVerifiedProCode(null);
+                        setProCodeInput('');
+                        setProCodeError(null);
+                        setDriveStatus({ state: 'idle' });
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:text-rose-700 hover:border-rose-200 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Hapus</span>
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : (
+            ) : (
             <button
               type="button"
               disabled={isProcessingRevisionZip}
@@ -1688,12 +1965,104 @@ export function ZipInspectorPanel({
           )}
         </div>
 
+        {/* Special Professional Package 5x Free Revision Code Panel */}
+        <div className="p-4 sm:p-5 rounded-xl bg-[#0B1A33] text-white border border-[#1B5DA8]/40 space-y-3">
+          <div className="flex items-start gap-2.5">
+            <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-[#F3D185] shrink-0 mt-0.5">
+              <KeyRound className="w-4 h-4" aria-hidden="true" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-[#F3D185]">
+                Kode Khusus Paket Professional · Gratis Revisi s/d 5x
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-300 leading-relaxed">
+                Pengguna <strong>Paket Professional</strong> otomatis terdeteksi dari file ZIP atau
+                dapat memasukkan kode khusus yang tercetak di <strong>Invoice PDF</strong> untuk
+                revisi gratis tanpa pembayaran (batas maksimal {MAX_PROFESSIONAL_FREE_REVISIONS}{' '}
+                kali revisi).
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input
+              type="text"
+              value={proCodeInput}
+              onChange={(e) => {
+                setProCodeInput(e.target.value.toUpperCase());
+                setProCodeError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleVerifyManualProCode();
+                }
+              }}
+              placeholder="Contoh: RDW-PRO-AB12CD-R0-5X-9F4A"
+              aria-label="Kode Khusus Revisi Paket Professional"
+              className="flex-1 min-w-0 px-3 py-2 text-xs font-mono uppercase rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-slate-400 focus:outline-none focus:border-[#F3D185]"
+            />
+            <button
+              type="button"
+              onClick={handleVerifyManualProCode}
+              className="px-4 py-2 text-xs font-semibold text-[#0B1220] bg-[#F3D185] hover:bg-[#F7DE9E] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Verifikasi Kode
+            </button>
+          </div>
+
+          {proCodeError && (
+            <p className="text-[11px] text-rose-300 flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span>{proCodeError}</span>
+            </p>
+          )}
+
+          {verifiedProCode && !verifiedProCode.isExhausted && (
+            <div className="p-3 rounded-lg bg-emerald-500/15 border border-emerald-400/35 text-xs space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
+                  <span>Pengguna Paket Professional Terverifikasi — GRATIS REVISI</span>
+                </span>
+                <span className="font-mono text-[11px] font-bold text-[#F3D185]">
+                  Sisa {verifiedProCode.remainingCount} / {verifiedProCode.maxCount}x
+                </span>
+              </div>
+              <p className="text-[11px] text-emerald-100/90 leading-relaxed">
+                Kode aktif <span className="font-mono font-semibold">{verifiedProCode.code}</span>{' '}
+                (terpakai {verifiedProCode.usedCount}/{verifiedProCode.maxCount}). Pembayaran tidak
+                diperlukan — setelah diproses, kode baru akan otomatis diperbarui dan dicetak pada
+                Invoice PDF di dalam file ZIP revisi Anda.
+              </p>
+            </div>
+          )}
+
+          {verifiedProCode && verifiedProCode.isExhausted && (
+            <div className="p-3 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs text-amber-100 space-y-1">
+              <p className="font-semibold text-amber-200">
+                Kuota Gratis 5x Revisi Paket Professional Telah Habis ({verifiedProCode.usedCount}/
+                {verifiedProCode.maxCount})
+              </p>
+              <p className="text-[11px] leading-relaxed text-amber-100/90">
+                Kode <span className="font-mono">{verifiedProCode.code}</span> sudah mencapai batas
+                maksimal 5x revisi gratis. Revisi berikutnya tetap dapat diajukan dengan tarif
+                reguler {revisionFeeLabel} / perubahan ({trackName}).
+              </p>
+            </div>
+          )}
+        </div>
+
         {/* Ringkasan Revisi Tambahan */}
         <div className="p-4 sm:p-5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-3.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-emerald-950">Ringkasan Pembayaran Revisi</h2>
+            <h2 className="text-sm font-bold text-emerald-950">
+              {isFreeProRevision ? 'Ringkasan Revisi Gratis (Kuota Pro)' : 'Ringkasan Pembayaran Revisi'}
+            </h2>
             <span className="text-xs font-semibold text-emerald-800 tabular-nums">
-              {revisionFeeLabel} / perubahan ({trackName})
+              {isFreeProRevision
+                ? `GRATIS · Sisa ${verifiedProCode?.remainingCount ?? 0}x`
+                : `${revisionFeeLabel} / perubahan (${trackName})`}
             </span>
           </div>
 
@@ -1711,9 +2080,14 @@ export function ZipInspectorPanel({
                 onChange={(e) => setRevisionCount(Number(e.target.value) || 1)}
                 className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-emerald-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700 cursor-pointer"
               >
-                {[1, 2, 3, 4, 5].map((count) => (
+                {(isFreeProRevision && verifiedProCode
+                  ? Array.from({ length: verifiedProCode.remainingCount }, (_, i) => i + 1)
+                  : [1, 2, 3, 4, 5]
+                ).map((count) => (
                   <option key={count} value={count}>
-                    {count}x Perubahan ({formatRupiahExact(count * revisionUnitPrice)})
+                    {isFreeProRevision
+                      ? `${count}x Perubahan (GRATIS · Kuota Pro)`
+                      : `${count}x Perubahan (${formatRupiahExact(count * revisionUnitPrice)})`}
                   </option>
                 ))}
               </select>
@@ -1730,7 +2104,7 @@ export function ZipInspectorPanel({
                 type="text"
                 value={revisionSiteName}
                 onChange={(e) => setRevisionSiteName(e.target.value)}
-                placeholder="Contoh: senjakopi.biz.id"
+                placeholder="Contoh: senjakopi.my.id"
                 className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-emerald-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700"
               />
             </div>
@@ -1811,16 +2185,27 @@ export function ZipInspectorPanel({
                 {expectedFilename}
               </dd>
             </div>
-            <div className="flex items-center justify-between gap-2">
-              <dt className="text-emerald-900/80">Rincian Biaya ({trackName})</dt>
-              <dd className="font-medium text-right tabular-nums">
-                {revisionCount} × {revisionFeeLabel}
-              </dd>
-            </div>
+            {isFreeProRevision && verifiedProCode ? (
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-emerald-900/80">Kuota Setelah Revisi Ini</dt>
+                <dd className="font-semibold text-right tabular-nums text-emerald-900">
+                  Terpakai {Math.min(verifiedProCode.maxCount, verifiedProCode.usedCount + revisionCount)}/
+                  {verifiedProCode.maxCount} · Sisa{' '}
+                  {Math.max(0, verifiedProCode.remainingCount - revisionCount)}x
+                </dd>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2">
+                <dt className="text-emerald-900/80">Rincian Biaya ({trackName})</dt>
+                <dd className="font-medium text-right tabular-nums">
+                  {revisionCount} × {revisionFeeLabel}
+                </dd>
+              </div>
+            )}
             <div className="pt-1.5 flex items-center justify-between gap-2">
               <dt className="font-semibold text-emerald-950">Total Pembayaran Revisi</dt>
               <dd className="text-base font-extrabold text-emerald-950 tabular-nums">
-                {revisionTotalFormatted}
+                {isFreeProRevision ? 'Rp. 0.00 (GRATIS)' : revisionTotalFormatted}
               </dd>
             </div>
           </dl>
@@ -1845,8 +2230,59 @@ export function ZipInspectorPanel({
           )}
         </div>
 
-        {/* Same Payment Menu as Domain Payment */}
-        {sharedPaymentSection}
+        {/* Free Professional Revision Confirmation OR Standard Payment Menu */}
+        {isFreeProRevision ? (
+          <div className="space-y-3">
+            <div className="p-4 rounded-xl bg-teal-50/70 border border-teal-200 text-xs text-teal-950 space-y-1.5">
+              <p className="font-bold flex items-center gap-1.5">
+                <Sparkles className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
+                <span>Tanpa Pembayaran — Gunakan Kuota Gratis Paket Professional</span>
+              </p>
+              <p className="leading-relaxed text-teal-900">
+                Anda tidak perlu mengunggah bukti transfer. Setelah tombol konfirmasi ditekan, file
+                ZIP revisi beserta <strong>Invoice PDF terbaru dengan kode khusus yang sudah diperbarui</strong>{' '}
+                akan otomatis tersimpan ke Google Drive Admin dan siap diberitahukan ke WhatsApp Admin.
+              </p>
+            </div>
+
+            {canConfirmCurrent ? (
+              <button
+                type="button"
+                disabled={driveStatus.state === 'uploading'}
+                onClick={() => {
+                  void handleConfirmPayment();
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-emerald-700/75 rounded-xl transition-colors cursor-pointer"
+              >
+                {driveStatus.state === 'uploading' ? (
+                  <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {driveStatus.state === 'uploading'
+                    ? 'Memproses Revisi & Memperbarui Kode Invoice...'
+                    : 'Konfirmasi & Kirim Revisi Gratis (Kuota Professional)'}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 text-sm font-semibold text-white bg-slate-400 rounded-xl cursor-not-allowed"
+              >
+                <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {!revisionZip
+                    ? 'Unggah File ZIP Website Terlebih Dahulu'
+                    : 'Lengkapi Nomor WhatsApp di Tab WhatsApp Terlebih Dahulu'}
+                </span>
+              </button>
+            )}
+          </div>
+        ) : (
+          sharedPaymentSection
+        )}
       </div>
     );
   }
@@ -1903,7 +2339,9 @@ export function ZipInspectorPanel({
               </span>
             </div>
             <p className="mt-0.5 text-[11px] text-slate-600">
-              Mulai Rp. 550,000.00 / tahun
+              {isCorporateTrack
+                ? 'Rp. 1,200,000.00 / tahun (Paket Professional)'
+                : 'Mulai Rp. 550,000.00 / tahun'}
             </p>
           </button>
 
@@ -1931,33 +2369,61 @@ export function ZipInspectorPanel({
               </span>
             </div>
             <p className="mt-0.5 text-[11px] font-medium text-teal-800">
-              Lebih hemat s/d Rp. 450,000.00
+              {isCorporateTrack
+                ? 'Hemat Rp. 450,000.00 · Rp. 3,150,000.00'
+                : 'Lebih hemat s/d Rp. 450,000.00'}
             </p>
           </button>
         </div>
       </div>
 
-      {/* Step 2: Pilihan Paket Ekonomis & Professional + Domain Checker di Setiap Kolom */}
+      {/* Step 2: Pilihan Paket (Corporate langsung ke Paket Professional saja) */}
       <div className="space-y-3.5">
-        <h2 className="text-sm font-semibold text-slate-900">
-          2. Pilih Paket &amp; Cek Ketersediaan Domain
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-slate-900">
+            {isCorporateTrack
+              ? '2. Paket Professional Corporate & Cek Domain'
+              : '2. Pilih Paket & Cek Ketersediaan Domain'}
+          </h2>
+          {isCorporateTrack && (
+            <span className="text-[11px] font-semibold text-[#0B1A33]">
+              Eksklusif Korporasi · Paket Professional
+            </span>
+          )}
+        </div>
 
-        {packagePlans.map((plan) => {
-          const isSelected = selectedPlan === plan.id;
+        {isCorporateTrack && (
+          <div className="p-3.5 rounded-xl bg-[#0B1A33] text-white border border-[#1B5DA8]/40 text-xs leading-relaxed">
+            <p className="font-semibold text-[#F3D185]">
+              Jalur Corporate — Langsung Paket Professional
+            </p>
+            <p className="mt-0.5 text-slate-200/90">
+              Website korporasi dirancang khusus dengan standar kredibilitas tinggi, pilihan semua
+              ekstensi domain premium non-Ekonomis, 2 akun email resmi domain, serta kode khusus
+              gratis 5x revisi di Invoice PDF.
+            </p>
+          </div>
+        )}
+
+        {visiblePlans.map((plan) => {
+          const isSelected = effectivePlanId === plan.id;
           const planDomain = domainByPlan[plan.id];
+          const effectiveTld = getEffectivePlanTld(planDomain);
           const displayPrice =
             billingCycle === '3-tahun' ? plan.price3Year : plan.price1Year;
           const savings = billingCycle === '3-tahun' ? plan.normal3Year - plan.price3Year : 0;
           const currentLabelClean = planDomain.name.replace(/^-+|-+$/g, '');
-          const currentDomainPreview = currentLabelClean
-            ? `${currentLabelClean}.${planDomain.tld}`
-            : '';
+          const currentDomainPreview =
+            currentLabelClean && effectiveTld ? `${currentLabelClean}.${effectiveTld}` : '';
+          const customTldIsEkonomis =
+            Boolean(planDomain.customTldMode) &&
+            effectiveTld.length > 0 &&
+            isEkonomisTld(effectiveTld);
 
           return (
             <div
               key={plan.id}
-              onClick={() => setSelectedPlan(plan.id)}
+              onClick={() => setSelectedPlan(isCorporateTrack ? 'professional' : plan.id)}
               className={`rounded-xl border transition-all p-4 sm:p-5 space-y-4 cursor-pointer ${
                 isSelected
                   ? 'bg-white border-teal-700 ring-2 ring-teal-700/15 shadow-sm'
@@ -1981,7 +2447,7 @@ export function ZipInspectorPanel({
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="text-base font-bold text-slate-900">{plan.name}</h3>
                       <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">
-                        {plan.tlds.map((t) => `.${t}`).join(' / ')}
+                        {plan.tldBadgeText}
                       </span>
                     </div>
                     <p className="mt-0.5 text-xs text-slate-600">{plan.subtitle}</p>
@@ -2033,7 +2499,7 @@ export function ZipInspectorPanel({
               <div
                 onClick={(e) => {
                   e.stopPropagation();
-                  setSelectedPlan(plan.id);
+                  setSelectedPlan(isCorporateTrack ? 'professional' : plan.id);
                 }}
                 className="pt-3.5 border-t border-slate-100 space-y-2.5"
               >
@@ -2044,7 +2510,9 @@ export function ZipInspectorPanel({
                   >
                     <Globe className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
                     <span>
-                      Cek Ketersediaan Domain ({plan.tlds.map((t) => `.${t}`).join(' / ')})
+                      {plan.id === 'ekonomis'
+                        ? 'Cek Ketersediaan Domain Paket Ekonomis (10 Ekstensi)'
+                        : 'Cek Ketersediaan Domain Paket Professional (Non-Ekonomis)'}
                     </span>
                   </label>
                   {currentDomainPreview && (
@@ -2060,7 +2528,7 @@ export function ZipInspectorPanel({
                       id={`domain-input-${plan.id}`}
                       type="text"
                       value={planDomain.name}
-                      onFocus={() => setSelectedPlan(plan.id)}
+                      onFocus={() => setSelectedPlan(isCorporateTrack ? 'professional' : plan.id)}
                       onChange={(e) =>
                         updatePlanDomainField(plan.id, {
                           name: sanitizeDomainLabelInput(e.target.value),
@@ -2072,27 +2540,50 @@ export function ZipInspectorPanel({
                           void handleCheckDomain(plan.id);
                         }
                       }}
-                      placeholder="namausahaanda"
+                      placeholder={isCorporateTrack ? 'namaperusahaan' : 'namausahaanda'}
                       autoComplete="off"
                       spellCheck={false}
                       className="flex-1 min-w-0 px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none font-mono"
                     />
                     <select
                       aria-label={`Pilih ekstensi domain ${plan.name}`}
-                      value={planDomain.tld}
-                      onFocus={() => setSelectedPlan(plan.id)}
-                      onChange={(e) =>
-                        updatePlanDomainField(plan.id, {
-                          tld: e.target.value as AllowedTld,
-                        })
-                      }
-                      className="px-2.5 py-2 text-xs font-semibold font-mono text-slate-800 bg-slate-50 border-l border-slate-200 focus:outline-none cursor-pointer"
+                      value={planDomain.customTldMode ? '__custom__' : planDomain.tld}
+                      onFocus={() => setSelectedPlan(isCorporateTrack ? 'professional' : plan.id)}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '__custom__') {
+                          updatePlanDomainField(plan.id, {
+                            customTldMode: true,
+                          });
+                        } else {
+                          updatePlanDomainField(plan.id, {
+                            customTldMode: false,
+                            tld: val as AllowedTld,
+                          });
+                        }
+                      }}
+                      className="px-2.5 py-2 text-xs font-semibold font-mono text-slate-800 bg-slate-50 border-l border-slate-200 focus:outline-none cursor-pointer max-w-[155px]"
                     >
-                      {plan.tlds.map((tldOpt) => (
-                        <option key={tldOpt} value={tldOpt}>
-                          .{tldOpt}
-                        </option>
-                      ))}
+                      {plan.id === 'professional' ? (
+                        <>
+                          {PROFESSIONAL_TLD_GROUPS.map((group) => (
+                            <optgroup key={group.label} label={group.label}>
+                              {group.tlds.map((tldOpt) => (
+                                <option key={tldOpt} value={tldOpt}>
+                                  .{tldOpt}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ))}
+                          <option value="__custom__">Ekstensi lain...</option>
+                        </>
+                      ) : (
+                        plan.tlds.map((tldOpt) => (
+                          <option key={tldOpt} value={tldOpt}>
+                            .{tldOpt}
+                          </option>
+                        ))
+                      )}
                     </select>
                   </div>
 
@@ -2112,6 +2603,58 @@ export function ZipInspectorPanel({
                     </span>
                   </button>
                 </div>
+
+                {/* Custom TLD Input for Paket Professional (all extensions except Ekonomis) */}
+                {plan.allowCustomTld && planDomain.customTldMode && (
+                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
+                    <div className="flex items-center gap-2">
+                      <label
+                        htmlFor={`custom-tld-${plan.id}`}
+                        className="text-[11px] font-semibold text-slate-700 whitespace-nowrap"
+                      >
+                        Ketik Ekstensi Custom:
+                      </label>
+                      <div className="flex items-center flex-1 rounded-md border border-slate-300 bg-white overflow-hidden focus-within:border-teal-700">
+                        <span className="pl-2.5 pr-0.5 text-xs font-mono font-bold text-slate-500">
+                          .
+                        </span>
+                        <input
+                          id={`custom-tld-${plan.id}`}
+                          type="text"
+                          value={planDomain.customTld || ''}
+                          onChange={(e) =>
+                            updatePlanDomainField(plan.id, {
+                              customTldMode: true,
+                              customTld: e.target.value
+                                .toLowerCase()
+                                .replace(/^\.+/, '')
+                                .replace(/[^a-z.]/g, '')
+                                .slice(0, 24),
+                            })
+                          }
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              void handleCheckDomain(plan.id);
+                            }
+                          }}
+                          placeholder="co.uk, finance, tech, solutions..."
+                          className="flex-1 px-1.5 py-1.5 text-xs font-mono text-slate-900 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    {customTldIsEkonomis ? (
+                      <p className="text-[11px] text-rose-700 font-medium">
+                        .{effectiveTld} termasuk daftar Paket Ekonomis. Gunakan ekstensi selain
+                        daftar Paket Ekonomis.
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-slate-500">
+                        Mendukung semua ekstensi domain selain 10 ekstensi Paket Ekonomis.
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 {/* Live Domain Check Result */}
                 {planDomain.check.status === 'available' && (
@@ -2154,7 +2697,7 @@ export function ZipInspectorPanel({
                       <div className="flex flex-wrap gap-1.5 pl-6">
                         {planDomain.check.suggestions.map((suggestion) => {
                           const suggestionLabel = suggestion.replace(
-                            new RegExp(`\\.${planDomain.tld.replace('.', '\\.')}$`),
+                            new RegExp(`\\.${effectiveTld.replace('.', '\\.')}$`),
                             ''
                           );
                           return (
@@ -2162,7 +2705,7 @@ export function ZipInspectorPanel({
                               key={suggestion}
                               type="button"
                               onClick={() =>
-                                void handleCheckDomain(plan.id, suggestionLabel, planDomain.tld)
+                                void handleCheckDomain(plan.id, suggestionLabel, effectiveTld)
                               }
                               className="px-2.5 py-1 text-[11px] font-mono font-semibold text-rose-900 bg-white border border-rose-200 rounded-md hover:bg-rose-100 transition-colors cursor-pointer"
                             >

@@ -58,6 +58,49 @@ export interface WhatsAppConfig {
   floatingButtonText: string;
 }
 
+export type InspirationVisualMood =
+  | 'executive-editorial'
+  | 'minimal-modern'
+  | 'bold-contemporary'
+  | 'warm-luxury';
+
+export type InspirationLayoutStyle =
+  | 'split-hero'
+  | 'editorial-centered'
+  | 'asymmetric-showcase';
+
+export type InspirationCornerStyle = 'sharp' | 'refined' | 'rounded';
+
+export interface SiteInspirationStyle {
+  sourceUrl: string;
+  siteName: string;
+  styleSummary: string;
+  visualMood: InspirationVisualMood;
+  layoutStyle: InspirationLayoutStyle;
+  cornerStyle: InspirationCornerStyle;
+  isDark: boolean;
+  fontPairId: string;
+  fontDisplay: string;
+  fontBody: string;
+  googleFontUrl: string;
+  bg: string;
+  surface: string;
+  surfaceMuted: string;
+  ink: string;
+  inkMuted: string;
+  border: string;
+  accent: string;
+  accentHover: string;
+  accentContrast: string;
+  headerBg: string;
+  headerInk: string;
+  headerInkMuted: string;
+  headerBorder: string;
+  headerAccent: string;
+  headerCtaBg: string;
+  headerCtaInk: string;
+}
+
 export interface UmkmSiteData {
   track: 'umkm';
   businessName: string;
@@ -75,6 +118,7 @@ export interface UmkmSiteData {
   instagramHandle: string;
   mapsUrl: string;
   theme: ThemeId;
+  inspirationStyle?: SiteInspirationStyle;
   whatsapp: WhatsAppConfig;
   paymentInfo?: UmkmPaymentInfo;
 }
@@ -125,6 +169,7 @@ export interface CorporateSiteData {
   linkedinUrl: string;
   ctaLabel: string;
   theme: ThemeId;
+  inspirationStyle?: SiteInspirationStyle;
   whatsapp: {
     phoneNumber: string;
     greetingMessage: string;
@@ -174,6 +219,7 @@ export interface PersonalSiteData {
   portfolioUrl: string;
   ctaLabel: string;
   theme: ThemeId;
+  inspirationStyle?: SiteInspirationStyle;
   whatsapp: {
     phoneNumber: string;
     greetingMessage: string;

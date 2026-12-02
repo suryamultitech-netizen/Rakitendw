@@ -18,6 +18,11 @@ export interface InvoiceData {
   receiptNumber: string;
   revisionNotes?: string;
   zipFilename: string;
+  professionalRevisionCode?: string;
+  professionalRevisionUsed?: number;
+  professionalRevisionRemaining?: number;
+  professionalRevisionMax?: number;
+  isFreeProfessionalRevision?: boolean;
 }
 
 export function generateInvoiceNumber(date = new Date()): string {
@@ -96,6 +101,18 @@ export async function generateInvoicePdfBlob(
     compress: true,
   });
 
+  // Embed Professional revision code in uncompressed PDF properties so ZIP scanner reads it reliably
+  doc.setProperties({
+    title: `Invoice ${data.invoiceNumber} - RakitenDW.id`,
+    subject: data.professionalRevisionCode
+      ? `Kode Khusus Revisi Professional: ${data.professionalRevisionCode}`
+      : `Invoice Resmi RakitenDW.id (${data.siteTitle})`,
+    author: 'RakitenDW.id',
+    keywords: data.professionalRevisionCode
+      ? `RakitenDW Professional ${data.professionalRevisionCode} revisi`
+      : 'RakitenDW Invoice',
+  });
+
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const marginX = 18;
@@ -142,7 +159,7 @@ export async function generateInvoicePdfBlob(
   doc.text(`Tanggal: ${issuedDateText}`, pageWidth - marginX, 30.2, { align: 'right' });
 
   // Verified Paid Stamp
-  const badgeW = 42;
+  const badgeW = 46;
   const badgeH = 7;
   const badgeX = pageWidth - marginX - badgeW;
   const badgeY = 33.5;
@@ -151,9 +168,14 @@ export async function generateInvoicePdfBlob(
   doc.setLineWidth(0.35);
   doc.roundedRect(badgeX, badgeY, badgeW, badgeH, 1.8, 1.8, 'FD');
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(7.5);
+  doc.setFontSize(7.2);
   doc.setTextColor(6, 95, 70);
-  doc.text('LUNAS · TERVERIFIKASI', badgeX + badgeW / 2, badgeY + 4.7, { align: 'center' });
+  doc.text(
+    data.isFreeProfessionalRevision ? 'GRATIS · KUOTA PRO' : 'LUNAS · TERVERIFIKASI',
+    badgeX + badgeW / 2,
+    badgeY + 4.7,
+    { align: 'center' }
+  );
 
   // Divider line
   doc.setDrawColor(226, 232, 240);
@@ -309,46 +331,81 @@ export async function generateInvoicePdfBlob(
   doc.text('TOTAL DIBAYAR', totalBoxX + 4.5, tableY + 17);
   doc.text(data.totalFormatted, totalBoxX + totalBoxW - 4.5, tableY + 17, { align: 'right' });
 
-  let cursorY = tableY + 30;
+  let cursorY = tableY + 28;
+
+  // Dedicated Professional Package Special Revision Code Box
+  if (data.professionalRevisionCode) {
+    const maxRev = data.professionalRevisionMax ?? 5;
+    const usedRev = data.professionalRevisionUsed ?? 0;
+    const remRev = data.professionalRevisionRemaining ?? Math.max(0, maxRev - usedRev);
+    const proStatusText =
+      remRev > 0
+        ? `Sisa Kuota Revisi Gratis: ${remRev} dari ${maxRev} kali (terpakai ${usedRev}/${maxRev}). Unggah file ZIP ini atau masukkan kode di atas pada menu Revisi Website untuk melakukan perubahan tanpa pembayaran.`
+        : `Kuota revisi gratis Paket Professional telah habis terpakai (${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${data.trackName}.`;
+    const proDescLines = doc.splitTextToSize(proStatusText, contentWidth - 10);
+    const proBoxH = Math.max(28, 18 + proDescLines.length * 4.2);
+
+    doc.setFillColor(11, 27, 52);
+    doc.setDrawColor(212, 168, 83);
+    doc.setLineWidth(0.6);
+    doc.roundedRect(marginX, cursorY, contentWidth, proBoxH, 2.5, 2.5, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(8);
+    doc.setTextColor(231, 194, 120);
+    doc.text('KODE KHUSUS REVISI PAKET PROFESSIONAL (MAKS. 5X GRATIS)', marginX + 5, cursorY + 6.5);
+
+    doc.setFont('courier', 'bold');
+    doc.setFontSize(12.5);
+    doc.setTextColor(255, 255, 255);
+    doc.text(data.professionalRevisionCode, marginX + 5, cursorY + 13.8);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.8);
+    doc.setTextColor(203, 213, 225);
+    doc.text(proDescLines, marginX + 5, cursorY + 19.5);
+
+    cursorY += proBoxH + 6;
+  }
 
   // Optional Revision Notes Section
   if (data.checkoutType === 'revision' && data.revisionNotes && data.revisionNotes.trim()) {
     const noteLines = doc.splitTextToSize(data.revisionNotes.trim(), contentWidth - 10);
-    const noteBoxH = Math.max(18, noteLines.length * 4.5 + 11);
+    const noteBoxH = Math.max(16, noteLines.length * 4.2 + 10);
     doc.setFillColor(255, 251, 235);
     doc.setDrawColor(253, 230, 138);
     doc.roundedRect(marginX, cursorY, contentWidth, noteBoxH, 2, 2, 'FD');
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.2);
     doc.setTextColor(146, 64, 14);
-    doc.text('Catatan Revisi Pelanggan:', marginX + 5, cursorY + 6.5);
+    doc.text('Catatan Revisi Pelanggan:', marginX + 5, cursorY + 6);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(8.5);
+    doc.setFontSize(8.2);
     doc.setTextColor(120, 53, 15);
-    doc.text(noteLines, marginX + 5, cursorY + 12);
+    doc.text(noteLines.slice(0, 4), marginX + 5, cursorY + 11.2);
 
-    cursorY += noteBoxH + 8;
+    cursorY += noteBoxH + 6;
   }
 
   // Gratitude & Electronic Authenticity Box
-  const gratitudeY = Math.max(cursorY + 2, 185);
+  const gratitudeY = Math.min(Math.max(cursorY + 2, 195), pageHeight - 48);
   doc.setFillColor(239, 246, 255);
   doc.setDrawColor(191, 219, 254);
-  doc.roundedRect(marginX, gratitudeY, contentWidth, 26, 2.5, 2.5, 'FD');
+  doc.roundedRect(marginX, gratitudeY, contentWidth, 24, 2.5, 2.5, 'FD');
 
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(9.5);
+  doc.setFontSize(9.2);
   doc.setTextColor(11, 27, 52);
-  doc.text('Terima kasih telah mempercayai RakitenDW.id', marginX + 5, gratitudeY + 7.5);
+  doc.text('Terima kasih telah mempercayai RakitenDW.id', marginX + 5, gratitudeY + 7);
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(8.2);
+  doc.setFontSize(8);
   doc.setTextColor(51, 65, 85);
   const thanksBody =
-    'Invoice ini diterbitkan secara elektronik sebagai bukti konfirmasi pembayaran yang sah dan ikut tersimpan di dalam file ZIP pesanan Anda. Jika ada pertanyaan, hubungi tim kami melalui WhatsApp +62 812-3044-7408.';
-  doc.text(doc.splitTextToSize(thanksBody, contentWidth - 10), marginX + 5, gratitudeY + 13.5);
+    'Invoice ini diterbitkan secara elektronik sebagai bukti konfirmasi resmi yang sah dan ikut tersimpan di dalam file ZIP pesanan Anda. Jika ada pertanyaan, hubungi tim kami melalui WhatsApp +62 812-3044-7408.';
+  doc.text(doc.splitTextToSize(thanksBody, contentWidth - 10), marginX + 5, gratitudeY + 12.5);
 
   // Footer
   doc.setDrawColor(226, 232, 240);
@@ -395,6 +452,23 @@ export function printInvoiceDocument(data: InvoiceData): void {
     data.checkoutType === 'domain'
       ? `Domain: ${data.domain || '-'} · Termasuk hosting, domain & file ZIP lengkap`
       : `Layanan revisi website · Berkas sumber & revisi tersimpan dalam paket ZIP`;
+
+  const proCodeBlock = data.professionalRevisionCode
+    ? (() => {
+        const maxRev = data.professionalRevisionMax ?? 5;
+        const usedRev = data.professionalRevisionUsed ?? 0;
+        const remRev = data.professionalRevisionRemaining ?? Math.max(0, maxRev - usedRev);
+        const note =
+          remRev > 0
+            ? `Sisa Kuota Revisi Gratis: <strong>${remRev} dari ${maxRev} kali</strong> (terpakai ${usedRev}/${maxRev}). Unggah file ZIP atau masukkan kode khusus ini saat revisi untuk melakukan perubahan tanpa pembayaran.`
+            : `Kuota revisi gratis Paket Professional telah habis terpakai (${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${escapeHtml(data.trackName)}.`;
+        return `<div class="pro-code-box">
+          <div class="pro-code-label">KODE KHUSUS REVISI PAKET PROFESSIONAL (MAKS. ${maxRev}X GRATIS)</div>
+          <div class="pro-code-val">${escapeHtml(data.professionalRevisionCode)}</div>
+          <div class="pro-code-desc">${note}</div>
+        </div>`;
+      })()
+    : '';
 
   const revisionBlock =
     data.checkoutType === 'revision' && data.revisionNotes?.trim()
@@ -583,6 +657,34 @@ export function printInvoiceDocument(data: InvoiceData): void {
       background: #fffbeb;
       border: 1px solid #fde68a;
     }
+    .pro-code-box {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background: #0b1b34;
+      border: 1.5px solid #d4a853;
+      color: #ffffff;
+    }
+    .pro-code-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #e7c278;
+    }
+    .pro-code-val {
+      margin-top: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      color: #ffffff;
+    }
+    .pro-code-desc {
+      margin-top: 6px;
+      font-size: 11px;
+      line-height: 1.5;
+      color: #cbd5e1;
+    }
     .notes-title { font-size: 11px; font-weight: 700; color: #92400e; margin-bottom: 4px; }
     .notes-body { font-size: 11.5px; color: #78350f; line-height: 1.5; white-space: pre-wrap; }
     .thanks-box {
@@ -621,7 +723,7 @@ export function printInvoiceDocument(data: InvoiceData): void {
       <div class="inv-title">INVOICE</div>
       <div class="inv-num">${escapeHtml(data.invoiceNumber)}</div>
       <div class="inv-date">Tanggal: ${escapeHtml(issuedDateText)}</div>
-      <div class="paid-stamp">LUNAS · TERVERIFIKASI</div>
+      <div class="paid-stamp">${data.isFreeProfessionalRevision ? 'GRATIS · KUOTA PRO' : 'LUNAS · TERVERIFIKASI'}</div>
     </div>
   </div>
 
@@ -676,6 +778,7 @@ export function printInvoiceDocument(data: InvoiceData): void {
     </div>
   </div>
 
+  ${proCodeBlock}
   ${revisionBlock}
 
   <div class="thanks-box">

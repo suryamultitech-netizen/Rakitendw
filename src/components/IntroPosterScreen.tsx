@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, MessageCircle } from 'lucide-react';
 import posterHeroImg from '../assets/images/poster_youth_web_studio_1796140792138.jpg';
 import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
+import { RakitenChatbotModal } from './RakitenChatbotModal';
 
 interface CtaInvitationOption {
   id: string;
@@ -44,6 +45,7 @@ interface IntroPosterScreenProps {
 export function IntroPosterScreen({ onEnter }: IntroPosterScreenProps) {
   const [selectedId, setSelectedId] = useState<string>(INVITATION_OPTIONS[0].id);
   const [imageLoaded, setImageLoaded] = useState(true);
+  const [chatOpen, setChatOpen] = useState(false);
 
   const activeOption =
     INVITATION_OPTIONS.find((item) => item.id === selectedId) ?? INVITATION_OPTIONS[0];
@@ -95,13 +97,25 @@ export function IntroPosterScreen({ onEnter }: IntroPosterScreenProps) {
           </span>
         </div>
 
-        <p className="hidden sm:flex items-center gap-2.5 text-xs font-medium text-slate-300/90 tracking-wide whitespace-nowrap">
-          <span>UMKM</span>
-          <span className="text-white/30" aria-hidden="true">·</span>
-          <span>Corporate</span>
-          <span className="text-white/30" aria-hidden="true">·</span>
-          <span>Personal Branding</span>
-        </p>
+        <div className="flex items-center gap-4">
+          <p className="hidden md:flex items-center gap-2.5 text-xs font-medium text-slate-300/90 tracking-wide whitespace-nowrap">
+            <span>UMKM</span>
+            <span className="text-white/30" aria-hidden="true">·</span>
+            <span>Corporate</span>
+            <span className="text-white/30" aria-hidden="true">·</span>
+            <span>Personal Branding</span>
+          </p>
+
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#0E7A48] hover:bg-[#0B663C] rounded-xl border border-white/15 shadow-[0_10px_24px_-10px_rgba(14,122,72,0.8)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+          >
+            <MessageCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="sm:hidden">Tanya Gratis</span>
+            <span className="hidden sm:inline">Tanya Gratis, Jangan Sungkan</span>
+          </button>
+        </div>
       </header>
 
       {/* Main Full-Screen Poster Centerpiece */}
@@ -124,8 +138,9 @@ export function IntroPosterScreen({ onEnter }: IntroPosterScreenProps) {
 
           <p className="text-sm sm:text-lg text-slate-200/90 leading-relaxed max-w-xl">
             Nggak perlu jago coding atau ribet mikirin bayar hosting &amp; domain terpisah. Cukup
-            isi cerita usahamu atau unggah PDF brosur, website langsung siap online — plus kamu
-            juga sudah dapat file ZIP lengkap kalau ingin mengubah sendiri kapan saja.
+            isi cerita usahamu, unggah PDF brosur, atau masukkan alamat website favorit lewat fitur{' '}
+            <strong className="text-white">Inspirasi Website</strong> — seluruh tampilan template
+            otomatis mengikuti gaya referensimu, lengkap dengan file ZIP siap pakai.
           </p>
 
           {/* Interactive Pilihan Kata-Kata Ajakan */}
@@ -193,9 +208,11 @@ export function IntroPosterScreen({ onEnter }: IntroPosterScreenProps) {
             </p>
           </div>
           <div className="space-y-0.5">
-            <p className="font-mono font-bold text-[#FF8A54] tabular-nums">02 · 10 Nuansa Visual</p>
+            <p className="font-mono font-bold text-[#FF8A54] tabular-nums">
+              02 · Inspirasi Website &amp; 10 Tema
+            </p>
             <p className="text-slate-300/85 leading-relaxed">
-              Ubah warna tema &amp; foto latar sendiri sambil melihat hasil live.
+              Masukkan alamat website favorit agar seluruh gaya template otomatis menyesuaikannya.
             </p>
           </div>
           <div className="space-y-0.5">
@@ -216,6 +233,8 @@ export function IntroPosterScreen({ onEnter }: IntroPosterScreenProps) {
           </div>
         </div>
       </footer>
+
+      <RakitenChatbotModal open={chatOpen} onClose={() => setChatOpen(false)} />
     </div>
   );
 }

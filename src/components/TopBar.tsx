@@ -1,18 +1,22 @@
+import { useState } from 'react';
 import { MessageCircle } from 'lucide-react';
+import type { WebsiteTrack } from '../types/site';
 import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
-
-const CONSULTATION_WA_URL =
-  'https://wa.me/6281230447408?text=' +
-  encodeURIComponent(
-    'Halo tim RakitenDW, saya ingin tanya-tanya dulu seputar pembuatan website, boleh dibantu?'
-  );
+import { RakitenChatbotModal } from './RakitenChatbotModal';
 
 interface TopBarProps {
   onBackToLanding?: () => void;
   maxWidthClass?: string;
+  activeTrack?: WebsiteTrack | null;
 }
 
-export function TopBar({ onBackToLanding, maxWidthClass = 'max-w-[1600px]' }: TopBarProps) {
+export function TopBar({
+  onBackToLanding,
+  maxWidthClass = 'max-w-[1600px]',
+  activeTrack = null,
+}: TopBarProps) {
+  const [chatOpen, setChatOpen] = useState(false);
+
   const brandContent = (
     <div className="flex items-center gap-3 min-w-0">
       {/* Frameless transparent logo seamlessly integrated with subtle thin shadow */}
@@ -37,39 +41,47 @@ export function TopBar({ onBackToLanding, maxWidthClass = 'max-w-[1600px]' }: To
   );
 
   return (
-    <header className="sticky top-0 z-30 shrink-0 pro-header-surface border-b border-[#1B5DA8]/15 shadow-[0_8px_28px_-18px_rgba(11,26,51,0.28)]">
-      {/* Dynamic cobalt-to-amber architectural accent edge */}
-      <div className="h-[3px] w-full brand-accent-bar" aria-hidden="true" />
-      <div
-        className={`${maxWidthClass} mx-auto px-4 sm:px-6 lg:px-10 h-15 sm:h-[64px] flex items-center justify-between gap-4`}
-      >
-        {onBackToLanding ? (
+    <>
+      <header className="sticky top-0 z-30 shrink-0 pro-header-surface border-b border-[#1B5DA8]/15 shadow-[0_8px_28px_-18px_rgba(11,26,51,0.28)]">
+        {/* Dynamic cobalt-to-amber architectural accent edge */}
+        <div className="h-[3px] w-full brand-accent-bar" aria-hidden="true" />
+        <div
+          className={`${maxWidthClass} mx-auto px-4 sm:px-6 lg:px-10 h-15 sm:h-[64px] flex items-center justify-between gap-4`}
+        >
+          {onBackToLanding ? (
+            <button
+              type="button"
+              onClick={onBackToLanding}
+              title="Kembali ke halaman awal"
+              className="text-left min-w-0 cursor-pointer rounded-lg transition-transform duration-150 hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1B5DA8]"
+            >
+              {brandContent}
+            </button>
+          ) : (
+            <div className="min-w-0">{brandContent}</div>
+          )}
+
           <button
             type="button"
-            onClick={onBackToLanding}
-            title="Kembali ke halaman awal"
-            className="text-left min-w-0 cursor-pointer rounded-lg transition-transform duration-150 hover:opacity-95 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#1B5DA8]"
+            onClick={() => setChatOpen((prev) => !prev)}
+            aria-expanded={chatOpen}
+            className="group inline-flex items-center gap-2 px-3.5 sm:px-5 py-2.5 min-h-[42px] text-xs sm:text-[13px] font-semibold text-white bg-gradient-to-r from-[#0E7A48] via-[#0F8456] to-[#0D6E5C] hover:from-[#0B663C] hover:to-[#0A5A4B] rounded-xl border border-white/15 shadow-[0_10px_22px_-10px_rgba(14,122,72,0.72)] hover:-translate-y-px transition-[background-color,transform,box-shadow] duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E7A48]"
           >
-            {brandContent}
+            <MessageCircle
+              className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-105"
+              aria-hidden="true"
+            />
+            <span className="sm:hidden">Tanya Gratis</span>
+            <span className="hidden sm:inline">Tanya Gratis, Jangan Sungkan</span>
           </button>
-        ) : (
-          <div className="min-w-0">{brandContent}</div>
-        )}
+        </div>
+      </header>
 
-        <a
-          href={CONSULTATION_WA_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="group inline-flex items-center gap-2 px-3.5 sm:px-5 py-2.5 min-h-[42px] text-xs sm:text-[13px] font-semibold text-white bg-gradient-to-r from-[#0E7A48] via-[#0F8456] to-[#0D6E5C] hover:from-[#0B663C] hover:to-[#0A5A4B] rounded-xl border border-white/15 shadow-[0_10px_22px_-10px_rgba(14,122,72,0.72)] hover:-translate-y-px transition-[background-color,transform,box-shadow] duration-150 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E7A48]"
-        >
-          <MessageCircle
-            className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-105"
-            aria-hidden="true"
-          />
-          <span className="sm:hidden">Tanya Gratis</span>
-          <span className="hidden sm:inline">Tanya Gratis, Jangan Sungkan</span>
-        </a>
-      </div>
-    </header>
+      <RakitenChatbotModal
+        open={chatOpen}
+        onClose={() => setChatOpen(false)}
+        activeTrack={activeTrack}
+      />
+    </>
   );
 }

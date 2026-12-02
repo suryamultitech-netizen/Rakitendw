@@ -387,7 +387,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F8FB] text-[#0B1220]">
-      <TopBar onBackToLanding={() => navigateToTrack(null, { showIntro: true })} />
+      <TopBar
+        activeTrack={activeTrack}
+        onBackToLanding={() => navigateToTrack(null, { showIntro: true })}
+      />
 
       <main className="flex-1 max-w-[1600px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12">
         {/* Left Independent Track Studio Editor */}

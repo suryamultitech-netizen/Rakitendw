@@ -1,13 +1,18 @@
 import { useState } from 'react';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Copy,
   FileDown,
-  FolderArchive,
+  KeyRound,
   Loader2,
   MessageCircle,
   Printer,
   RefreshCw,
+  Send,
 } from 'lucide-react';
 import type { PaymentCompletionSummary } from './ZipInspectorPanel';
 import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
@@ -30,6 +35,9 @@ export function PaymentThankYouScreen({
 }: PaymentThankYouScreenProps) {
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isRetryingDrive, setIsRetryingDrive] = useState(false);
+  const [waNotifOpened, setWaNotifOpened] = useState(false);
+  const [showNotifPreview, setShowNotifPreview] = useState(false);
+  const [copiedProCode, setCopiedProCode] = useState(false);
   const [driveState, setDriveState] = useState(() => ({
     uploaded: summary.driveUploaded,
     filename: summary.driveFilename || summary.zipFilename,
@@ -44,18 +52,6 @@ export function PaymentThankYouScreen({
     summary.customerName && summary.customerName.trim().length > 0
       ? summary.customerName.trim()
       : null;
-
-  function handleDownloadZip() {
-    if (!summary.zipBlob) return;
-    const url = URL.createObjectURL(summary.zipBlob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = summary.zipFilename || summary.invoiceData.zipFilename || 'website-rakitendw.zip';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-  }
 
   async function handleRetryDriveUpload() {
     if (!summary.retryDrivePayload || isRetryingDrive) return;
@@ -97,11 +93,19 @@ export function PaymentThankYouScreen({
     printInvoiceDocument(summary.invoiceData);
   }
 
+  function handleCopyProCode() {
+    if (!summary.professionalRevisionCode) return;
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(summary.professionalRevisionCode);
+    }
+    setCopiedProCode(true);
+    window.setTimeout(() => setCopiedProCode(false), 2200);
+  }
+
   return (
     <div className="min-h-screen w-full thankyou-appreciation-bg flex flex-col justify-between px-4 sm:px-6 lg:px-10 py-10 sm:py-14 text-[#0B1220]">
-      {/* Full-Screen Elegant Appreciation Canvas (No Header) */}
       <main className="flex-1 flex flex-col items-center justify-center w-full max-w-3xl mx-auto">
-        {/* Commanding Frameless Brand Lockup — Integrated Directly Into Page */}
+        {/* Commanding Frameless Brand Lockup */}
         <div className="flex flex-col items-center text-center">
           <img
             src={brandLogoTransparent}
@@ -146,8 +150,10 @@ export function PaymentThankYouScreen({
                 <strong className="text-[#0B1B34]">{customerGreeting}</strong>.{' '}
               </>
             ) : null}
-            Konfirmasi pembayaran Anda telah kami terima dengan baik dan seluruh isian formulir
-            telah dibersihkan secara otomatis. Tim kami segera memproses{' '}
+            {summary.isFreeProfessionalRevision
+              ? 'Pengajuan revisi gratis menggunakan kuota Paket Professional Anda telah kami terima dan berkas website terbaru telah tersimpan ke sistem tim kami.'
+              : 'Konfirmasi pembayaran Anda telah kami terima dengan baik dan seluruh isian formulir telah dibersihkan secara otomatis.'}{' '}
+            Tim kami segera memproses{' '}
             {summary.checkoutType === 'revision'
               ? 'permintaan revisi website Anda'
               : `pesanan ${summary.planSummary}${summary.domain ? ` (${summary.domain})` : ''}`}
@@ -157,25 +163,29 @@ export function PaymentThankYouScreen({
 
         {/* Rich Multi-Toned Appreciation & Support Folio */}
         <section
-          aria-label="Ringkasan konfirmasi dan bantuan pelanggan"
+          aria-label="Ringkasan konfirmasi dan notifikasi admin"
           className="mt-8 w-full rounded-3xl overflow-hidden bg-white/88 backdrop-blur-md border border-[#1B5DA8]/15 shadow-[0_32px_80px_-42px_rgba(11,26,51,0.34)]"
         >
           <div className="h-1 w-full brand-accent-bar" aria-hidden="true" />
 
           {/* Structured Order Confirmation Details */}
-          <div className="px-6 sm:px-10 py-6 sm:py-7">
+          <div className="px-6 sm:px-10 py-6 sm:py-7 space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
               <div className="space-y-0.5 text-left">
                 <p className="text-xs font-semibold text-[#1B5DA8]">
                   Ringkasan Konfirmasi Pesanan ·{' '}
-                  <span className="text-emerald-800">Pembayaran Terkonfirmasi</span>
+                  <span className="text-emerald-800">
+                    {summary.isFreeProfessionalRevision
+                      ? 'Gratis · Kuota Paket Professional'
+                      : 'Pembayaran Terkonfirmasi'}
+                  </span>
                 </p>
                 <p className="text-[11px] font-mono text-slate-500 tabular-nums">
                   No. Invoice: {summary.invoiceData.invoiceNumber}
                 </p>
               </div>
 
-              {/* Invoice Print, Download PDF & Download ZIP Buttons */}
+              {/* Invoice Print & Download PDF Buttons ONLY (Download ZIP intentionally removed) */}
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <button
                   type="button"
@@ -202,22 +212,10 @@ export function PaymentThankYouScreen({
                   )}
                   <span>Download PDF</span>
                 </button>
-                {summary.zipBlob && (
-                  <button
-                    type="button"
-                    onClick={handleDownloadZip}
-                    title="Unduh File ZIP Website Anda"
-                    aria-label="Download File ZIP Website"
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors cursor-pointer whitespace-nowrap shadow-[0_8px_18px_-10px_rgba(15,122,72,0.65)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
-                  >
-                    <FolderArchive className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>Download ZIP</span>
-                  </button>
-                )}
               </div>
             </div>
 
-            <dl className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
+            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
               <div className="space-y-0.5">
                 <dt className="text-[11px] font-medium text-slate-500">Kategori &amp; Paket</dt>
                 <dd className="text-xs sm:text-sm font-bold text-[#0B1B34]">
@@ -240,14 +238,119 @@ export function PaymentThankYouScreen({
               </div>
             </dl>
 
+            {/* Professional Special Revision Code Card */}
+            {summary.professionalRevisionCode && (
+              <div className="p-4 sm:p-5 rounded-2xl bg-[#0B1B34] border border-amber-400/55 text-white text-left space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-300">
+                    <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>Kode Khusus Revisi Paket Professional</span>
+                  </p>
+                  <span className="text-[11px] font-semibold text-amber-200 tabular-nums">
+                    Sisa Kuota: {summary.professionalRevisionRemaining ?? 0} /{' '}
+                    {summary.professionalRevisionMax ?? 5}x Gratis
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-0.5">
+                  <code className="text-base sm:text-lg font-extrabold tracking-wider text-white font-mono">
+                    {summary.professionalRevisionCode}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={handleCopyProCode}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1B34] bg-amber-300 hover:bg-amber-200 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    {copiedProCode ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Tersalin</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Salin Kode</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  {(summary.professionalRevisionRemaining ?? 0) > 0
+                    ? 'Kode ini juga tercetak otomatis di printout Invoice PDF di dalam file ZIP Anda. Saat mengajukan revisi berikutnya, cukup unggah file ZIP atau masukkan kode ini untuk revisi gratis tanpa pembayaran.'
+                    : 'Seluruh kuota 5x revisi gratis Paket Professional telah digunakan. Revisi selanjutnya mengikuti tarif reguler.'}
+                </p>
+              </div>
+            )}
+
+            {/* Official WhatsApp Admin Notification Block (via Registered WA) */}
+            <div className="p-4 sm:p-5 rounded-2xl bg-emerald-50/85 border border-emerald-200 text-left space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <p className="text-xs font-bold text-emerald-950 uppercase tracking-wide">
+                    Notifikasi ke WhatsApp Admin RakitenDW
+                  </p>
+                  <p className="text-xs text-emerald-900 leading-relaxed">
+                    Kirim notifikasi otomatis dari WhatsApp terdaftar Anda (
+                    <strong className="font-mono tabular-nums">{summary.formattedWa || '-'}</strong>)
+                    ke Admin (<strong className="font-mono">+62 812-3044-7408</strong>) agar pesanan
+                    &amp; berkas Anda segera diverifikasi.
+                  </p>
+                </div>
+                {waNotifOpened && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 bg-emerald-100 border border-emerald-300 rounded-lg shrink-0">
+                    <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Notifikasi Dibuka</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <a
+                  href={summary.adminNotificationWaUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setWaNotifOpened(true)}
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] text-xs sm:text-sm font-bold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-[0_8px_18px_-10px_rgba(15,122,72,0.7)] whitespace-nowrap"
+                >
+                  <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    {waNotifOpened
+                      ? 'Kirim Ulang Notifikasi ke WA Admin'
+                      : 'Kirim Notifikasi ke WA Admin'}
+                  </span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => setShowNotifPreview((prev) => !prev)}
+                  className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300/90 hover:bg-emerald-100/70 rounded-xl transition-colors cursor-pointer"
+                >
+                  <span>{showNotifPreview ? 'Sembunyikan Isi Pesan' : 'Lihat Isi Notifikasi'}</span>
+                  {showNotifPreview ? (
+                    <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+
+              {showNotifPreview && (
+                <pre className="p-3 rounded-xl bg-white border border-emerald-200 text-[11px] font-mono text-slate-800 whitespace-pre-wrap leading-relaxed max-h-56 overflow-y-auto">
+                  {summary.adminNotificationText}
+                </pre>
+              )}
+            </div>
+
             {(summary.receiptNumber ||
               summary.invoiceFilename ||
               (driveState.uploaded && driveState.filename)) && (
-              <div className="mt-4 pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] font-mono text-slate-600">
+              <div className="pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] font-mono text-slate-600">
                 {summary.receiptNumber && <span>No. Resi: {summary.receiptNumber}</span>}
                 {driveState.uploaded && driveState.filename ? (
                   <span className="text-emerald-800">
-                    Berkas tersimpan di Drive ({driveState.folder}): {driveState.filename}
+                    Berkas tersimpan otomatis di sistem tim ({driveState.folder}):{' '}
+                    {driveState.filename}
                     {summary.invoiceFilename ? ` (termasuk ${summary.invoiceFilename})` : ''}
                     {driveState.excelUpdated && driveState.excelFilename
                       ? ` · ${driveState.excelFilename}`
@@ -262,10 +365,10 @@ export function PaymentThankYouScreen({
             {driveState.uploaded && driveState.spreadsheetError && (
               <div
                 role="alert"
-                className="mt-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-950 leading-relaxed"
+                className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-950 leading-relaxed"
               >
                 <p className="font-semibold">
-                  File ZIP tersimpan, namun catatan Excel perlu izin Apps Script:
+                  Berkas pesanan tersimpan, namun catatan Excel perlu izin Apps Script:
                 </p>
                 <p className="mt-0.5 text-amber-900">{driveState.spreadsheetError}</p>
               </div>
@@ -274,16 +377,16 @@ export function PaymentThankYouScreen({
             {!driveState.uploaded && driveState.error && (
               <div
                 role="alert"
-                className="mt-4 p-4 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-950 leading-relaxed space-y-3"
+                className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-950 leading-relaxed space-y-3"
               >
                 <div>
                   <p className="font-semibold text-amber-950">
-                    Berkas ZIP belum masuk ke Google Drive ({driveState.folder}):
+                    Berkas pesanan belum masuk ke Google Drive ({driveState.folder}):
                   </p>
                   <p className="mt-1 text-amber-900">{driveState.error}</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {summary.retryDrivePayload && (
+                {summary.retryDrivePayload && (
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       disabled={isRetryingDrive}
@@ -299,23 +402,13 @@ export function PaymentThankYouScreen({
                         {isRetryingDrive ? 'Mengirim Ulang...' : 'Kirim Ulang ke Google Drive'}
                       </span>
                     </button>
-                  )}
-                  {summary.zipBlob && (
-                    <button
-                      type="button"
-                      onClick={handleDownloadZip}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-amber-950 bg-white border border-amber-300 hover:bg-amber-100 rounded-lg transition-colors cursor-pointer"
-                    >
-                      <FolderArchive className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Unduh File ZIP Website</span>
-                    </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
 
-          {/* Rich Royal Sapphire Support Band: "Jika ada yang ditanyakan" + "Hubungi Kami" */}
+          {/* Rich Royal Sapphire Support Band */}
           <div className="relative overflow-hidden bg-gradient-to-br from-[#0B1B36] via-[#133261] to-[#1B5294] px-6 sm:px-10 py-7 sm:py-8 text-center text-white">
             <div
               aria-hidden="true"

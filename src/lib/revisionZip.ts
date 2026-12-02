@@ -18,6 +18,12 @@ import type {
   WebsiteTrack,
 } from '../types/site';
 import { exportSiteToZip, getSiteItemSummary, normalizeWhatsAppNumber } from './siteGenerator';
+import {
+  extractValidProfessionalCodeFromText,
+  parseAndVerifyProfessionalCode,
+  type ProfessionalRevisionCodeInfo,
+  type ProfessionalRevisionZipMeta,
+} from './professionalRevisionCode';
 
 export const MAX_REVISION_ZIP_BYTES = 25 * 1024 * 1024;
 const MAX_ZIP_ENTRIES = 400;
@@ -34,6 +40,7 @@ export interface InspectedRevisionZip {
   extractedSite: AnySiteData;
   extractionSource: 'json' | 'html-js';
   extractedSummary: string;
+  detectedProfessionalRevision?: ProfessionalRevisionCodeInfo;
 }
 
 const VALID_THEME_IDS: ReadonlySet<ThemeId> = new Set<ThemeId>([
@@ -1673,6 +1680,7 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
   let fallbackHtmlEntryName: string | null = null;
   const cssEntryNames: string[] = [];
   const jsEntryNames: string[] = [];
+  const pdfEntryNames: string[] = [];
   let dataJsonEntryName: string | null = null;
 
   for (const entry of entries) {
@@ -1692,6 +1700,12 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
         jsEntryNames.unshift(entry.name);
       } else {
         jsEntryNames.push(entry.name);
+      }
+    } else if (normalized.endsWith('.pdf')) {
+      if (normalized.includes('invoice')) {
+        pdfEntryNames.unshift(entry.name);
+      } else {
+        pdfEntryNames.push(entry.name);
       }
     } else if (
       normalized === 'rakitendw-data.json' ||
@@ -1758,13 +1772,29 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
 
   let extractedSite: AnySiteData | null = null;
   let extractionSource: 'json' | 'html-js' = 'html-js';
+  let detectedProfessionalRevision: ProfessionalRevisionCodeInfo | undefined;
 
   // 1. Canonical rakitendw-data.json (100% lossless round-trip, zero preset leakage)
   if (dataJsonText) {
     try {
       const parsed = JSON.parse(dataJsonText) as
-        | { site?: Record<string, unknown> }
+        | { site?: Record<string, unknown>; professionalRevision?: { code?: string } }
         | Record<string, unknown>;
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        'professionalRevision' in parsed &&
+        parsed.professionalRevision &&
+        typeof parsed.professionalRevision === 'object' &&
+        typeof (parsed.professionalRevision as { code?: unknown }).code === 'string'
+      ) {
+        const verified = parseAndVerifyProfessionalCode(
+          (parsed.professionalRevision as { code: string }).code
+        );
+        if (verified) {
+          detectedProfessionalRevision = verified;
+        }
+      }
       const rawSite =
         parsed &&
         typeof parsed === 'object' &&
@@ -1787,6 +1817,24 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
       }
     } catch {
       // Fall through to HTML + JS parser
+    }
+  }
+
+  // Detect Professional special revision code from Invoice PDF inside the ZIP (if not yet found in JSON)
+  if (!detectedProfessionalRevision && pdfEntryNames.length > 0) {
+    for (const pdfName of pdfEntryNames) {
+      try {
+        const pdfBytes = await archive.file(pdfName)?.async('uint8array');
+        if (!pdfBytes || pdfBytes.length === 0) continue;
+        const latin1Text = new TextDecoder('latin1').decode(pdfBytes);
+        const found = extractValidProfessionalCodeFromText(latin1Text);
+        if (found) {
+          detectedProfessionalRevision = found;
+          break;
+        }
+      } catch {
+        // Ignore unreadable PDF
+      }
     }
   }
 
@@ -1866,6 +1914,7 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
     extractedSite,
     extractionSource,
     extractedSummary,
+    detectedProfessionalRevision,
   };
 }
 
@@ -1890,8 +1939,9 @@ export interface BuildRevisionZipOptions {
   receiptNumber: string;
   paymentMethod: string;
   totalFormatted: string;
-  paymentProofJpg: Blob;
+  paymentProofJpg?: Blob;
   invoicePdf?: { blob: Blob; filename: string };
+  professionalRevision?: ProfessionalRevisionZipMeta;
 }
 
 export async function buildRevisionSubmissionZip(
@@ -1904,7 +1954,9 @@ export async function buildRevisionSubmissionZip(
   invoiceFilename?: string;
 }> {
   const filename = buildRevisionZipFilename(sourceZipFile.name);
-  const proofFilename = filename.replace(/\.zip$/i, '.jpg');
+  const proofFilename = options.paymentProofJpg
+    ? filename.replace(/\.zip$/i, '.jpg')
+    : 'GRATIS-KUOTA-PROFESSIONAL';
 
   const notesContent = [
     '=== PERMINTAAN REVISI WEBSITE — RAKITENDW.ID ===',
@@ -1917,6 +1969,12 @@ export async function buildRevisionSubmissionZip(
     `Total Pembayaran  : ${options.totalFormatted}`,
     `Metode Pembayaran : ${options.paymentMethod}`,
     `Nomor Resi        : ${options.receiptNumber || '-'}`,
+    ...(options.professionalRevision
+      ? [
+          `Kode Professional : ${options.professionalRevision.code}`,
+          `Kuota Terpakai    : ${options.professionalRevision.usedCount} / ${options.professionalRevision.maxCount} (Sisa ${Math.max(0, options.professionalRevision.maxCount - options.professionalRevision.usedCount)}x)`,
+        ]
+      : []),
     `File ZIP Sumber   : ${sourceZipFile.name}`,
     `Bukti Pembayaran  : ${proofFilename}`,
     ...(options.invoicePdf ? [`File Invoice PDF  : ${options.invoicePdf.filename}`] : []),
@@ -1936,6 +1994,7 @@ export async function buildRevisionSubmissionZip(
     {
       overrideFilename: filename,
       extraTextFiles: [{ name: 'CATATAN-REVISI.txt', content: notesContent }],
+      professionalRevision: options.professionalRevision,
     }
   );
 
