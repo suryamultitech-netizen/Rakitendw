@@ -1,64 +1,112 @@
+export interface DomainTldOption {
+  tld: string;
+  group: 'umum' | 'institusi' | 'profesional';
+  description: string;
+  requiresDocument?: boolean;
+}
+
+export const EKONOMIS_TLD_OPTIONS: readonly DomainTldOption[] = [
+  {
+    tld: 'my.id',
+    group: 'umum',
+    description: 'Ringkas untuk personal, UMKM & usaha berkembang',
+  },
+  {
+    tld: 'web.id',
+    group: 'umum',
+    description: 'Website usaha, komunitas & profil online Indonesia',
+  },
+  {
+    tld: 'biz.id',
+    group: 'umum',
+    description: 'Khusus bisnis, toko online & katalog UMKM',
+  },
+  {
+    tld: 'online',
+    group: 'umum',
+    description: 'Modern, mudah diingat & fleksibel untuk semua usaha',
+  },
+  {
+    tld: 'xyz',
+    group: 'umum',
+    description: 'Simpel, kreatif & populer untuk brand modern',
+  },
+  {
+    tld: 'ai.id',
+    group: 'umum',
+    description: 'Inovatif, teknologi & identitas digital Indonesia',
+  },
+  {
+    tld: 'sch.id',
+    group: 'institusi',
+    description: 'Khusus institusi/organisasi resmi dengan syarat dokumen (Sekolah)',
+    requiresDocument: true,
+  },
+  {
+    tld: 'ac.id',
+    group: 'institusi',
+    description: 'Khusus institusi/organisasi resmi dengan syarat dokumen (Perguruan Tinggi)',
+    requiresDocument: true,
+  },
+  {
+    tld: 'or.id',
+    group: 'institusi',
+    description: 'Khusus institusi/organisasi resmi dengan syarat dokumen (Organisasi/Yayasan)',
+    requiresDocument: true,
+  },
+  {
+    tld: 'ponpes.id',
+    group: 'institusi',
+    description: 'Khusus institusi/organisasi resmi dengan syarat dokumen (Pondok Pesantren)',
+    requiresDocument: true,
+  },
+] as const;
+
+export const PROFESSIONAL_TLD_OPTIONS: readonly DomainTldOption[] = [
+  {
+    tld: 'com',
+    group: 'profesional',
+    description: 'Standar bisnis & komersial paling populer di dunia',
+  },
+  {
+    tld: 'id',
+    group: 'profesional',
+    description: 'Domain resmi Indonesia yang ringkas & prestisius',
+  },
+  {
+    tld: 'net',
+    group: 'profesional',
+    description: 'Profesional untuk teknologi, jaringan & layanan bisnis',
+  },
+  {
+    tld: 'co.id',
+    group: 'profesional',
+    description: 'Identitas resmi perusahaan & badan usaha di Indonesia',
+  },
+] as const;
+
 export const EKONOMIS_TLDS = [
   'my.id',
   'web.id',
   'biz.id',
+  'online',
+  'xyz',
+  'ai.id',
   'sch.id',
   'ac.id',
   'or.id',
   'ponpes.id',
-  'online',
-  'cloud',
-  'site',
 ] as const;
 
+export const PROFESSIONAL_TLDS = ['com', 'id', 'net', 'co.id'] as const;
+
 export type EkonomisDomainTld = (typeof EKONOMIS_TLDS)[number];
-
-export const PROFESSIONAL_TLD_GROUPS: ReadonlyArray<{
-  label: string;
-  tlds: readonly string[];
-}> = [
-  {
-    label: 'Populer & Korporasi',
-    tlds: ['com', 'id', 'co.id', 'net', 'org', 'co', 'company', 'group', 'holdings', 'corp'],
-  },
-  {
-    label: 'Teknologi & Modern',
-    tlds: ['io', 'ai', 'app', 'dev', 'tech', 'digital', 'systems', 'solutions', 'network', 'software'],
-  },
-  {
-    label: 'Bisnis, Agensi & Profesi',
-    tlds: [
-      'agency',
-      'studio',
-      'consulting',
-      'pro',
-      'capital',
-      'ventures',
-      'partners',
-      'law',
-      'clinic',
-      'store',
-      'shop',
-      'biz',
-      'info',
-      'media',
-      'news',
-      'tv',
-    ],
-  },
-  {
-    label: 'Global & Regional',
-    tlds: ['global', 'international', 'asia', 'me', 'xyz', 'cc', 'sg', 'us', 'uk', 'au', 'jp'],
-  },
-];
-
-export const PROFESSIONAL_TLDS: readonly string[] = PROFESSIONAL_TLD_GROUPS.flatMap(
-  (group) => group.tlds
-);
-
+export type ProfessionalDomainTld = (typeof PROFESSIONAL_TLDS)[number];
 export type AllowedDomainTld = string;
 
 const EKONOMIS_TLD_SET = new Set<string>(EKONOMIS_TLDS);
+const PROFESSIONAL_TLD_SET = new Set<string>(PROFESSIONAL_TLDS);
+const INSTITUTIONAL_TLD_SET = new Set<string>(['sch.id', 'ac.id', 'or.id', 'ponpes.id']);
 const DOMAIN_LABEL_REGEX = /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/;
 const VALID_TLD_REGEX = /^[a-z]{2,24}(?:\.[a-z]{2,12})?$/;
 const CACHE_TTL_MS = 60 * 1000;
@@ -66,6 +114,16 @@ const CACHE_TTL_MS = 60 * 1000;
 export function isEkonomisTld(rawTld: string): boolean {
   const clean = rawTld.trim().toLowerCase().replace(/^\.+/, '');
   return EKONOMIS_TLD_SET.has(clean);
+}
+
+export function isProfessionalTld(rawTld: string): boolean {
+  const clean = rawTld.trim().toLowerCase().replace(/^\.+/, '');
+  return PROFESSIONAL_TLD_SET.has(clean);
+}
+
+export function isInstitutionalTld(rawTld: string): boolean {
+  const clean = rawTld.trim().toLowerCase().replace(/^\.+/, '');
+  return INSTITUTIONAL_TLD_SET.has(clean);
 }
 
 export function isValidTldFormat(rawTld: string): boolean {
@@ -110,29 +168,10 @@ function resolveRdapEndpoint(domain: string, tld: string): { url: string; source
       source: 'Verisign RDAP',
     };
   }
-  if (tld === 'org') {
-    return {
-      url: `https://rdap.publicinterestregistry.org/rdap/domain/${encodeURIComponent(domain)}`,
-      source: 'PIR RDAP',
-    };
-  }
-  if (
-    tld === 'online' ||
-    tld === 'site' ||
-    tld === 'store' ||
-    tld === 'tech' ||
-    tld === 'space' ||
-    tld === 'press'
-  ) {
+  if (tld === 'online' || tld === 'xyz') {
     return {
       url: `https://rdap.centralnic.com/${tld}/domain/${encodeURIComponent(domain)}`,
       source: 'CentralNic RDAP',
-    };
-  }
-  if (tld === 'app' || tld === 'dev') {
-    return {
-      url: `https://pubapi.registry.google/rdap/domain/${encodeURIComponent(domain)}`,
-      source: 'Google Registry RDAP',
     };
   }
   return {
@@ -183,17 +222,17 @@ export async function checkDomainAvailabilityClient(
 ): Promise<DomainAvailabilityResult> {
   const tld = rawTld.trim().toLowerCase().replace(/^\.+/, '');
   if (!isValidTldFormat(tld)) {
-    throw new Error('Format ekstensi domain tidak valid (contoh: com, id, co.id, my.id, online).');
+    throw new Error('Format ekstensi domain tidak valid (contoh: my.id, com, id, net, co.id).');
   }
 
   if (planScope === 'ekonomis' && !isEkonomisTld(tld)) {
     throw new Error(
-      'Paket Ekonomis hanya mendukung ekstensi .my.id, .web.id, .biz.id, .sch.id, .ac.id, .or.id, .ponpes.id, .online, .cloud, atau .site.'
+      'Paket Ekonomis mendukung ekstensi .my.id, .web.id, .biz.id, .online, .xyz, .ai.id, .sch.id, .ac.id, .or.id, dan .ponpes.id.'
     );
   }
-  if (planScope === 'professional' && isEkonomisTld(tld)) {
+  if (planScope === 'professional' && !isProfessionalTld(tld)) {
     throw new Error(
-      `Ekstensi .${tld} termasuk dalam Paket Ekonomis. Untuk Paket Professional, pilih ekstensi domain premium selain daftar Ekonomis (mis. .com, .id, .co.id, .net, .org, .io, .ai).`
+      'Paket Profesional mendukung ekstensi domain .com, .id, .net, dan .co.id.'
     );
   }
 

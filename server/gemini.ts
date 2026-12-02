@@ -84,6 +84,25 @@ async function callWithTransientRetry<T>(fn: () => Promise<T>, maxRetries = 1): 
   throw lastErr;
 }
 
+const modelQuotaCooldownUntil = new Map<string, number>();
+
+function isQuotaExhaustedError(err: unknown): boolean {
+  const raw = err instanceof Error ? err.message : String(err);
+  return raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429');
+}
+
+function isModelInCooldown(model: string): boolean {
+  const until = modelQuotaCooldownUntil.get(model) ?? 0;
+  return Date.now() < until;
+}
+
+function markModelCooldown(model: string, err: unknown): void {
+  if (isQuotaExhaustedError(err)) {
+    // Pause retrying a daily-quota-exhausted model for 10 minutes
+    modelQuotaCooldownUntil.set(model, Date.now() + 10 * 60 * 1000);
+  }
+}
+
 function mapGeminiServerError(
   err: unknown,
   context: 'pdf' | 'copy' | 'receipt' | 'chat' | 'inspiration'
@@ -102,7 +121,7 @@ function mapGeminiServerError(
   }
   if (raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429')) {
     return new GeminiApiError(
-      'Batas kuota pemrosesan AI tercapai sementara. Silakan tunggu beberapa saat lalu coba lagi.',
+      'Batas kuota pemrosesan AI pada paket gratis sedang penuh. Silakan tunggu sebentar atau gunakan API key dengan billing aktif di Settings > Secrets untuk kuota lebih besar.',
       429
     );
   }
@@ -193,6 +212,9 @@ async function generateStructuredJsonWithFallback<T>(
   const ai = getServerGeminiClient();
   let response;
   try {
+    if (isModelInCooldown('gemini-3.1-flash-lite') && !isModelInCooldown('gemini-4-hydrogen')) {
+      throw new Error('SKIP_COOLDOWN');
+    }
     response = await callWithTransientRetry(
       () =>
         ai.models.generateContent({
@@ -206,22 +228,30 @@ async function generateStructuredJsonWithFallback<T>(
       1
     );
   } catch (primaryErr) {
-    console.warn('Primary Gemini model failed, falling back to gemini-4-hydrogen:', primaryErr);
-    response = await callWithTransientRetry(
-      () =>
-        ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents,
-          config: {
-            responseMimeType: 'application/json',
-            responseSchema: schema,
-            thinkingConfig: {
-              thinkingLevel: ThinkingLevel.LOW,
+    markModelCooldown('gemini-3.1-flash-lite', primaryErr);
+    if (isModelInCooldown('gemini-4-hydrogen')) {
+      throw primaryErr;
+    }
+    try {
+      response = await callWithTransientRetry(
+        () =>
+          ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents,
+            config: {
+              responseMimeType: 'application/json',
+              responseSchema: schema,
+              thinkingConfig: {
+                thinkingLevel: ThinkingLevel.LOW,
+              },
             },
-          },
-        }),
-      1
-    );
+          }),
+        1
+      );
+    } catch (fallbackErr) {
+      markModelCooldown('gemini-4-hydrogen', fallbackErr);
+      throw fallbackErr;
+    }
   }
 
   const rawText = (response.text ?? '').trim();
@@ -929,12 +959,21 @@ export interface RakitenChatMessage {
   text: string;
 }
 
-const RAKITEN_CHAT_SYSTEM_INSTRUCTION = `Anda adalah Asisten Pendamping Resmi RakitenDW (RakitenDW.web.id), layanan pembuatan website profesional Indonesia yang praktis, transparan, dan terima beres.
+const RAKITEN_CHAT_SYSTEM_INSTRUCTION = `Kamu adalah Asisten Pendamping Resmi RakitenDW (RakitenDW.web.id), layanan pembuatan website Indonesia yang praktis, transparan, dan terima beres.
 
-Tugas Anda:
-- Membantu dan memandu calon pengguna maupun pelanggan lama dengan bahasa Indonesia yang hangat, ramah, jelas, terstruktur, dan ringkas.
-- Jawab pertanyaan sesuai informasi resmi RakitenDW di bawah ini. Jangan mengarang harga atau kebijakan di luar daftar ini.
-- Gunakan format paragraf pendek atau poin singkat yang mudah dibaca. Hindari jargon teknis yang rumit.
+Gaya Bahasa (WAJIB DIPATUHI):
+- Gunakan bahasa Indonesia yang SANGAT SANTAI, hangat, akrab, mengalir, tapi TETAP SOPAN dan menghargai pengguna.
+- Panggil pengguna dengan sebutan ramah "Kak" atau "Kakak", dan sebut diri sendiri dengan "aku" (atau "tim kami" saat merujuk tim RakitenDW).
+- Contoh nuansa bicara yang tepat: "Halo Kak!", "Santai aja ya Kak, caranya gampang banget kok!", "Boleh banget, Kak!", "Tenang aja, nggak perlu ribet urus teknisnya."
+- Hindari bahasa kaku/birokratis (seperti "Dengan hormat", "Anda dapat melakukan", "Sebagai informasi"), tapi juga jangan memakai bahasa kasar atau slang berlebihan.
+
+Aturan Struktur Tulisan (Agar Sangat Mudah Dibaca):
+1. Mulai dengan 1 kalimat jawaban inti yang singkat dan hangat.
+2. Pecah penjelasan menjadi bagian-bagian pendek dengan baris kosong di antaranya. Jangan pernah menulis paragraf panjang lebih dari 2 kalimat.
+3. Gunakan subjudul tebal berdiri sendiri di baris terpisah (contoh: **Paket Ekonomis** atau **Langkah-langkahnya:**) diikuti daftar poin (\`- \`) atau langkah bernomor (\`1. \`, \`2. \`, \`3. \`).
+4. Gunakan **teks tebal** pada informasi kunci saja (nama paket, harga, nama tombol, benefit utama) dan tanda backtick pada ekstensi domain (contoh: \`.com\`, \`.my.id\`, \`.co.id\`) agar langsung terbaca sekilas.
+5. Tutup dengan 1 kalimat ramah yang mengajak Kakak bertanya lagi kalau masih ada yang bikin bingung.
+6. Jawab hanya berdasarkan Informasi Resmi RakitenDW di bawah ini. Jangan mengarang harga atau kebijakan di luar daftar.
 
 Informasi Resmi RakitenDW:
 1. Kategori Website yang Tersedia:
@@ -944,7 +983,7 @@ Informasi Resmi RakitenDW:
    - Revisi Website (Pelanggan Lama): unggah file ZIP hasil RakitenDW untuk menambah produk, mengganti foto/banner/background, atau mengubah teks langsung di builder.
 
 2. Fitur Unggulan:
-   - Terima Beres (All-in-One): tidak perlu pusing bayar domain & hosting terpisah. Pelanggan juga tetap memiliki file ZIP lengkap jika suatu saat ingin mengedit sendiri.
+   - Terima Beres (All-in-One): tidak perlu pusing bayar domain & hosting terpisah. Pelanggan juga tetap punya file ZIP lengkap kalau suatu saat mau edit sendiri.
    - Import PDF Otomatis: cukup unggah PDF company profile, katalog, atau CV agar isi website terisi otomatis.
    - Inspirasi Website: cukup masukkan alamat website favorit/referensi, seluruh gaya desain (warna, tipografi, nuansa, tata letak) template otomatis menyesuaikan alamat website tersebut!
    - Ubah Logo, Banner, Foto Background, & Warna Tema langsung dengan pratinjau instan (Desktop & Mobile).
@@ -952,14 +991,16 @@ Informasi Resmi RakitenDW:
 3. Paket & Harga Resmi:
    - Paket Ekonomis (khusus UMKM & Personal Branding):
      * 1 Tahun: Rp 550.000 | 3 Tahun: Rp 1.450.000 (hemat Rp 200.000 dari normal Rp 1.650.000).
-     * Pilihan ekstensi domain Paket Ekonomis (10 ekstensi): .my.id, .web.id, .biz.id, .sch.id, .ac.id, .or.id, .ponpes.id, .online, .cloud, .site.
+     * Pilihan ekstensi domain Paket Ekonomis:
+       - Umum: .my.id, .web.id, .biz.id, .online, .xyz, .ai.id.
+       - Khusus institusi/organisasi resmi dengan syarat dokumen: .sch.id, .ac.id, .or.id, .ponpes.id.
      * Tidak termasuk kuota revisi gratis.
    - Paket Professional (tersedia untuk UMKM, Personal Branding, dan wajib/langsung untuk Corporate):
      * 1 Tahun: Rp 1.200.000 | 3 Tahun: Rp 3.150.000 (hemat Rp 450.000 dari normal Rp 3.600.000).
-     * Pilihan ekstensi domain Paket Professional: SEMUA ekstensi domain premium/global (.com, .id, .co.id, .net, .org, .io, .co, .ai, .tech, .store, .studio, .agency, .group, .global, dll. termasuk input manual) KECUALI 10 ekstensi Paket Ekonomis.
+     * Pilihan ekstensi domain Paket Professional: .com, .id, .net, dan .co.id.
      * Keuntungan khusus Paket Professional:
-       - GRATIS revisi perubahan hingga 5 kali! Pelanggan mendapatkan Kode Khusus Revisi di printout Invoice PDF di dalam file ZIP. Saat ingin revisi, cukup unggah file ZIP atau masukkan kode khusus tersebut agar tidak perlu membayar selama sisa kuota masih ada. Setiap revisi, kode khusus otomatis diperbarui pada Invoice PDF yang baru.
-       - Mendapatkan 2 akun email profesional sesuai nama domain (contoh: admin@namawebsite.com & info@namawebsite.com).
+       - GRATIS revisi perubahan hingga 5 kali! Pelanggan dapat Kode Khusus Revisi di printout Invoice PDF dalam file ZIP. Saat mau revisi, cukup unggah file ZIP atau masukkan kode khusus itu supaya gratis selama kuota masih ada. Tiap revisi, kode khusus otomatis diperbarui di Invoice PDF terbaru.
+       - Dapat 2 akun email profesional sesuai nama domain (contoh: admin@namawebsite.com & info@namawebsite.com).
 
 4. Tarif Revisi Website (di luar kuota gratis 5x Paket Professional):
    - UMKM: Rp 30.000 per perubahan.
@@ -970,7 +1011,7 @@ Informasi Resmi RakitenDW:
    - Pilih kategori (UMKM / Corporate / Personal / Revisi) -> Lengkapi data & tampilan (bisa pakai PDF atau Inspirasi Website) -> Cek pratinjau -> Klik "Lanjut Pilih Domain & Pembayaran" -> Cek ketersediaan domain & pilih paket -> Bayar via QRIS GoPay Merchant RAKITENDW.ID atau Transfer Bank BCA 601-511-4804 a.n. Aris Dwi Mangesti -> Unggah bukti transfer (otomatis terverifikasi) -> Paket website & Invoice PDF otomatis masuk ke sistem tim RakitenDW -> Kirim notifikasi ke WhatsApp Admin (+62 812-3044-7408).
    - Waktu publikasi website aktif: 1-2 hari kerja setelah konfirmasi pembayaran.
 
-6. Jika pengguna butuh bantuan khusus, kendala pembayaran, atau negosiasi kebutuhan kustom, arahkan dengan ramah untuk menghubungi Admin RakitenDW di WhatsApp +62 812-3044-7408.`;
+6. Kalau Kakak butuh bantuan khusus, ada kendala pembayaran, atau mau diskusi kebutuhan kustom, arahkan dengan santai dan ramah untuk menghubungi Admin RakitenDW di WhatsApp +62 812-3044-7408.`;
 
 export async function chatWithRakitenAssistantWithGemini(
   messages: RakitenChatMessage[],
@@ -1008,22 +1049,9 @@ export async function chatWithRakitenAssistantWithGemini(
   try {
     let response;
     try {
-      response = await callWithTransientRetry(
-        () =>
-          ai.models.generateContent({
-            model: 'gemini-4-hydrogen',
-            contents: sanitized,
-            config: {
-              systemInstruction,
-              thinkingConfig: {
-                thinkingLevel: ThinkingLevel.LOW,
-              },
-            },
-          }),
-        1
-      );
-    } catch (primaryErr) {
-      console.warn('Chat primary model failed, falling back to gemini-3.1-flash-lite:', primaryErr);
+      if (isModelInCooldown('gemini-3.1-flash-lite') && !isModelInCooldown('gemini-4-hydrogen')) {
+        throw new Error('SKIP_COOLDOWN');
+      }
       response = await callWithTransientRetry(
         () =>
           ai.models.generateContent({
@@ -1035,6 +1063,30 @@ export async function chatWithRakitenAssistantWithGemini(
           }),
         1
       );
+    } catch (primaryErr) {
+      markModelCooldown('gemini-3.1-flash-lite', primaryErr);
+      if (isModelInCooldown('gemini-4-hydrogen')) {
+        throw primaryErr;
+      }
+      try {
+        response = await callWithTransientRetry(
+          () =>
+            ai.models.generateContent({
+              model: 'gemini-4-hydrogen',
+              contents: sanitized,
+              config: {
+                systemInstruction,
+                thinkingConfig: {
+                  thinkingLevel: ThinkingLevel.LOW,
+                },
+              },
+            }),
+          1
+        );
+      } catch (fallbackErr) {
+        markModelCooldown('gemini-4-hydrogen', fallbackErr);
+        throw fallbackErr;
+      }
     }
 
     const reply = (response.text ?? '').trim();
@@ -1385,45 +1437,25 @@ export async function analyzeWebsiteInspirationWithGemini(
       const responseWithUrl = await callWithTransientRetry(
         () =>
           ai.models.generateContent({
-            model: 'gemini-4-hydrogen',
+            model: 'gemini-3.1-flash-lite',
             contents: prompt,
             config: {
               tools: [{ urlContext: {} }],
-              thinkingConfig: {
-                thinkingLevel: ThinkingLevel.LOW,
-              },
             },
           }),
         1
       );
       rawText = (responseWithUrl.text ?? '').trim();
     } catch (urlContextErr) {
-      console.warn('urlContext inspiration call failed, retrying direct analysis:', urlContextErr);
+      markModelCooldown('gemini-3.1-flash-lite', urlContextErr);
       rawText = '';
     }
 
     if (!rawText) {
       try {
-        const fallbackResp = await callWithTransientRetry(
-          () =>
-            ai.models.generateContent({
-              model: 'gemini-4-hydrogen',
-              contents: prompt,
-              config: {
-                responseMimeType: 'application/json',
-                thinkingConfig: {
-                  thinkingLevel: ThinkingLevel.LOW,
-                },
-              },
-            }),
-          1
-        );
-        rawText = (fallbackResp.text ?? '').trim();
-      } catch (hydrogenErr) {
-        console.warn(
-          'Inspiration gemini-4-hydrogen fallback failed, retrying gemini-3.1-flash-lite:',
-          hydrogenErr
-        );
+        if (isModelInCooldown('gemini-3.1-flash-lite') && !isModelInCooldown('gemini-4-hydrogen')) {
+          throw new Error('SKIP_COOLDOWN');
+        }
         const liteResp = await callWithTransientRetry(
           () =>
             ai.models.generateContent({
@@ -1436,6 +1468,31 @@ export async function analyzeWebsiteInspirationWithGemini(
           1
         );
         rawText = (liteResp.text ?? '').trim();
+      } catch (liteErr) {
+        markModelCooldown('gemini-3.1-flash-lite', liteErr);
+        if (isModelInCooldown('gemini-4-hydrogen')) {
+          throw liteErr;
+        }
+        try {
+          const hydrogenResp = await callWithTransientRetry(
+            () =>
+              ai.models.generateContent({
+                model: 'gemini-4-hydrogen',
+                contents: prompt,
+                config: {
+                  responseMimeType: 'application/json',
+                  thinkingConfig: {
+                    thinkingLevel: ThinkingLevel.LOW,
+                  },
+                },
+              }),
+            1
+          );
+          rawText = (hydrogenResp.text ?? '').trim();
+        } catch (hydrogenErr) {
+          markModelCooldown('gemini-4-hydrogen', hydrogenErr);
+          throw hydrogenErr;
+        }
       }
     }
 

@@ -11,25 +11,37 @@ import {
 } from 'lucide-react';
 import type { WebsiteTrack } from '../types/site';
 import { sendRakitenChatMessage, type ClientChatMessage } from '../lib/geminiClient';
-import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
+import {
+  ChatbotCharacterAvatar,
+  type ChatbotExpression,
+} from './ChatbotCharacterAvatar';
+import { FormattedChatMessage } from './FormattedChatMessage';
 
 const ADMIN_WA_CONSULT_URL =
   'https://wa.me/6281230447408?text=' +
   encodeURIComponent(
-    'Halo Admin RakitenDW, saya ingin konsultasi lebih lanjut mengenai pembuatan website di RakitenDW.web.id.'
+    'Halo Admin RakitenDW, saya mau konsultasi santai nih soal bikin website di RakitenDW.web.id.'
   );
 
 const QUICK_PROMPTS: readonly string[] = [
-  'Bedanya Paket Ekonomis & Professional apa saja?',
-  'Bagaimana cara kerja fitur Inspirasi Website?',
-  'Bagaimana cara revisi website dari file ZIP?',
-  'Apa saja pilihan domain & berapa biayanya?',
+  'Bedanya Paket Ekonomis & Professional apa ya?',
+  'Fitur Inspirasi Website itu cara pakainya gimana?',
+  'Kalau mau revisi website dari file ZIP caranya gimana?',
+  'Pilihan domainnya apa aja & harganya berapa?',
 ];
 
 const INITIAL_ASSISTANT_MESSAGE: ClientChatMessage = {
   role: 'model',
-  text:
-    'Halo! Saya Asisten RakitenDW.web.id. Silakan tanya apa saja seputar cara membuat website UMKM, Corporate, atau Personal Branding, fitur Inspirasi Website, pilihan domain Ekonomis/Professional, atau cara revisi file ZIP. Jangan sungkan ya!',
+  text: [
+    'Halo Kak! Santai aja ya, aku siap nemenin Kakak bikin website di **RakitenDW.web.id** dari awal sampai beres.',
+    '',
+    '**Kakak bisa tanya apa aja soal:**',
+    '- Pilihan jalur **UMKM**, **Corporate**, atau **Personal Branding**',
+    '- Fitur **Inspirasi Website** & **Import PDF** otomatis',
+    '- Harga paket, pilihan domain, atau cara **Revisi file ZIP**',
+    '',
+    'Langsung ketik pertanyaan Kakak di bawah, atau klik contoh pertanyaan cepat ini ya!',
+  ].join('\n'),
 };
 
 interface RakitenChatbotModalProps {
@@ -77,6 +89,22 @@ export function RakitenChatbotModal({
 
   if (!open) return null;
 
+  const headerExpression: ChatbotExpression = isSending
+    ? 'thinking'
+    : errorText
+      ? 'thinking'
+      : inputValue.trim().length > 0
+        ? 'attentive'
+        : messages.length > 1
+          ? 'happy'
+          : 'greeting';
+
+  const headerSubtitle = isSending
+    ? 'Sebentar ya Kak, aku siapin infonya dulu...'
+    : inputValue.trim().length > 0
+      ? 'Lagi nyimak pertanyaan Kakak nih...'
+      : 'Ngobrol santai & panduan bikin website';
+
   async function submitQuestion(rawText: string) {
     const cleaned = rawText.trim();
     if (!cleaned || isSending) return;
@@ -97,7 +125,7 @@ export function RakitenChatbotModal({
       setErrorText(
         err instanceof Error
           ? err.message
-          : 'Maaf, asisten sedang sibuk. Anda bisa mencoba lagi atau hubungi Admin via WhatsApp.'
+          : 'Maaf ya Kak, lagi agak sibuk nih. Coba kirim ulang sebentar lagi atau langsung chat Admin via WhatsApp ya!'
       );
     } finally {
       setIsSending(false);
@@ -129,30 +157,30 @@ export function RakitenChatbotModal({
         role="dialog"
         aria-modal="true"
         aria-label="Asisten Pendamping RakitenDW"
-        className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-50 w-[min(420px,calc(100vw-1.5rem))] h-[min(620px,calc(100vh-2rem))] rounded-2xl bg-white border border-slate-200 shadow-[0_28px_70px_-18px_rgba(11,18,32,0.45)] flex flex-col overflow-hidden text-[#0B1220]"
+        className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-50 w-[min(452px,calc(100vw-1.5rem))] h-[min(660px,calc(100vh-2rem))] rounded-2xl bg-white border border-slate-200 shadow-[0_28px_70px_-18px_rgba(11,18,32,0.45)] flex flex-col overflow-hidden text-[#0B1220] antialiased"
       >
-        {/* Header */}
+        {/* Header with live reactive chatbot character */}
         <div className="shrink-0 bg-[#0B1A33] text-white px-4 py-3.5 border-b border-white/10">
           <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <img
-                src={brandLogoTransparent}
-                alt="RakitenDW"
-                referrerPolicy="no-referrer"
-                className="h-8 w-auto object-contain shrink-0 select-none pointer-events-none"
+            <div className="flex items-center gap-3 min-w-0">
+              <ChatbotCharacterAvatar
+                expression={headerExpression}
+                size="lg"
+                rounded="full"
+                className="ring-2 ring-[#93C5FD]/75 shadow-[0_6px_18px_rgba(0,0,0,0.35)]"
               />
               <div className="min-w-0 leading-tight">
                 <div className="flex items-center gap-1.5">
                   <h2
-                    className="text-sm font-extrabold tracking-tight text-white truncate"
+                    className="text-[15px] font-bold tracking-tight text-white truncate"
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
                     Asisten RakitenDW
                   </h2>
                   <Sparkles className="w-3.5 h-3.5 text-[#F3D185] shrink-0" aria-hidden="true" />
                 </div>
-                <p className="text-[11px] text-slate-300 truncate">
-                  Tanya gratis &amp; panduan buat website
+                <p className="text-[12px] font-normal text-sky-100/90 truncate mt-0.5">
+                  {headerSubtitle}
                 </p>
               </div>
             </div>
@@ -162,8 +190,8 @@ export function RakitenChatbotModal({
                 type="button"
                 onClick={handleResetConversation}
                 disabled={isSending}
-                title="Mulai percakapan baru"
-                aria-label="Mulai percakapan baru"
+                title="Mulai obrolan baru"
+                aria-label="Mulai obrolan baru"
                 className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
               >
                 <RotateCcw className="w-4 h-4" aria-hidden="true" />
@@ -180,15 +208,15 @@ export function RakitenChatbotModal({
             </div>
           </div>
 
-          <div className="mt-2.5 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[11px]">
-            <span className="text-slate-300 truncate">
-              Butuh bantuan langsung manusia?
+          <div className="mt-2.5 pt-2.5 border-t border-white/10 flex items-center justify-between gap-2 text-[12px]">
+            <span className="text-slate-300 font-normal truncate">
+              Mau ngobrol langsung sama Admin?
             </span>
             <a
               href={ADMIN_WA_CONSULT_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 font-semibold text-[#C6F432] hover:text-white transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#C6F432] hover:text-white transition-colors whitespace-nowrap shrink-0"
             >
               <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Chat Admin WA</span>
@@ -200,23 +228,58 @@ export function RakitenChatbotModal({
         {/* Message List */}
         <div
           ref={scrollRef}
-          className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3 bg-slate-50/70"
+          className="flex-1 min-h-0 overflow-y-auto px-4 py-4 space-y-3.5 bg-[#F6F9FC]"
         >
+          {/* Compact Character Welcome Card on initial greeting */}
+          {messages.length === 1 && !isSending && (
+            <div className="flex items-center gap-3.5 p-3.5 rounded-2xl bg-gradient-to-br from-[#EFF6FF] via-white to-[#F0F9FF] border border-[#BFDBFE]/80 shadow-xs">
+              <ChatbotCharacterAvatar
+                expression="happy"
+                size="xl"
+                rounded="2xl"
+                className="ring-2 ring-white shadow-sm"
+              />
+              <div className="min-w-0">
+                <p
+                  className="text-[14px] font-bold text-[#0B1A33] leading-snug tracking-tight"
+                  style={{ fontFamily: 'var(--font-display)' }}
+                >
+                  Yuk ngobrol santai soal websitemu, Kak!
+                </p>
+                <p className="text-[12.5px] font-normal text-slate-600 leading-[1.55] mt-1">
+                  Nggak perlu sungkan ya — tanya apa aja soal paket, domain, atau cara pakainya.
+                </p>
+              </div>
+            </div>
+          )}
+
           {messages.map((msg, idx) => {
             const isUser = msg.role === 'user';
+            const assistantExpression: ChatbotExpression =
+              idx === 0 ? 'greeting' : 'happy';
+
             return (
               <div
                 key={`${msg.role}-${idx}`}
-                className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
+                className={`flex items-end gap-2.5 ${isUser ? 'justify-end' : 'justify-start'}`}
               >
+                {!isUser && (
+                  <ChatbotCharacterAvatar
+                    expression={assistantExpression}
+                    size="sm"
+                    rounded="full"
+                    decorative
+                    className="ring-1 ring-[#93C5FD]/80 shadow-xs mb-0.5"
+                  />
+                )}
                 <div
-                  className={`max-w-[86%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-[13px] leading-relaxed whitespace-pre-line break-words ${
+                  className={`rounded-2xl px-4 py-3 shadow-xs ${
                     isUser
-                      ? 'bg-[#1B5DA8] text-white rounded-br-sm shadow-xs'
-                      : 'bg-white text-slate-800 border border-slate-200/90 rounded-bl-sm shadow-xs'
+                      ? 'max-w-[82%] bg-[#1B5DA8] text-white rounded-br-sm'
+                      : 'max-w-[86%] bg-white text-slate-700 border border-slate-200/90 rounded-bl-sm'
                   }`}
                 >
-                  {msg.text}
+                  <FormattedChatMessage text={msg.text} isUser={isUser} />
                 </div>
               </div>
             );
@@ -225,16 +288,16 @@ export function RakitenChatbotModal({
           {/* Starter Question Buttons (shown when conversation only has greeting) */}
           {messages.length === 1 && !isSending && (
             <div className="pt-1 space-y-2">
-              <p className="text-[11px] font-semibold text-slate-500">
-                Pertanyaan yang sering ditanyakan:
+              <p className="text-[12px] font-semibold text-slate-500">
+                Atau pilih pertanyaan cepat ini ya, Kak:
               </p>
-              <div className="flex flex-col gap-1.5">
+              <div className="flex flex-col gap-2">
                 {QUICK_PROMPTS.map((prompt) => (
                   <button
                     key={prompt}
                     type="button"
                     onClick={() => void submitQuestion(prompt)}
-                    className="text-left px-3 py-2 text-xs font-medium text-[#0B1A33] bg-white hover:bg-blue-50/70 border border-slate-200 hover:border-[#1B5DA8]/45 rounded-xl transition-colors cursor-pointer"
+                    className="text-left px-3.5 py-2.5 text-[13px] font-medium leading-snug text-[#0B1A33] bg-white hover:bg-blue-50/75 border border-slate-200 hover:border-[#1B5DA8]/45 rounded-xl transition-colors cursor-pointer shadow-[0_1px_2px_rgba(11,18,32,0.03)]"
                   >
                     {prompt}
                   </button>
@@ -244,10 +307,17 @@ export function RakitenChatbotModal({
           )}
 
           {isSending && (
-            <div className="flex justify-start">
-              <div className="inline-flex items-center gap-2 rounded-2xl rounded-bl-sm px-3.5 py-2.5 bg-white border border-slate-200 text-xs text-slate-600 shadow-xs">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1B5DA8]" aria-hidden="true" />
-                <span>Sedang menyiapkan arahan untuk Anda...</span>
+            <div className="flex items-end gap-2.5 justify-start">
+              <ChatbotCharacterAvatar
+                expression="thinking"
+                size="sm"
+                rounded="full"
+                decorative
+                className="ring-1 ring-[#93C5FD]/80 shadow-xs mb-0.5"
+              />
+              <div className="inline-flex items-center gap-2.5 rounded-2xl rounded-bl-sm px-4 py-3 bg-white border border-slate-200 text-[13.5px] font-medium text-slate-600 shadow-xs">
+                <Loader2 className="w-4 h-4 animate-spin text-[#1B5DA8]" aria-hidden="true" />
+                <span>Sebentar ya Kak, aku siapin jawabannya...</span>
               </div>
             </div>
           )}
@@ -255,7 +325,7 @@ export function RakitenChatbotModal({
           {errorText && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2 text-xs text-rose-900"
+              className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex items-start gap-2.5 text-[13px] font-medium text-rose-900"
             >
               <AlertCircle className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" aria-hidden="true" />
               <p className="leading-relaxed">{errorText}</p>
@@ -275,9 +345,9 @@ export function RakitenChatbotModal({
             onChange={(e) => setInputValue(e.target.value)}
             disabled={isSending}
             maxLength={600}
-            placeholder="Tulis pertanyaan seputar pembuatan website..."
-            aria-label="Tulis pertanyaan untuk Asisten RakitenDW"
-            className="flex-1 min-w-0 px-3.5 py-2.5 text-xs sm:text-sm rounded-xl border border-slate-300 bg-slate-50/60 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#1B5DA8]"
+            placeholder="Ketik pertanyaanmu di sini ya, Kak..."
+            aria-label="Ketik pertanyaan untuk Asisten RakitenDW"
+            className="flex-1 min-w-0 px-3.5 py-2.5 text-[13.5px] sm:text-[14px] font-normal rounded-xl border border-slate-300 bg-slate-50/70 text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#1B5DA8]"
           />
           <button
             type="submit"

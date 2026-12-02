@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { MessageCircle } from 'lucide-react';
 import type { WebsiteTrack } from '../types/site';
 import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
 import { RakitenChatbotModal } from './RakitenChatbotModal';
+import { ChatbotCharacterAvatar } from './ChatbotCharacterAvatar';
 
 interface TopBarProps {
   onBackToLanding?: () => void;
@@ -65,11 +65,14 @@ export function TopBar({
             type="button"
             onClick={() => setChatOpen((prev) => !prev)}
             aria-expanded={chatOpen}
-            className="group inline-flex items-center gap-2 px-3.5 sm:px-5 py-2.5 min-h-[42px] text-xs sm:text-[13px] font-semibold text-white bg-gradient-to-r from-[#0E7A48] via-[#0F8456] to-[#0D6E5C] hover:from-[#0B663C] hover:to-[#0A5A4B] rounded-xl border border-white/15 shadow-[0_10px_22px_-10px_rgba(14,122,72,0.72)] hover:-translate-y-px transition-[background-color,transform,box-shadow] duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E7A48]"
+            className="group inline-flex items-center gap-2.5 pl-2.5 pr-3.5 sm:pl-2.5 sm:pr-5 py-1.5 min-h-[42px] text-xs sm:text-[13px] font-semibold text-white bg-gradient-to-r from-[#0E7A48] via-[#0F8456] to-[#0D6E5C] hover:from-[#0B663C] hover:to-[#0A5A4B] rounded-xl border border-white/15 shadow-[0_10px_22px_-10px_rgba(14,122,72,0.72)] hover:-translate-y-px transition-[background-color,transform,box-shadow] duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0E7A48]"
           >
-            <MessageCircle
-              className="w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-105"
-              aria-hidden="true"
+            <ChatbotCharacterAvatar
+              expression="greeting"
+              size="xs"
+              rounded="full"
+              decorative
+              className="ring-1 ring-white/80 shadow-xs transition-transform duration-150 group-hover:scale-105"
             />
             <span className="sm:hidden">Tanya Gratis</span>
             <span className="hidden sm:inline">Tanya Gratis, Jangan Sungkan</span>

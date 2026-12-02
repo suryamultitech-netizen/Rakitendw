@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ArrowRight, MessageCircle } from 'lucide-react';
-import posterHeroImg from '../assets/images/poster_youth_web_studio_1796140792138.jpg';
+import { ArrowRight } from 'lucide-react';
+import posterHeroImg from '../assets/images/poster_hijab_studio_1796206505282.jpg';
 import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
 import { RakitenChatbotModal } from './RakitenChatbotModal';
+import { ChatbotCharacterAvatar } from './ChatbotCharacterAvatar';
 
 interface CtaInvitationOption {
   id: string;
@@ -109,9 +110,15 @@ export function IntroPosterScreen({ onEnter }: IntroPosterScreenProps) {
           <button
             type="button"
             onClick={() => setChatOpen(true)}
-            className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#0E7A48] hover:bg-[#0B663C] rounded-xl border border-white/15 shadow-[0_10px_24px_-10px_rgba(14,122,72,0.8)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="group inline-flex items-center gap-2.5 pl-2 pr-3.5 sm:pl-2 sm:pr-4 py-1.5 min-h-[40px] text-xs font-semibold text-white bg-[#0E7A48] hover:bg-[#0B663C] rounded-xl border border-white/15 shadow-[0_10px_24px_-10px_rgba(14,122,72,0.8)] transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
-            <MessageCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <ChatbotCharacterAvatar
+              expression="greeting"
+              size="xs"
+              rounded="full"
+              decorative
+              className="ring-1 ring-white/80 shadow-xs transition-transform duration-150 group-hover:scale-105"
+            />
             <span className="sm:hidden">Tanya Gratis</span>
             <span className="hidden sm:inline">Tanya Gratis, Jangan Sungkan</span>
           </button>

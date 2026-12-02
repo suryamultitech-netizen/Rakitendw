@@ -44,12 +44,18 @@ import {
 import { formatBytes } from '../lib/imageUtils';
 import {
   EKONOMIS_TLDS,
-  PROFESSIONAL_TLD_GROUPS,
+  EKONOMIS_TLD_OPTIONS,
+  PROFESSIONAL_TLDS,
+  PROFESSIONAL_TLD_OPTIONS,
   checkDomainAvailabilityClient,
   isEkonomisTld,
+  isInstitutionalTld,
+  isProfessionalTld,
   isValidTldFormat,
   type AllowedDomainTld,
+  type DomainTldOption,
 } from '../lib/domainChecker';
+import { DomainExtensionDropdown } from './DomainExtensionDropdown';
 import { verifyPaymentReceiptWithGemini } from '../lib/geminiClient';
 import {
   uploadZipToDriveClient,
@@ -108,8 +114,8 @@ interface PlanDefinition {
   name: string;
   subtitle: string;
   tlds: readonly AllowedTld[];
+  tldOptions: readonly DomainTldOption[];
   tldBadgeText: string;
-  allowCustomTld?: boolean;
   price1Year: number;
   price3Year: number;
   normal3Year: number;
@@ -122,16 +128,20 @@ function buildPackagePlans(trackName: string, revisionFeeLabel: string): PlanDef
     {
       id: 'ekonomis',
       name: 'Paket Ekonomis',
-      subtitle: '10 Pilihan Ekstensi Hemat (.my.id, .web.id, .biz.id, .online, .cloud, .site, dll.)',
+      subtitle: '10 Pilihan Ekstensi (.my.id, .web.id, .biz.id, .online, .xyz, .ai.id, & institusi)',
       tlds: EKONOMIS_TLDS,
-      tldBadgeText: '.my.id · .web.id · .biz.id · +7 ekstensi',
+      tldOptions: EKONOMIS_TLD_OPTIONS,
+      tldBadgeText: '.my.id · .web.id · .biz.id · .online · .xyz · +5 lainnya',
       price1Year: 550000,
       price3Year: 1450000,
       normal3Year: 1650000,
       revisionSummary: 'Tidak termasuk revisi perubahan',
       highlights: [
         {
-          text: 'Pilihan domain: .my.id, .web.id, .biz.id, .sch.id, .ac.id, .or.id, .ponpes.id, .online, .cloud, .site',
+          text: 'Umum: .my.id, .web.id, .biz.id, .online, .xyz, .ai.id',
+        },
+        {
+          text: 'Khusus institusi/organisasi resmi (syarat dokumen): .sch.id, .ac.id, .or.id, .ponpes.id',
         },
         { text: 'Paket hemat siap online lengkap dengan hosting & domain tanpa bayar terpisah' },
         {
@@ -143,17 +153,17 @@ function buildPackagePlans(trackName: string, revisionFeeLabel: string): PlanDef
     {
       id: 'professional',
       name: 'Paket Professional',
-      subtitle: 'Semua Ekstensi Premium Non-Ekonomis · Gratis 5x Revisi & 2 Email Domain',
-      tlds: PROFESSIONAL_TLD_GROUPS.flatMap((group) => [...group.tlds]),
-      tldBadgeText: 'Semua ekstensi non-Ekonomis (.com, .id, .co.id, .io, dll.)',
-      allowCustomTld: true,
+      subtitle: 'Domain Premium .com / .id / .net / .co.id · Gratis 5x Revisi & 2 Email Domain',
+      tlds: PROFESSIONAL_TLDS,
+      tldOptions: PROFESSIONAL_TLD_OPTIONS,
+      tldBadgeText: '.com · .id · .net · .co.id',
       price1Year: 1200000,
       price3Year: 3150000,
       normal3Year: 3600000,
       revisionSummary: 'Gratis revisi perubahan hingga 5 kali (dengan Kode Khusus di Invoice PDF)',
       highlights: [
         {
-          text: 'Bebas pilih semua ekstensi domain premium selain Paket Ekonomis (.com, .id, .co.id, .net, .org, .io, .ai, .co, dll. termasuk input manual)',
+          text: 'Pilihan domain profesional: .com, .id, .net, atau .co.id',
         },
         {
           text: 'Gratis revisi perubahan hingga 5 kali — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF dalam file ZIP',
@@ -178,16 +188,7 @@ interface DomainCheckState {
 interface PlanDomainState {
   name: string;
   tld: AllowedTld;
-  customTldMode?: boolean;
-  customTld?: string;
   check: DomainCheckState;
-}
-
-function getEffectivePlanTld(planDomain: PlanDomainState): string {
-  if (planDomain.customTldMode) {
-    return (planDomain.customTld || '').trim().toLowerCase().replace(/^\.+/, '');
-  }
-  return planDomain.tld.trim().toLowerCase().replace(/^\.+/, '');
 }
 
 interface UploadedPaymentProof {
@@ -424,8 +425,6 @@ export function ZipInspectorPanel({
     professional: {
       name: initialSlug,
       tld: 'com',
-      customTldMode: false,
-      customTld: '',
       check: { status: 'idle' },
     },
   }));
@@ -526,12 +525,12 @@ export function ZipInspectorPanel({
   const activePlanObj =
     packagePlans.find((p) => p.id === effectivePlanId) ?? packagePlans[0];
   const activePlanDomain = domainByPlan[effectivePlanId];
-  const activeEffectiveTld = getEffectivePlanTld(activePlanDomain);
+  const activeEffectiveTld = activePlanDomain.tld.trim().toLowerCase().replace(/^\.+/, '');
   const isActiveTldValidForPlan =
     isValidTldFormat(activeEffectiveTld) &&
     (effectivePlanId === 'ekonomis'
       ? isEkonomisTld(activeEffectiveTld)
-      : !isEkonomisTld(activeEffectiveTld));
+      : isProfessionalTld(activeEffectiveTld));
   const cleanedSelectedLabel = activePlanDomain.name.replace(/^-+|-+$/g, '');
   const isDomainValid = isValidDomainLabel(cleanedSelectedLabel) && isActiveTldValidForPlan;
   const fullSelectedDomain = isDomainValid
@@ -602,13 +601,7 @@ export function ZipInspectorPanel({
     setRevisionSiteName(isPresetSampleValue(currentTitle) ? '' : currentTitle);
     setDomainByPlan({
       ekonomis: { name: nextSlug, tld: 'my.id', check: { status: 'idle' } },
-      professional: {
-        name: nextSlug,
-        tld: 'com',
-        customTldMode: false,
-        customTld: '',
-        check: { status: 'idle' },
-      },
+      professional: { name: nextSlug, tld: 'com', check: { status: 'idle' } },
     });
     setRevisionCount(1);
     setRevisionNotes('');
@@ -853,8 +846,6 @@ export function ZipInspectorPanel({
     updates: Partial<{
       name: string;
       tld: AllowedTld;
-      customTldMode: boolean;
-      customTld: string;
     }>
   ) {
     setSelectedPlan(isCorporateTrack ? 'professional' : planId);
@@ -877,10 +868,7 @@ export function ZipInspectorPanel({
     setSelectedPlan(isCorporateTrack ? 'professional' : planId);
     const current = domainByPlan[planId];
     const label = sanitizeDomainLabelInput(overrideName ?? current.name).replace(/^-+|-+$/g, '');
-    const tld = (overrideTld ?? getEffectivePlanTld(current))
-      .trim()
-      .toLowerCase()
-      .replace(/^\.+/, '');
+    const tld = (overrideTld ?? current.tld).trim().toLowerCase().replace(/^\.+/, '');
 
     if (!isValidDomainLabel(label)) {
       setDomainByPlan((prev) => ({
@@ -898,7 +886,7 @@ export function ZipInspectorPanel({
       return;
     }
 
-    if (!isValidTldFormat(tld)) {
+    if (planId === 'ekonomis' && !isEkonomisTld(tld)) {
       setDomainByPlan((prev) => ({
         ...prev,
         [planId]: {
@@ -907,14 +895,14 @@ export function ZipInspectorPanel({
           check: {
             status: 'error',
             message:
-              'Masukkan ekstensi domain yang valid (misalnya: com, id, co.id, io, tech, studio).',
+              'Ekstensi tidak termasuk Paket Ekonomis. Pilih dari daftar ekstensi Paket Ekonomis.',
           },
         },
       }));
       return;
     }
 
-    if (planId === 'professional' && isEkonomisTld(tld)) {
+    if (planId === 'professional' && !isProfessionalTld(tld)) {
       setDomainByPlan((prev) => ({
         ...prev,
         [planId]: {
@@ -922,7 +910,7 @@ export function ZipInspectorPanel({
           name: label,
           check: {
             status: 'error',
-            message: `Ekstensi .${tld} merupakan ekstensi Paket Ekonomis. Untuk Paket Professional silakan pilih ekstensi premium selain daftar Ekonomis (misal: .com, .id, .co.id, .net, .org, .io).`,
+            message: 'Paket Profesional mendukung ekstensi .com, .id, .net, atau .co.id.',
           },
         },
       }));
@@ -937,7 +925,7 @@ export function ZipInspectorPanel({
       [planId]: {
         ...prev[planId],
         name: label,
-        ...(overrideTld && !prev[planId].customTldMode ? { tld: overrideTld } : {}),
+        tld,
         check: {
           status: 'checking',
           checkedDomain: targetDomain,
@@ -1115,13 +1103,7 @@ export function ZipInspectorPanel({
     setProCodeError(null);
     setDomainByPlan({
       ekonomis: { name: '', tld: 'my.id', check: { status: 'idle' } },
-      professional: {
-        name: '',
-        tld: 'com',
-        customTldMode: false,
-        customTld: '',
-        check: { status: 'idle' },
-      },
+      professional: { name: '', tld: 'com', check: { status: 'idle' } },
     });
     setDriveStatus({ state: 'idle' });
   }
@@ -2398,8 +2380,8 @@ export function ZipInspectorPanel({
               Jalur Corporate — Langsung Paket Professional
             </p>
             <p className="mt-0.5 text-slate-200/90">
-              Website korporasi dirancang khusus dengan standar kredibilitas tinggi, pilihan semua
-              ekstensi domain premium non-Ekonomis, 2 akun email resmi domain, serta kode khusus
+              Website korporasi dirancang khusus dengan standar kredibilitas tinggi, pilihan domain
+              profesional (.com, .id, .net, .co.id), 2 akun email resmi domain, serta kode khusus
               gratis 5x revisi di Invoice PDF.
             </p>
           </div>
@@ -2408,17 +2390,14 @@ export function ZipInspectorPanel({
         {visiblePlans.map((plan) => {
           const isSelected = effectivePlanId === plan.id;
           const planDomain = domainByPlan[plan.id];
-          const effectiveTld = getEffectivePlanTld(planDomain);
+          const effectiveTld = planDomain.tld.trim().toLowerCase().replace(/^\.+/, '');
           const displayPrice =
             billingCycle === '3-tahun' ? plan.price3Year : plan.price1Year;
           const savings = billingCycle === '3-tahun' ? plan.normal3Year - plan.price3Year : 0;
           const currentLabelClean = planDomain.name.replace(/^-+|-+$/g, '');
           const currentDomainPreview =
             currentLabelClean && effectiveTld ? `${currentLabelClean}.${effectiveTld}` : '';
-          const customTldIsEkonomis =
-            Boolean(planDomain.customTldMode) &&
-            effectiveTld.length > 0 &&
-            isEkonomisTld(effectiveTld);
+          const selectedTldRequiresDoc = isInstitutionalTld(effectiveTld);
 
           return (
             <div
@@ -2512,7 +2491,7 @@ export function ZipInspectorPanel({
                     <span>
                       {plan.id === 'ekonomis'
                         ? 'Cek Ketersediaan Domain Paket Ekonomis (10 Ekstensi)'
-                        : 'Cek Ketersediaan Domain Paket Professional (Non-Ekonomis)'}
+                        : 'Cek Ketersediaan Domain Paket Profesional (.com / .id / .net / .co.id)'}
                     </span>
                   </label>
                   {currentDomainPreview && (
@@ -2523,7 +2502,7 @@ export function ZipInspectorPanel({
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                  <div className="flex flex-1 min-w-0 rounded-lg border border-slate-300 bg-white overflow-hidden focus-within:border-teal-700 focus-within:ring-1 focus-within:ring-teal-700/20">
+                  <div className="flex flex-1 min-w-0 rounded-lg border border-slate-300 bg-white focus-within:border-teal-700 focus-within:ring-1 focus-within:ring-teal-700/20">
                     <input
                       id={`domain-input-${plan.id}`}
                       type="text"
@@ -2543,55 +2522,26 @@ export function ZipInspectorPanel({
                       placeholder={isCorporateTrack ? 'namaperusahaan' : 'namausahaanda'}
                       autoComplete="off"
                       spellCheck={false}
-                      className="flex-1 min-w-0 px-3 py-2 text-sm text-slate-900 bg-white focus:outline-none font-mono"
+                      className="flex-1 min-w-0 px-3 py-2.5 text-sm text-slate-900 bg-white rounded-l-lg focus:outline-none font-mono"
                     />
-                    <select
-                      aria-label={`Pilih ekstensi domain ${plan.name}`}
-                      value={planDomain.customTldMode ? '__custom__' : planDomain.tld}
+                    <DomainExtensionDropdown
+                      planName={plan.name}
+                      options={plan.tldOptions}
+                      value={planDomain.tld}
                       onFocus={() => setSelectedPlan(isCorporateTrack ? 'professional' : plan.id)}
-                      onChange={(e) => {
-                        const val = e.target.value;
-                        if (val === '__custom__') {
-                          updatePlanDomainField(plan.id, {
-                            customTldMode: true,
-                          });
-                        } else {
-                          updatePlanDomainField(plan.id, {
-                            customTldMode: false,
-                            tld: val as AllowedTld,
-                          });
-                        }
-                      }}
-                      className="px-2.5 py-2 text-xs font-semibold font-mono text-slate-800 bg-slate-50 border-l border-slate-200 focus:outline-none cursor-pointer max-w-[155px]"
-                    >
-                      {plan.id === 'professional' ? (
-                        <>
-                          {PROFESSIONAL_TLD_GROUPS.map((group) => (
-                            <optgroup key={group.label} label={group.label}>
-                              {group.tlds.map((tldOpt) => (
-                                <option key={tldOpt} value={tldOpt}>
-                                  .{tldOpt}
-                                </option>
-                              ))}
-                            </optgroup>
-                          ))}
-                          <option value="__custom__">Ekstensi lain...</option>
-                        </>
-                      ) : (
-                        plan.tlds.map((tldOpt) => (
-                          <option key={tldOpt} value={tldOpt}>
-                            .{tldOpt}
-                          </option>
-                        ))
-                      )}
-                    </select>
+                      onChange={(nextTld) =>
+                        updatePlanDomainField(plan.id, {
+                          tld: nextTld as AllowedTld,
+                        })
+                      }
+                    />
                   </div>
 
                   <button
                     type="button"
                     disabled={planDomain.check.status === 'checking'}
                     onClick={() => void handleCheckDomain(plan.id)}
-                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
                   >
                     {planDomain.check.status === 'checking' ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
@@ -2604,55 +2554,18 @@ export function ZipInspectorPanel({
                   </button>
                 </div>
 
-                {/* Custom TLD Input for Paket Professional (all extensions except Ekonomis) */}
-                {plan.allowCustomTld && planDomain.customTldMode && (
-                  <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-200 space-y-1.5">
-                    <div className="flex items-center gap-2">
-                      <label
-                        htmlFor={`custom-tld-${plan.id}`}
-                        className="text-[11px] font-semibold text-slate-700 whitespace-nowrap"
-                      >
-                        Ketik Ekstensi Custom:
-                      </label>
-                      <div className="flex items-center flex-1 rounded-md border border-slate-300 bg-white overflow-hidden focus-within:border-teal-700">
-                        <span className="pl-2.5 pr-0.5 text-xs font-mono font-bold text-slate-500">
-                          .
-                        </span>
-                        <input
-                          id={`custom-tld-${plan.id}`}
-                          type="text"
-                          value={planDomain.customTld || ''}
-                          onChange={(e) =>
-                            updatePlanDomainField(plan.id, {
-                              customTldMode: true,
-                              customTld: e.target.value
-                                .toLowerCase()
-                                .replace(/^\.+/, '')
-                                .replace(/[^a-z.]/g, '')
-                                .slice(0, 24),
-                            })
-                          }
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              void handleCheckDomain(plan.id);
-                            }
-                          }}
-                          placeholder="co.uk, finance, tech, solutions..."
-                          className="flex-1 px-1.5 py-1.5 text-xs font-mono text-slate-900 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                    {customTldIsEkonomis ? (
-                      <p className="text-[11px] text-rose-700 font-medium">
-                        .{effectiveTld} termasuk daftar Paket Ekonomis. Gunakan ekstensi selain
-                        daftar Paket Ekonomis.
-                      </p>
-                    ) : (
-                      <p className="text-[11px] text-slate-500">
-                        Mendukung semua ekstensi domain selain 10 ekstensi Paket Ekonomis.
-                      </p>
-                    )}
+                {/* Clear notice for institutional domains requiring official documents */}
+                {selectedTldRequiresDoc && (
+                  <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex items-start gap-2 text-xs text-amber-950">
+                    <AlertCircle
+                      className="w-4 h-4 text-amber-700 shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <p className="leading-relaxed">
+                      Ekstensi <strong className="font-mono">.{effectiveTld}</strong> khusus untuk{' '}
+                      <strong>institusi/organisasi resmi dengan syarat dokumen</strong>. Admin akan
+                      membantu verifikasi dokumen melalui WhatsApp setelah pemesanan.
+                    </p>
                   </div>
                 )}
 

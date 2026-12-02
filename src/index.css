@@ -137,6 +137,43 @@
   background-size: 100% 100%, 100% 100%, 100% 100%, 100% 100%, 32px 32px;
 }
 
+/* Chatbot character sheet expression framing (1024x1024 source sheet) */
+.chatbot-sprite-img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  transition: transform 220ms ease, opacity 180ms ease;
+}
+
+.chatbot-sprite-greeting {
+  width: 555.556%;
+  height: 555.556%;
+  left: -225.556%;
+  top: -40%;
+}
+
+.chatbot-sprite-happy {
+  width: 337.838%;
+  height: 337.838%;
+  left: -4.054%;
+  top: -2.703%;
+}
+
+.chatbot-sprite-thinking {
+  width: 326.797%;
+  height: 326.797%;
+  left: -222.876%;
+  top: -3.922%;
+}
+
+.chatbot-sprite-attentive {
+  width: 454.545%;
+  height: 454.545%;
+  left: -29.545%;
+  top: -309.091%;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
