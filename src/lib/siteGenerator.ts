@@ -3181,7 +3181,7 @@ function generateUmkmIndexHtml(
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.id" target="_blank" rel="noopener noreferrer">RakitenDW.id</a> &copy; ${year} ${title}. Seluruh hak cipta dilindungi.</span>
+        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${year} ${title}. Seluruh hak cipta dilindungi.</span>
       </div>
     </footer>
 
@@ -3646,7 +3646,7 @@ function generateCorporateIndexHtml(
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.id" target="_blank" rel="noopener noreferrer">RakitenDW.id</a> &copy; ${year} ${name}. Seluruh hak cipta dilindungi.</span>
+        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${year} ${name}. Seluruh hak cipta dilindungi.</span>
       </div>
     </footer>
 
@@ -4159,7 +4159,7 @@ function generatePersonalIndexHtml(
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.id" target="_blank" rel="noopener noreferrer">RakitenDW.id</a> &copy; ${year} ${fullName}. Seluruh hak cipta dilindungi.</span>
+        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${year} ${fullName}. Seluruh hak cipta dilindungi.</span>
       </div>
     </footer>
 
@@ -4675,7 +4675,7 @@ export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
     </main>
     ${bottomHtml ? `<section class="lp-strip">${bottomHtml}</section>` : ''}
     <footer class="lp-footer">
-      Generate and Powered by <a href="https://rakitendw.id" target="_blank" rel="noopener noreferrer">RakitenDW.id</a> &copy; ${new Date().getFullYear()} ${escapeHtml(brandName)}. Seluruh hak cipta dilindungi.
+      Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${new Date().getFullYear()} ${escapeHtml(brandName)}. Seluruh hak cipta dilindungi.
     </footer>
   </div>
 </body>

@@ -472,7 +472,7 @@ export function LandingSelector({
                   <span className="w-2.5 h-2.5 rounded-full bg-white/20" />
                 </div>
                 <span className="font-mono font-medium text-slate-200 truncate">
-                  rakitendw.id
+                  RakitenDW.web.id
                   <span className="text-[#FF8A47]">
                     {isRevisionSelected ? '/revisi' : activeMeta?.route}
                   </span>
@@ -506,7 +506,7 @@ export function LandingSelector({
                     <div className="space-y-5">
                       <div className="space-y-1.5">
                         <p className="text-xs font-semibold text-[#1B5DA8]">
-                          Khusus Pelanggan Lama RakitenDW.id
+                          Khusus Pelanggan Lama RakitenDW.web.id
                         </p>
                         <h2
                           className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B1220] leading-tight"

@@ -1959,7 +1959,7 @@ export async function buildRevisionSubmissionZip(
     : 'GRATIS-KUOTA-PROFESSIONAL';
 
   const notesContent = [
-    '=== PERMINTAAN REVISI WEBSITE — RAKITENDW.ID ===',
+    '=== PERMINTAAN REVISI WEBSITE — RakitenDW.web.id ===',
     `Waktu Pengajuan   : ${new Date().toLocaleString('id-ID')}`,
     `Nama Pemesan      : ${options.customerName || '-'}`,
     `No. WhatsApp      : +${options.waDigits || '-'}`,

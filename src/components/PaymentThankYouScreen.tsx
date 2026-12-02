@@ -109,7 +109,7 @@ export function PaymentThankYouScreen({
         <div className="flex flex-col items-center text-center">
           <img
             src={brandLogoTransparent}
-            alt="Logo RakitenDW.id"
+            alt="Logo RakitenDW.web.id"
             referrerPolicy="no-referrer"
             className="h-24 sm:h-32 md:h-36 w-auto object-contain select-none pointer-events-none drop-shadow-[0_12px_22px_rgba(11,26,51,0.18)]"
           />
@@ -118,7 +118,7 @@ export function PaymentThankYouScreen({
             className="mt-4 text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0B1B34]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            Rakiten<span className="brand-text-gradient">DW.id</span>
+            Rakiten<span className="brand-text-gradient">DW.web.id</span>
           </p>
 
           <div className="mt-6 flex items-center justify-center gap-3.5">
@@ -140,7 +140,7 @@ export function PaymentThankYouScreen({
             style={{ fontFamily: 'var(--font-display)' }}
           >
             Terima kasih telah mempercayai{' '}
-            <span className="brand-text-gradient">RakitenDW.id</span>
+            <span className="brand-text-gradient">RakitenDW.web.id</span>
           </h1>
 
           <p className="mt-3.5 text-sm sm:text-base text-slate-700 leading-relaxed max-w-xl">
@@ -461,7 +461,7 @@ export function PaymentThankYouScreen({
       </main>
 
       <footer className="mt-8 text-center text-xs text-slate-500">
-        &copy; {new Date().getFullYear()} RakitenDW.id · Seluruh hak cipta dilindungi.
+        &copy; {new Date().getFullYear()} RakitenDW.web.id · Seluruh hak cipta dilindungi.
       </footer>
     </div>
   );

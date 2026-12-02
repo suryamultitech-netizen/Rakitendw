@@ -1232,7 +1232,7 @@ export function ZipInspectorPanel({
     };
 
     const adminNotificationLines = [
-      `[NOTIFIKASI PEMBAYARAN SELESAI — RAKITENDW.ID]`,
+      `[NOTIFIKASI PEMBAYARAN SELESAI — RakitenDW.web.id]`,
       ``,
       `Halo Admin RakitenDW, saya telah menyelesaikan ${
         checkoutView === 'revision'

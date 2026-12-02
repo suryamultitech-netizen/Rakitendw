@@ -280,7 +280,7 @@ export function LivePreviewPane({ site, focusTarget }: LivePreviewPaneProps) {
                 <span className="w-2 h-2 rounded-full bg-white/20" />
               </div>
               <span className="font-mono text-slate-300 truncate">
-                rakitendw.id<span className="text-[#FF8A47]">{trackMeta.route}</span>
+                RakitenDW.web.id<span className="text-[#FF8A47]">{trackMeta.route}</span>
               </span>
               <span className="text-slate-400 whitespace-nowrap shrink-0">
                 {pages.find((p) => p.id === activePage)?.label ?? 'Beranda'}

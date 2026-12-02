@@ -16,7 +16,7 @@ import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.pn
 const ADMIN_WA_CONSULT_URL =
   'https://wa.me/6281230447408?text=' +
   encodeURIComponent(
-    'Halo Admin RakitenDW, saya ingin konsultasi lebih lanjut mengenai pembuatan website di RakitenDW.id.'
+    'Halo Admin RakitenDW, saya ingin konsultasi lebih lanjut mengenai pembuatan website di RakitenDW.web.id.'
   );
 
 const QUICK_PROMPTS: readonly string[] = [
@@ -29,7 +29,7 @@ const QUICK_PROMPTS: readonly string[] = [
 const INITIAL_ASSISTANT_MESSAGE: ClientChatMessage = {
   role: 'model',
   text:
-    'Halo! Saya Asisten RakitenDW.id. Silakan tanya apa saja seputar cara membuat website UMKM, Corporate, atau Personal Branding, fitur Inspirasi Website, pilihan domain Ekonomis/Professional, atau cara revisi file ZIP. Jangan sungkan ya!',
+    'Halo! Saya Asisten RakitenDW.web.id. Silakan tanya apa saja seputar cara membuat website UMKM, Corporate, atau Personal Branding, fitur Inspirasi Website, pilihan domain Ekonomis/Professional, atau cara revisi file ZIP. Jangan sungkan ya!',
 };
 
 interface RakitenChatbotModalProps {

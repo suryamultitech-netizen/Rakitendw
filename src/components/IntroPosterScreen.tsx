@@ -85,7 +85,7 @@ export function IntroPosterScreen({ onEnter }: IntroPosterScreenProps) {
         <div className="inline-flex items-center gap-3 shrink-0">
           <img
             src={brandLogoTransparent}
-            alt="Logo RakitenDW.id"
+            alt="Logo RakitenDW.web.id"
             referrerPolicy="no-referrer"
             className="h-10 sm:h-11 w-auto object-contain select-none pointer-events-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)] drop-shadow-[0_0_10px_rgba(255,255,255,0.2)]"
           />
@@ -93,7 +93,7 @@ export function IntroPosterScreen({ onEnter }: IntroPosterScreenProps) {
             className="text-lg sm:text-xl font-extrabold tracking-tight text-white whitespace-nowrap drop-shadow-[0_2px_8px_rgba(0,0,0,0.35)]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            RakitenDW<span className="text-[#C6F432]">.id</span>
+            RakitenDW<span className="text-[#C6F432]">.web.id</span>
           </span>
         </div>
 

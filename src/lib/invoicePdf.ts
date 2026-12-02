@@ -103,11 +103,11 @@ export async function generateInvoicePdfBlob(
 
   // Embed Professional revision code in uncompressed PDF properties so ZIP scanner reads it reliably
   doc.setProperties({
-    title: `Invoice ${data.invoiceNumber} - RakitenDW.id`,
+    title: `Invoice ${data.invoiceNumber} - RakitenDW.web.id`,
     subject: data.professionalRevisionCode
       ? `Kode Khusus Revisi Professional: ${data.professionalRevisionCode}`
-      : `Invoice Resmi RakitenDW.id (${data.siteTitle})`,
-    author: 'RakitenDW.id',
+      : `Invoice Resmi RakitenDW.web.id (${data.siteTitle})`,
+    author: 'RakitenDW.web.id',
     keywords: data.professionalRevisionCode
       ? `RakitenDW Professional ${data.professionalRevisionCode} revisi`
       : 'RakitenDW Invoice',
@@ -138,13 +138,13 @@ export async function generateInvoicePdfBlob(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(11, 27, 52);
-  doc.text('RakitenDW.id', headerLeftX, 21.5);
+  doc.text('RakitenDW.web.id', headerLeftX, 21.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
   doc.text('Layanan Pembuatan Website, Hosting & Domain Profesional', headerLeftX, 26.8);
-  doc.text('WhatsApp: +62 812-3044-7408  |  rakitendw.id', headerLeftX, 31.2);
+  doc.text('WhatsApp: +62 812-3044-7408  |  RakitenDW.web.id', headerLeftX, 31.2);
 
   // Header Invoice Title & Paid Stamp (Right)
   doc.setFont('helvetica', 'bold');
@@ -398,7 +398,7 @@ export async function generateInvoicePdfBlob(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.2);
   doc.setTextColor(11, 27, 52);
-  doc.text('Terima kasih telah mempercayai RakitenDW.id', marginX + 5, gratitudeY + 7);
+  doc.text('Terima kasih telah mempercayai RakitenDW.web.id', marginX + 5, gratitudeY + 7);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
@@ -414,7 +414,7 @@ export async function generateInvoicePdfBlob(
   doc.setFontSize(7.8);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    `RakitenDW.id · Invoice Resmi ${data.invoiceNumber} · Dicetak/diunduh secara elektronik`,
+    `RakitenDW.web.id · Invoice Resmi ${data.invoiceNumber} · Dicetak/diunduh secara elektronik`,
     pageWidth / 2,
     pageHeight - 12,
     { align: 'center' }
@@ -482,7 +482,7 @@ export function printInvoiceDocument(data: InvoiceData): void {
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <title>Invoice ${escapeHtml(data.invoiceNumber)} - RakitenDW.id</title>
+  <title>Invoice ${escapeHtml(data.invoiceNumber)} - RakitenDW.web.id</title>
   <style>
     @page { size: A4; margin: 14mm; }
     * { box-sizing: border-box; }
@@ -710,12 +710,12 @@ export function printInvoiceDocument(data: InvoiceData): void {
   <div class="accent-bar"></div>
   <div class="header">
     <div class="brand">
-      <img src="${escapeHtml(brandLogoTransparent)}" alt="Logo RakitenDW.id" />
+      <img src="${escapeHtml(brandLogoTransparent)}" alt="Logo RakitenDW.web.id" />
       <div>
-        <div class="brand-title">Rakiten<span>DW.id</span></div>
+        <div class="brand-title">Rakiten<span>DW.web.id</span></div>
         <div class="brand-sub">
           Layanan Pembuatan Website, Hosting &amp; Domain Profesional<br />
-          WhatsApp: +62 812-3044-7408 · rakitendw.id
+          WhatsApp: +62 812-3044-7408 · RakitenDW.web.id
         </div>
       </div>
     </div>
@@ -782,7 +782,7 @@ export function printInvoiceDocument(data: InvoiceData): void {
   ${revisionBlock}
 
   <div class="thanks-box">
-    <div class="thanks-title">Terima kasih telah mempercayai RakitenDW.id</div>
+    <div class="thanks-title">Terima kasih telah mempercayai RakitenDW.web.id</div>
     <div class="thanks-body">
       Invoice ini diterbitkan secara elektronik sebagai bukti konfirmasi pembayaran yang sah dan ikut
       dikemas otomatis di dalam file ZIP pesanan Anda. Jika ada pertanyaan, hubungi tim kami melalui
@@ -791,7 +791,7 @@ export function printInvoiceDocument(data: InvoiceData): void {
   </div>
 
   <div class="footer">
-    RakitenDW.id · Invoice Resmi ${escapeHtml(data.invoiceNumber)} · Dokumen Elektronik Sah
+    RakitenDW.web.id · Invoice Resmi ${escapeHtml(data.invoiceNumber)} · Dokumen Elektronik Sah
   </div>
 </body>
 </html>`;
