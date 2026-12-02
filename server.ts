@@ -4,8 +4,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   apiErrorMiddleware,
+  handleDetectLocale,
   handleDriveStatus,
   handleDriveUpload,
+  handleImportLinkedIn,
   handleInspectInspiration,
   handleParsePdf,
   handlePolishCopy,
@@ -26,11 +28,13 @@ async function startServer() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '1mb' }));
 
+  app.get('/api/locale', handleDetectLocale);
   app.post('/api/gemini/parse-pdf', pdfUpload.single('file'), handleParsePdf);
   app.post('/api/gemini/polish-copy', handlePolishCopy);
   app.post('/api/gemini/verify-receipt', receiptUpload.single('file'), handleVerifyReceipt);
   app.post('/api/gemini/chat', handleRakitenChat);
   app.post('/api/gemini/inspect-inspiration', handleInspectInspiration);
+  app.post('/api/gemini/import-linkedin', handleImportLinkedIn);
   app.get('/api/drive/status', handleDriveStatus);
   app.post('/api/drive/upload', zipUpload.single('file'), handleDriveUpload);
 

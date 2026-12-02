@@ -64,7 +64,6 @@ import {
 import { isPresetSampleValue } from '../lib/sampleText';
 import {
   buildRevisionSubmissionZip,
-  buildRevisionZipFilename,
   inspectRevisionZipFile,
   type InspectedRevisionZip,
 } from '../lib/revisionZip';
@@ -223,6 +222,7 @@ interface UploadedPaymentProof {
   verifiedForAmount: number;
   verifiedPaymentDateTime: string;
   receiptNumber: string;
+  isDeveloperTestReceipt?: boolean;
 }
 
 interface ProofRejectionState {
@@ -520,19 +520,6 @@ export function ZipInspectorPanel({
     (revisionZip ? siteTitle.trim() : isPresetSampleValue(siteTitle) ? '' : siteTitle.trim()) ||
     revisionZip?.detectedWebsiteName ||
     '';
-  const expectedFilename =
-    checkoutView === 'revision'
-      ? revisionZip
-        ? buildRevisionZipFilename(revisionZip.originalFilename)
-        : buildRevisionZipFilename(
-            buildUserZipFilename(
-              normalizedWa,
-              effectiveRevisionWebsiteName || 'website',
-              site.track
-            )
-          )
-      : buildUserZipFilename(normalizedWa, siteTitle, site.track);
-  const expectedProofFilename = expectedFilename.replace(/\.zip$/i, '.jpg');
   const trackName = TRACK_BY_ID[site.track].name;
   const revisionUnitPrice = REVISION_UNIT_PRICE_BY_TRACK[site.track];
   const revisionFeeLabel = formatRupiahExact(revisionUnitPrice);
@@ -579,6 +566,19 @@ export function ZipInspectorPanel({
   const isFreeProRevision =
     checkoutView === 'revision' && Boolean(verifiedProCode && verifiedProCode.isEligible);
 
+  const zipWebsiteName =
+    checkoutView === 'revision'
+      ? effectiveRevisionWebsiteName || siteTitle || 'Website'
+      : siteTitle || fullSelectedDomain || 'Website';
+  const zipPackageTypeLabel =
+    checkoutView === 'revision'
+      ? isFreeProRevision && verifiedProCode
+        ? `Revisi Gratis ${verifiedProCode.shortLabel}`
+        : `Revisi ${trackName}`
+      : `${activePlanObj.name} ${activeDurationLabel}`;
+  const expectedFilename = buildUserZipFilename(zipWebsiteName, zipPackageTypeLabel);
+  const expectedProofFilename = expectedFilename.replace(/\.zip$/i, '.jpg');
+
   const revisionTotalAmount = isFreeProRevision ? 0 : revisionCount * revisionUnitPrice;
   const revisionTotalFormatted = formatRupiahExact(revisionTotalAmount);
 
@@ -592,7 +592,9 @@ export function ZipInspectorPanel({
       : `${activePlanObj.name} (${activeDurationLabel})`;
 
   const isProofAmountStillValid =
-    Boolean(paymentProof) && paymentProof!.verifiedForAmount === activeExpectedAmount;
+    Boolean(paymentProof) &&
+    (Boolean(paymentProof!.isDeveloperTestReceipt) ||
+      paymentProof!.verifiedForAmount === activeExpectedAmount);
 
   const canConfirmDomainPayment =
     isWaValid &&
@@ -615,11 +617,15 @@ export function ZipInspectorPanel({
   useEffect(() => {
     if (
       paymentProof &&
+      !paymentProof.isDeveloperTestReceipt &&
       !isFreeProRevision &&
       activeExpectedAmount > 0 &&
       paymentProof.verifiedForAmount !== activeExpectedAmount
     ) {
       verifySeqRef.current += 1;
+      if (paymentProof.previewUrl) {
+        URL.revokeObjectURL(paymentProof.previewUrl);
+      }
       setPaymentProof(null);
       setReceiptNumber('');
       setProofRejection({
@@ -1181,6 +1187,7 @@ export function ZipInspectorPanel({
         verifiedForAmount: targetAmountAtVerify,
         verifiedPaymentDateTime: verification.detectedDateTimeText || '',
         receiptNumber: verification.receiptNumber || '',
+        isDeveloperTestReceipt: Boolean(verification.isDeveloperTestReceipt),
       });
       setReceiptNumber(verification.receiptNumber || '');
     } catch (err) {
@@ -1455,6 +1462,7 @@ export function ZipInspectorPanel({
           paymentProofJpg: isFreeProRevision ? undefined : paymentProof?.file,
           invoicePdf: generatedInvoice,
           professionalRevision: proZipMeta,
+          overrideFilename: expectedFilename,
         });
         zipBlob = revBundle.blob;
         zipFilename = revBundle.filename;
@@ -1466,7 +1474,10 @@ export function ZipInspectorPanel({
           siteTitle,
           paymentProof?.file,
           generatedInvoice,
-          proZipMeta ? { professionalRevision: proZipMeta } : undefined
+          {
+            overrideFilename: expectedFilename,
+            ...(proZipMeta ? { professionalRevision: proZipMeta } : {}),
+          }
         );
         zipBlob = zipResult.blob;
         zipFilename = zipResult.filename;

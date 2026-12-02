@@ -23,6 +23,7 @@ import {
   printInvoiceDocument,
 } from '../lib/invoicePdf';
 import { uploadZipToDriveClient } from '../lib/driveUploader';
+import { useLanguage } from '../context/LanguageContext';
 
 interface PaymentThankYouScreenProps {
   summary: PaymentCompletionSummary;
@@ -33,6 +34,7 @@ export function PaymentThankYouScreen({
   summary,
   onBackToHome,
 }: PaymentThankYouScreenProps) {
+  const { isEnglish } = useLanguage();
   const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [isRetryingDrive, setIsRetryingDrive] = useState(false);
   const [waNotifOpened, setWaNotifOpened] = useState(false);
@@ -139,25 +141,46 @@ export function PaymentThankYouScreen({
             className="mt-5 text-2xl sm:text-[2.35rem] font-extrabold tracking-tight text-[#0B1B34] leading-[1.14] text-balance max-w-2xl"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            Terima kasih telah mempercayai{' '}
+            {isEnglish ? 'Thank you for trusting ' : 'Terima kasih telah mempercayai '}
             <span className="brand-text-gradient">RakitenDW.web.id</span>
           </h1>
 
           <p className="mt-3.5 text-sm sm:text-base text-slate-700 leading-relaxed max-w-xl">
-            {customerGreeting ? (
+            {isEnglish ? (
               <>
-                Apresiasi tulus kami untuk{' '}
-                <strong className="text-[#0B1B34]">{customerGreeting}</strong>.{' '}
+                {customerGreeting ? (
+                  <>
+                    Our sincere appreciation to{' '}
+                    <strong className="text-[#0B1B34]">{customerGreeting}</strong>.{' '}
+                  </>
+                ) : null}
+                {summary.isFreeProfessionalRevision
+                  ? `Your free revision request using your ${summary.professionalRevisionPlanLabel || 'Official Plan'} quota has been received and your updated website files are stored in our team system.`
+                  : 'Your payment confirmation has been received and all form inputs have been cleared automatically.'}{' '}
+                Our team will promptly process{' '}
+                {summary.checkoutType === 'revision'
+                  ? 'your website revision request'
+                  : `your ${summary.planSummary} order${summary.domain ? ` (${summary.domain})` : ''}`}
+                .
               </>
-            ) : null}
-            {summary.isFreeProfessionalRevision
-              ? `Pengajuan revisi gratis menggunakan kuota ${summary.professionalRevisionPlanLabel || 'Paket Resmi'} Anda telah kami terima dan berkas website terbaru telah tersimpan ke sistem tim kami.`
-              : 'Konfirmasi pembayaran Anda telah kami terima dengan baik dan seluruh isian formulir telah dibersihkan secara otomatis.'}{' '}
-            Tim kami segera memproses{' '}
-            {summary.checkoutType === 'revision'
-              ? 'permintaan revisi website Anda'
-              : `pesanan ${summary.planSummary}${summary.domain ? ` (${summary.domain})` : ''}`}
-            .
+            ) : (
+              <>
+                {customerGreeting ? (
+                  <>
+                    Apresiasi tulus kami untuk{' '}
+                    <strong className="text-[#0B1B34]">{customerGreeting}</strong>.{' '}
+                  </>
+                ) : null}
+                {summary.isFreeProfessionalRevision
+                  ? `Pengajuan revisi gratis menggunakan kuota ${summary.professionalRevisionPlanLabel || 'Paket Resmi'} Anda telah kami terima dan berkas website terbaru telah tersimpan ke sistem tim kami.`
+                  : 'Konfirmasi pembayaran Anda telah kami terima dengan baik dan seluruh isian formulir telah dibersihkan secara otomatis.'}{' '}
+                Tim kami segera memproses{' '}
+                {summary.checkoutType === 'revision'
+                  ? 'permintaan revisi website Anda'
+                  : `pesanan ${summary.planSummary}${summary.domain ? ` (${summary.domain})` : ''}`}
+                .
+              </>
+            )}
           </p>
         </div>
 
@@ -436,11 +459,12 @@ export function PaymentThankYouScreen({
                   className="text-lg sm:text-xl font-bold tracking-tight text-white"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
-                  Jika ada yang ditanyakan
+                  {isEnglish ? 'Have any questions?' : 'Jika ada yang ditanyakan'}
                 </h2>
                 <p className="text-xs sm:text-sm text-sky-100/90 leading-relaxed">
-                  Tim kami siap mendampingi Anda sampai website benar-benar online dan sesuai
-                  harapan. Jangan sungkan untuk langsung menyapa kami melalui WhatsApp.
+                  {isEnglish
+                    ? 'Our team is ready to assist you until your website is live and meets your expectations. Feel free to reach out on WhatsApp anytime.'
+                    : 'Tim kami siap mendampingi Anda sampai website benar-benar online dan sesuai harapan. Jangan sungkan untuk langsung menyapa kami melalui WhatsApp.'}
                 </p>
               </div>
 
@@ -452,7 +476,7 @@ export function PaymentThankYouScreen({
                   className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 min-h-[48px] text-sm font-bold text-[#0B1B34] bg-gradient-to-r from-[#FF9F43] via-[#FFB347] to-[#F59E0B] hover:from-[#FFA952] hover:to-[#FBBF24] rounded-xl transition-[transform,filter] duration-150 hover:-translate-y-px active:scale-[0.98] whitespace-nowrap shadow-[0_14px_30px_-12px_rgba(245,158,11,0.65)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#FFB347]"
                 >
                   <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>Hubungi Kami</span>
+                  <span>{isEnglish ? 'Contact Us' : 'Hubungi Kami'}</span>
                 </a>
               </div>
             </div>
@@ -466,13 +490,13 @@ export function PaymentThankYouScreen({
             className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:text-[#1B5DA8] transition-colors cursor-pointer whitespace-nowrap"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>Kembali ke Halaman Utama</span>
+            <span>{isEnglish ? 'Back to Home' : 'Kembali ke Halaman Utama'}</span>
           </button>
         </div>
       </main>
 
       <footer className="mt-8 text-center text-xs text-slate-500">
-        &copy; {new Date().getFullYear()} RakitenDW.web.id · Seluruh hak cipta dilindungi.
+        &copy; 2026 Powered by RakitenDW
       </footer>
     </div>
   );

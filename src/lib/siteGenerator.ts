@@ -4723,26 +4723,25 @@ function arrayBufferToDataUrl(buf: ArrayBuffer, mimeType: string): string {
   return `data:${safeMime};base64,${btoa(binary)}`;
 }
 
-function slugifyZipSegment(input: string): string {
+function sanitizeReadableZipSegment(input: string, fallback: string): string {
   const cleaned = (input || '')
-    .toLowerCase()
+    .trim()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
-  return cleaned || 'website';
+    .replace(/[^a-zA-Z0-9._-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^[-.]+|[-.]+$/g, '')
+    .slice(0, 64);
+  return cleaned || fallback;
 }
 
 export function buildUserZipFilename(
-  waNumber: string,
-  companyOrSiteName: string,
-  track: AnySiteData['track']
+  websiteName: string,
+  packageTypeLabel: string
 ): string {
-  const digits = normalizeWhatsAppNumber(waNumber);
-  const waPart = digits || 'nomor-wa';
-  const namePart = slugifyZipSegment(companyOrSiteName || '');
-  return `${waPart}-${namePart}-${track}.zip`;
+  const sitePart = sanitizeReadableZipSegment(websiteName, 'Website');
+  const packagePart = sanitizeReadableZipSegment(packageTypeLabel, 'Paket');
+  return `${sitePart}-${packagePart}.zip`;
 }
 
 function buildPortableSiteForJson(
@@ -4909,10 +4908,11 @@ export async function exportSiteToZip(
     resolvedImageMap,
   });
 
-  const waSource = customWaNumber ?? site.whatsapp.phoneNumber ?? '';
   const nameSource = (customCompanyName ?? getSiteTitle(site)).trim() || getSiteTitle(site);
+  const defaultPackageLabel =
+    site.track === 'corporate' ? 'Paket-Professional' : 'Paket-Website';
   const filename =
-    options?.overrideFilename?.trim() || buildUserZipFilename(waSource, nameSource, site.track);
+    options?.overrideFilename?.trim() || buildUserZipFilename(nameSource, defaultPackageLabel);
   const proofFilename = filename.replace(/\.zip$/i, '.jpg');
 
   const portableSite = buildPortableSiteForJson(site, sourceToZipPath);

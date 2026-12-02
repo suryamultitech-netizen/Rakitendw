@@ -21,6 +21,7 @@ import { polishCopyWithGemini } from '../lib/geminiClient';
 import { ThemeAndBackgroundPicker } from './ThemeAndBackgroundPicker';
 import { BannerUploadCard } from './BannerUploadCard';
 import { BackgroundUploadCard } from './BackgroundUploadCard';
+import { LinkedInImportCard } from './LinkedInImportCard';
 
 interface PersonalQuestionnaireProps {
   site: PersonalSiteData;
@@ -219,6 +220,14 @@ export function PersonalQuestionnaire({
           riwayat karier, dan tautan kolaborasi langsung.
         </p>
       </div>
+
+      {/* LinkedIn Profile Import Card */}
+      <LinkedInImportCard
+        site={site}
+        onApplySite={onChange}
+        onFocusPreviewSection={onFocusPreviewSection}
+        variant="compact"
+      />
 
       {/* 10-Type Personal Preset Dropdown */}
       <div className="space-y-1.5">

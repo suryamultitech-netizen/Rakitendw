@@ -6,6 +6,7 @@ import {
   MAX_PROOF_IMAGE_BYTES,
   analyzeWebsiteInspirationWithGemini,
   chatWithRakitenAssistantWithGemini,
+  importLinkedInProfileWithGemini,
   parsePdfBufferWithGemini,
   polishCopyServerWithGemini,
   verifyPaymentReceiptBufferWithGemini,
@@ -143,7 +144,8 @@ export async function handleRakitenChat(req: Request, res: Response): Promise<vo
       typeof body.activeTrack === 'string' && VALID_TRACKS.has(body.activeTrack as WebsiteTrack)
         ? (body.activeTrack as WebsiteTrack)
         : null;
-    const result = await chatWithRakitenAssistantWithGemini(messages, activeTrack);
+    const language: 'id' | 'en' = body.language === 'en' ? 'en' : 'id';
+    const result = await chatWithRakitenAssistantWithGemini(messages, activeTrack, language);
     res.json(result);
   } catch (err) {
     const status = err instanceof GeminiApiError ? err.statusCode : 500;
@@ -153,6 +155,144 @@ export async function handleRakitenChat(req: Request, res: Response): Promise<vo
         : 'Asisten RakitenDW sedang sibuk. Silakan coba beberapa saat lagi.';
     res.status(status).json({ error: message });
   }
+}
+
+function isPrivateOrLoopbackIp(ip: string): boolean {
+  const cleaned = ip.trim().toLowerCase().replace(/^::ffff:/, '');
+  if (!cleaned) return true;
+  if (
+    cleaned === '127.0.0.1' ||
+    cleaned === '::1' ||
+    cleaned === 'localhost' ||
+    cleaned === '0.0.0.0' ||
+    cleaned.startsWith('10.') ||
+    cleaned.startsWith('192.168.') ||
+    cleaned.startsWith('169.254.') ||
+    cleaned.startsWith('fc') ||
+    cleaned.startsWith('fd') ||
+    cleaned.startsWith('fe80:')
+  ) {
+    return true;
+  }
+  const m172 = /^172\.(\d+)\./.exec(cleaned);
+  if (m172) {
+    const second = Number(m172[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  return false;
+}
+
+function extractClientPublicIp(req: Request): string | null {
+  const xff = req.headers['x-forwarded-for'];
+  const rawXff = Array.isArray(xff) ? xff.join(',') : typeof xff === 'string' ? xff : '';
+  const candidates = [
+    ...rawXff.split(',').map((part) => part.trim()),
+    typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'].trim() : '',
+    typeof req.headers['x-real-ip'] === 'string' ? req.headers['x-real-ip'].trim() : '',
+    req.socket?.remoteAddress || '',
+  ];
+
+  for (const raw of candidates) {
+    const cleaned = raw.replace(/^::ffff:/i, '').trim();
+    if (cleaned && !isPrivateOrLoopbackIp(cleaned) && /^[0-9a-fA-F:.]{3,45}$/.test(cleaned)) {
+      return cleaned;
+    }
+  }
+  return null;
+}
+
+async function lookupCountryByIp(ip: string): Promise<string | null> {
+  // Provider 1: ipwho.is (fast HTTPS, no key required)
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2200);
+    const resp = await fetch(
+      `https://ipwho.is/${encodeURIComponent(ip)}?fields=success,country_code`,
+      { signal: controller.signal }
+    );
+    clearTimeout(timer);
+    if (resp.ok) {
+      const json = (await resp.json()) as { success?: boolean; country_code?: string };
+      if (json.success && typeof json.country_code === 'string' && /^[A-Z]{2}$/i.test(json.country_code)) {
+        return json.country_code.toUpperCase();
+      }
+    }
+  } catch {
+    // Try secondary provider below
+  }
+
+  // Provider 2: ipapi.co country endpoint
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2200);
+    const resp = await fetch(`https://ipapi.co/${encodeURIComponent(ip)}/country/`, {
+      signal: controller.signal,
+    });
+    clearTimeout(timer);
+    if (resp.ok) {
+      const code = (await resp.text()).trim().toUpperCase();
+      if (/^[A-Z]{2}$/.test(code)) {
+        return code;
+      }
+    }
+  } catch {
+    // Fall back gracefully
+  }
+
+  return null;
+}
+
+export async function handleDetectLocale(req: Request, res: Response): Promise<void> {
+  res.setHeader('Cache-Control', 'private, no-store');
+
+  // 1. Check trusted CDN / cloud proxy geolocation headers first (zero latency)
+  const headerKeys = [
+    'x-vercel-ip-country',
+    'cf-ipcountry',
+    'x-appengine-country',
+    'x-country-code',
+    'x-geo-country',
+  ];
+  for (const key of headerKeys) {
+    const raw = req.headers[key];
+    const val = (Array.isArray(raw) ? raw[0] : raw || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(val) && val !== 'XX' && val !== 'ZZ' && val !== 'T1') {
+      res.json({
+        countryCode: val,
+        language: val === 'ID' ? 'id' : 'en',
+        source: 'header',
+      });
+      return;
+    }
+  }
+
+  // 2. Look up user's public IP address
+  const clientIp = extractClientPublicIp(req);
+  if (clientIp) {
+    const countryCode = await lookupCountryByIp(clientIp);
+    if (countryCode) {
+      res.json({
+        countryCode,
+        language: countryCode === 'ID' ? 'id' : 'en',
+        source: 'ip',
+      });
+      return;
+    }
+  }
+
+  // 3. Fallback when running on local/private IP: check Accept-Language header
+  const acceptLang = (
+    typeof req.headers['accept-language'] === 'string' ? req.headers['accept-language'] : ''
+  )
+    .toLowerCase()
+    .trim();
+  const prefersIndonesian = acceptLang.startsWith('id') || acceptLang.startsWith('in');
+
+  res.json({
+    countryCode: prefersIndonesian ? 'ID' : null,
+    language: prefersIndonesian ? 'id' : 'en',
+    source: acceptLang ? 'accept-language' : 'default',
+  });
 }
 
 export async function handleInspectInspiration(req: Request, res: Response): Promise<void> {
@@ -168,6 +308,23 @@ export async function handleInspectInspiration(req: Request, res: Response): Pro
       err instanceof Error
         ? err.message
         : 'Gagal menganalisis gaya website inspirasi. Pastikan alamat website valid dan coba lagi.';
+    res.status(status).json({ error: message });
+  }
+}
+
+export async function handleImportLinkedIn(req: Request, res: Response): Promise<void> {
+  try {
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const rawUrl = typeof body.url === 'string' ? body.url : '';
+    const profileText = typeof body.profileText === 'string' ? body.profileText : '';
+    const result = await importLinkedInProfileWithGemini(rawUrl, profileText);
+    res.json(result);
+  } catch (err) {
+    const status = err instanceof GeminiApiError ? err.statusCode : 500;
+    const message =
+      err instanceof Error
+        ? err.message
+        : 'Gagal mengambil data profil LinkedIn. Pastikan link LinkedIn benar lalu coba lagi.';
     res.status(status).json({ error: message });
   }
 }

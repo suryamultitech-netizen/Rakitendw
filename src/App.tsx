@@ -23,6 +23,7 @@ import { BottomFreezeBar } from './components/BottomFreezeBar';
 import { PaymentThankYouScreen } from './components/PaymentThankYouScreen';
 import type { PaymentCompletionSummary } from './components/ZipInspectorPanel';
 import type { InspectedRevisionZip } from './lib/revisionZip';
+import { useLanguage } from './context/LanguageContext';
 
 const PdfUploadPanel = lazy(() =>
   import('./components/PdfUploadPanel').then((m) => ({ default: m.PdfUploadPanel }))
@@ -87,6 +88,7 @@ function parseRouteFromPath(pathname: string): WebsiteTrack | null {
 }
 
 export default function App() {
+  const { isEnglish } = useLanguage();
   const [activeTrack, setActiveTrack] = useState<WebsiteTrack | null>(() =>
     parseRouteFromPath(window.location.pathname)
   );
@@ -381,10 +383,33 @@ export default function App() {
   const trackMeta = TRACK_BY_ID[activeTrack];
   const isRevisionMode = Boolean(initialRevisionZip) || initialCheckoutView === 'revision';
   const workspaceTabs: { id: ActiveWorkspaceTab; num: string; label: string }[] = [
-    { id: 'pdf', num: '01', label: 'Unggah PDF' },
-    { id: 'statements', num: '02', label: `Kuesioner ${trackMeta.name}` },
+    {
+      id: 'pdf',
+      num: '01',
+      label:
+        activeTrack === 'personal'
+          ? 'PDF / LinkedIn'
+          : isEnglish
+            ? 'Upload PDF'
+            : 'Unggah PDF',
+    },
+    {
+      id: 'statements',
+      num: '02',
+      label: isEnglish ? `${trackMeta.name} Form` : `Kuesioner ${trackMeta.name}`,
+    },
     { id: 'whatsapp', num: '03', label: 'WhatsApp' },
-    { id: 'zip', num: '04', label: isRevisionMode ? 'Pembayaran Revisi' : 'Finalisasi' },
+    {
+      id: 'zip',
+      num: '04',
+      label: isRevisionMode
+        ? isEnglish
+          ? 'Revision Checkout'
+          : 'Pembayaran Revisi'
+        : isEnglish
+          ? 'Finalize'
+          : 'Finalisasi',
+    },
   ];
 
   return (
@@ -398,7 +423,7 @@ export default function App() {
         {/* Left Independent Track Studio Editor */}
         <section
           ref={editorSectionRef}
-          aria-label={`Ruang kerja ${trackMeta.name}`}
+          aria-label={isEnglish ? `${trackMeta.name} Workspace` : `Ruang kerja ${trackMeta.name}`}
           className="lg:col-span-5 xl:col-span-5 px-4 sm:px-6 lg:px-8 py-5 lg:py-6 lg:h-[calc(100vh-6.15rem)] lg:overflow-y-auto bg-white"
         >
           {/* Context Bar (Track Switcher Buttons Removed) */}
@@ -409,7 +434,7 @@ export default function App() {
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-[#1B5DA8] transition-colors cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Ganti Kategori</span>
+              <span>{isEnglish ? 'Change Category' : 'Ganti Kategori'}</span>
             </button>
 
             <div className="flex items-center gap-2 text-xs min-w-0">
@@ -418,7 +443,7 @@ export default function App() {
               </span>
               <span className="text-slate-300" aria-hidden="true">/</span>
               <span className="font-bold text-[#0B1220] truncate" style={{ fontFamily: 'var(--font-display)' }}>
-                Ruang Kerja {trackMeta.name}
+                {isEnglish ? `${trackMeta.name} Studio` : `Ruang Kerja ${trackMeta.name}`}
               </span>
             </div>
           </div>
@@ -433,14 +458,17 @@ export default function App() {
                   </div>
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold text-[#FF9F43]">
-                      Mode Revisi Website · Data ZIP Dimuat ke Builder
+                      {isEnglish
+                        ? 'Website Revision Mode · ZIP Data Loaded into Builder'
+                        : 'Mode Revisi Website · Data ZIP Dimuat ke Builder'}
                     </p>
                     <p className="text-xs font-mono font-semibold text-white truncate">
                       {initialRevisionZip.originalFilename}
                     </p>
                     <p className="mt-0.5 text-[11px] text-sky-100/85 leading-snug">
-                      {initialRevisionZip.extractedSummary} — ubah teks, produk, banner, atau
-                      background sesuka Anda, lalu lanjutkan ke pembayaran revisi.
+                      {isEnglish
+                        ? `${initialRevisionZip.extractedSummary} — update text, products, banner, or background freely, then proceed to revision checkout.`
+                        : `${initialRevisionZip.extractedSummary} — ubah teks, produk, banner, atau background sesuka Anda, lalu lanjutkan ke pembayaran revisi.`}
                     </p>
                   </div>
                 </div>
@@ -453,7 +481,7 @@ export default function App() {
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0B1220] bg-white hover:bg-sky-50 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                   >
                     <PencilLine className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Edit Data Website di Builder</span>
+                    <span>{isEnglish ? 'Edit Website Data in Builder' : 'Edit Data Website di Builder'}</span>
                   </button>
                 ) : (
                   <button
@@ -461,7 +489,11 @@ export default function App() {
                     onClick={() => setActiveTab('zip')}
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#F16A1B] hover:bg-[#DC5A0E] rounded-lg transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <span>Selesai Edit · Lanjut Pembayaran Revisi</span>
+                    <span>
+                      {isEnglish
+                        ? 'Done Editing · Proceed to Revision Checkout'
+                        : 'Selesai Edit · Lanjut Pembayaran Revisi'}
+                    </span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                   </button>
                 )}

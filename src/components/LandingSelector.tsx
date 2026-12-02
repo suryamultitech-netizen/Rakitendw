@@ -20,6 +20,7 @@ import { buildLandingOnlyPreviewSrcDoc } from '../lib/siteGenerator';
 import { inspectRevisionZipFile, type InspectedRevisionZip } from '../lib/revisionZip';
 import { TopBar } from './TopBar';
 import { BottomFreezeBar } from './BottomFreezeBar';
+import { useLanguage } from '../context/LanguageContext';
 
 type SelectorChoice = WebsiteTrack | 'revision';
 
@@ -29,7 +30,7 @@ interface LandingSelectorProps {
   onStartRevision: (inspectedZip: InspectedRevisionZip) => void;
 }
 
-const WORKFLOW_STEPS = [
+const WORKFLOW_STEPS_ID = [
   {
     num: '01',
     title: 'Pilih Jalur atau Revisi',
@@ -47,17 +48,64 @@ const WORKFLOW_STEPS = [
   },
 ] as const;
 
+const WORKFLOW_STEPS_EN = [
+  {
+    num: '01',
+    title: 'Choose Category or Revision',
+    detail: 'Start fresh or upload an existing ZIP',
+  },
+  {
+    num: '02',
+    title: 'Fill Form, Upload PDF, or Inspiration URL',
+    detail: 'Paste a reference website URL so the template matches its style',
+  },
+  {
+    num: '03',
+    title: 'Finalize & Payment',
+    detail: 'Ready to launch or revise quickly',
+  },
+] as const;
+
+const TRACK_COPY_EN: Record<
+  WebsiteTrack,
+  { name: string; shortRole: string; description: string; summary: string }
+> = {
+  umkm: {
+    name: 'SME & Online Store',
+    shortRole: 'Product Catalog · WhatsApp Order',
+    description:
+      'Showcase products, prices, shopping cart, and instant checkout straight to your WhatsApp.',
+    summary: 'Includes product catalog, pricing, payment info & WhatsApp cart.',
+  },
+  corporate: {
+    name: 'Corporate Profile',
+    shortRole: 'Company Profile · Case Studies',
+    description:
+      'Executive company website with track record metrics, core services, client portfolio, and inquiry form.',
+    summary: 'Directly paired with the Professional Package & custom domain email.',
+  },
+  personal: {
+    name: 'Personal Branding',
+    shortRole: 'Portfolio · LinkedIn Import',
+    description:
+      'Personal profile, focus areas, featured works, career timeline, plus automatic LinkedIn link import.',
+    summary: 'Supports LinkedIn profile link import & CV/portfolio PDF upload.',
+  },
+};
+
 export function LandingSelector({
   onBackToIntro,
   onSelectTrack,
   onStartRevision,
 }: LandingSelectorProps) {
+  const { isEnglish } = useLanguage();
   const [selectedChoice, setSelectedChoice] = useState<SelectorChoice>('umkm');
   const [isInspectingZip, setIsInspectingZip] = useState(false);
   const [zipError, setZipError] = useState<string | null>(null);
   const [isDraggingZip, setIsDraggingZip] = useState(false);
   const revisionFileInputRef = useRef<HTMLInputElement>(null);
 
+  const workflowSteps = isEnglish ? WORKFLOW_STEPS_EN : WORKFLOW_STEPS_ID;
   const isRevisionSelected = selectedChoice === 'revision';
   const activeMeta = isRevisionSelected ? null : TRACK_BY_ID[selectedChoice];
 
@@ -134,16 +182,16 @@ export function LandingSelector({
             className="text-xs font-bold tracking-tight text-[#FF8A47] shrink-0 whitespace-nowrap"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            Cara Kerja
+            {isEnglish ? 'How It Works' : 'Cara Kerja'}
           </span>
 
           <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2 lg:gap-0 flex-1 lg:divide-x lg:divide-white/12">
-            {WORKFLOW_STEPS.map((step, idx) => (
+            {workflowSteps.map((step, idx) => (
               <li
                 key={step.num}
                 className={`flex items-baseline gap-2.5 min-w-0 ${
                   idx > 0 ? 'lg:pl-6' : ''
-                } ${idx < WORKFLOW_STEPS.length - 1 ? 'lg:pr-6' : ''}`}
+                } ${idx < workflowSteps.length - 1 ? 'lg:pr-6' : ''}`}
               >
                 <span className="font-mono text-xs font-bold text-[#60A5FA] tabular-nums shrink-0">
                   {step.num}
@@ -170,13 +218,31 @@ export function LandingSelector({
                 fontSize: 'clamp(1.7rem, 2.5vw, 2.3rem)',
               }}
             >
-              Kamu mau <span className="brand-text-gradient">buat web</span> untuk apa?
+              {isEnglish ? (
+                <>
+                  What kind of <span className="brand-text-gradient">website</span> do you need?
+                </>
+              ) : (
+                <>
+                  Kamu mau <span className="brand-text-gradient">buat web</span> untuk apa?
+                </>
+              )}
             </h1>
             <p className="mt-1 text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md">
-              Pilih kategori untuk buat website baru (dilengkapi fasilitas{' '}
-              <strong className="text-[#0B1220]">Inspirasi Website</strong> untuk meniru gaya
-              alamat website referensi), atau pilih <strong>Revisi Website</strong> untuk pelanggan
-              lama.
+              {isEnglish ? (
+                <>
+                  Pick a category for a new website (complete with{' '}
+                  <strong className="text-[#0B1220]">Website Inspiration</strong> to match any
+                  reference URL), or choose <strong>Website Revision</strong> for existing clients.
+                </>
+              ) : (
+                <>
+                  Pilih kategori untuk buat website baru (dilengkapi fasilitas{' '}
+                  <strong className="text-[#0B1220]">Inspirasi Website</strong> untuk meniru gaya
+                  alamat website referensi), atau pilih <strong>Revisi Website</strong> untuk pelanggan
+                  lama.
+                </>
+              )}
             </p>
           </div>
 
@@ -259,7 +325,9 @@ export function LandingSelector({
                             {track.indexLabel}
                           </span>
                           <span aria-hidden="true">·</span>
-                          <span className="truncate font-medium">{track.shortRole}</span>
+                          <span className="truncate font-medium">
+                            {isEnglish ? TRACK_COPY_EN[track.id].shortRole : track.shortRole}
+                          </span>
                         </div>
                         <h2
                           className={`mt-0.5 text-base sm:text-[1.06rem] font-extrabold tracking-tight transition-colors ${
@@ -269,14 +337,14 @@ export function LandingSelector({
                           }`}
                           style={{ fontFamily: 'var(--font-display)' }}
                         >
-                          {track.name}
+                          {isEnglish ? TRACK_COPY_EN[track.id].name : track.name}
                         </h2>
                         <p
                           className={`mt-0.5 text-xs leading-snug line-clamp-2 ${
                             isSelected ? 'text-slate-200/95' : 'text-slate-600'
                           }`}
                         >
-                          {track.description}
+                          {isEnglish ? TRACK_COPY_EN[track.id].description : track.description}
                         </p>
                       </div>
 
@@ -304,7 +372,9 @@ export function LandingSelector({
                         >
                           <div className="mt-2.5 pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2.5">
                             <p className="text-[11px] text-slate-300 leading-snug max-w-[56%]">
-                              {track.questionnaireSummary[0]}
+                              {isEnglish
+                                ? TRACK_COPY_EN[track.id].summary
+                                : track.questionnaireSummary[0]}
                             </p>
                             <button
                               type="button"
@@ -314,7 +384,7 @@ export function LandingSelector({
                               }}
                               className="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-[#F16A1B] hover:bg-[#DC5A0E] rounded-xl shadow-[0_8px_20px_-8px_rgba(241,106,27,0.85)] hover:-translate-y-px transition-[background-color,transform] duration-150 cursor-pointer shrink-0 whitespace-nowrap"
                             >
-                              <span>Mulai Buat Web</span>
+                              <span>{isEnglish ? 'Start Building' : 'Mulai Buat Web'}</span>
                               <ArrowRight className="w-4 h-4" aria-hidden="true" />
                             </button>
                           </div>
@@ -368,7 +438,9 @@ export function LandingSelector({
                       </span>
                       <span aria-hidden="true">·</span>
                       <span className="truncate font-medium">
-                        Pelanggan Lama · Tambah Produk / Edit
+                        {isEnglish
+                          ? 'Existing Clients · Add Products / Edit'
+                          : 'Pelanggan Lama · Tambah Produk / Edit'}
                       </span>
                     </div>
                     <h2
@@ -379,15 +451,16 @@ export function LandingSelector({
                       }`}
                       style={{ fontFamily: 'var(--font-display)' }}
                     >
-                      Revisi Website
+                      {isEnglish ? 'Website Revision' : 'Revisi Website'}
                     </h2>
                     <p
                       className={`mt-0.5 text-xs leading-snug line-clamp-2 ${
                         isRevisionSelected ? 'text-slate-200/95' : 'text-slate-600'
                       }`}
                     >
-                      Punya file ZIP hasil dari RakitenDW? Unggah untuk memuat seluruh data ke
-                      builder agar bisa langsung diedit sebelum pembayaran revisi.
+                      {isEnglish
+                        ? 'Already have a RakitenDW ZIP package? Upload it to load all website data into the builder for fast updates.'
+                        : 'Punya file ZIP hasil dari RakitenDW? Unggah untuk memuat seluruh data ke builder agar bisa langsung diedit sebelum pembayaran revisi.'}
                     </p>
                   </div>
 
@@ -415,7 +488,9 @@ export function LandingSelector({
                     >
                       <div className="mt-2.5 pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-2.5">
                         <p className="text-[11px] text-sky-100/85 leading-snug max-w-[54%]">
-                          Semua konten, produk &amp; foto dari ZIP otomatis dimuat ke builder.
+                          {isEnglish
+                            ? 'All content, products & photos from your ZIP load automatically.'
+                            : 'Semua konten, produk & foto dari ZIP otomatis dimuat ke builder.'}
                         </p>
                         <button
                           type="button"
@@ -432,7 +507,13 @@ export function LandingSelector({
                             <Upload className="w-4 h-4" aria-hidden="true" />
                           )}
                           <span>
-                            {isInspectingZip ? 'Memuat Data ZIP...' : 'Unggah ZIP & Edit di Builder'}
+                            {isInspectingZip
+                              ? isEnglish
+                                ? 'Loading ZIP...'
+                                : 'Memuat Data ZIP...'
+                              : isEnglish
+                                ? 'Upload ZIP & Edit'
+                                : 'Unggah ZIP & Edit di Builder'}
                           </span>
                         </button>
                       </div>
@@ -481,12 +562,19 @@ export function LandingSelector({
               <span className="whitespace-nowrap text-slate-400 font-medium">
                 {isRevisionSelected ? (
                   <>
-                    Pelanggan Lama · <strong className="text-white">Alur Revisi Cepat</strong>
+                    {isEnglish ? 'Existing Clients' : 'Pelanggan Lama'} ·{' '}
+                    <strong className="text-white">
+                      {isEnglish ? 'Fast Revision Flow' : 'Alur Revisi Cepat'}
+                    </strong>
                   </>
                 ) : (
                   <>
-                    Contoh Landing Page ·{' '}
-                    <strong className="text-white">{activeMeta?.name}</strong>
+                    {isEnglish ? 'Landing Page Preview' : 'Contoh Landing Page'} ·{' '}
+                    <strong className="text-white">
+                      {isEnglish && activeMeta
+                        ? TRACK_COPY_EN[activeMeta.id].name
+                        : activeMeta?.name}
+                    </strong>
                   </>
                 )}
               </span>
@@ -506,20 +594,36 @@ export function LandingSelector({
                     <div className="space-y-5">
                       <div className="space-y-1.5">
                         <p className="text-xs font-semibold text-[#1B5DA8]">
-                          Khusus Pelanggan Lama RakitenDW.web.id
+                          {isEnglish
+                            ? 'For Existing RakitenDW.web.id Clients'
+                            : 'Khusus Pelanggan Lama RakitenDW.web.id'}
                         </p>
                         <h2
                           className="text-xl sm:text-2xl font-extrabold tracking-tight text-[#0B1220] leading-tight"
                           style={{ fontFamily: 'var(--font-display)' }}
                         >
-                          Unggah File ZIP Website Anda untuk Revisi
+                          {isEnglish
+                            ? 'Upload Your Website ZIP File to Revise'
+                            : 'Unggah File ZIP Website Anda untuk Revisi'}
                         </h2>
                         <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                          Ingin menambah produk baru, mengganti foto banner/background, atau
-                          memperbarui informasi di website yang sudah jadi? Unggah file{' '}
-                          <strong>.zip</strong> asli dari RakitenDW — seluruh data website Anda
-                          otomatis dimuat ke <strong>Builder</strong> agar bisa langsung diubah
-                          sebelum melanjutkan ke <strong>Pembayaran Revisi</strong>.
+                          {isEnglish ? (
+                            <>
+                              Want to add products, change banners/backgrounds, or update copy on
+                              your live site? Upload your original <strong>.zip</strong> package
+                              from RakitenDW — all data loads directly into the{' '}
+                              <strong>Builder</strong> before proceeding to{' '}
+                              <strong>Revision Checkout</strong>.
+                            </>
+                          ) : (
+                            <>
+                              Ingin menambah produk baru, mengganti foto banner/background, atau
+                              memperbarui informasi di website yang sudah jadi? Unggah file{' '}
+                              <strong>.zip</strong> asli dari RakitenDW — seluruh data website Anda
+                              otomatis dimuat ke <strong>Builder</strong> agar bisa langsung diubah
+                              sebelum melanjutkan ke <strong>Pembayaran Revisi</strong>.
+                            </>
+                          )}
                         </p>
                       </div>
 
@@ -550,15 +654,19 @@ export function LandingSelector({
                           style={{ fontFamily: 'var(--font-display)' }}
                         >
                           {isInspectingZip
-                            ? 'Mengekstrak data & foto dari file ZIP ke builder...'
-                            : 'Tarik & lepas file ZIP di sini, atau klik tombol di bawah'}
+                            ? isEnglish
+                              ? 'Extracting ZIP data & photos into builder...'
+                              : 'Mengekstrak data & foto dari file ZIP ke builder...'
+                            : isEnglish
+                              ? 'Drag & drop your ZIP file here, or click the button below'
+                              : 'Tarik & lepas file ZIP di sini, atau klik tombol di bawah'}
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
-                          Format file dari Admin/RakitenDW (mis.{' '}
+                          {isEnglish ? 'RakitenDW ZIP format (e.g. ' : 'Format file dari Admin/RakitenDW (mis. '}
                           <span className="font-mono text-slate-700">
-                            628xxx-namausaha-umkm.zip
+                            Kopi-Nusantara-Paket-Ekonomis-1-Tahun.zip
                           </span>
-                          ) · Maksimal 25 MB
+                          ) · {isEnglish ? 'Max 25 MB' : 'Maksimal 25 MB'}
                         </p>
 
                         <div className="mt-5">
@@ -575,8 +683,12 @@ export function LandingSelector({
                             )}
                             <span>
                               {isInspectingZip
-                                ? 'Memuat Data ke Builder...'
-                                : 'Pilih File ZIP & Muat ke Builder'}
+                                ? isEnglish
+                                  ? 'Loading into Builder...'
+                                  : 'Memuat Data ke Builder...'
+                                : isEnglish
+                                  ? 'Select ZIP File & Load into Builder'
+                                  : 'Pilih File ZIP & Muat ke Builder'}
                             </span>
                           </button>
                         </div>

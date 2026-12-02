@@ -12,6 +12,8 @@ import { THEMES, TRACK_BY_ID } from '../data/presets';
 import { getSiteTitle, normalizeWhatsAppNumber } from '../lib/siteGenerator';
 import { formatBytes } from '../lib/imageUtils';
 import { parsePdfWithGemini } from '../lib/geminiClient';
+import { LinkedInImportCard } from './LinkedInImportCard';
+import { useLanguage } from '../context/LanguageContext';
 
 interface PdfUploadPanelProps {
   currentSite: AnySiteData;
@@ -34,6 +36,7 @@ export function PdfUploadPanel({
   onGoToStatements,
   onGoToWhatsApp,
 }: PdfUploadPanelProps) {
+  const { isEnglish } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
@@ -308,16 +311,41 @@ export function PdfUploadPanel({
     <div className="space-y-6">
       <div>
         <p className="text-xs font-medium text-teal-800">
-          Pembaca PDF Khusus Jalur {trackMeta.name}
+          {currentSite.track === 'personal'
+            ? isEnglish
+              ? 'LinkedIn Import & PDF Reader · Personal Branding'
+              : 'Impor LinkedIn & Pembaca PDF Khusus Jalur Personal Branding'
+            : isEnglish
+              ? `PDF Auto-Fill Reader · ${trackMeta.name}`
+              : `Pembaca PDF Khusus Jalur ${trackMeta.name}`}
         </p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-          Unggah PDF untuk Isi Otomatis
+          {currentSite.track === 'personal'
+            ? isEnglish
+              ? 'Import from LinkedIn or Upload PDF'
+              : 'Ambil Data dari LinkedIn atau Unggah PDF'
+            : isEnglish
+              ? 'Upload PDF to Auto-Fill'
+              : 'Unggah PDF untuk Isi Otomatis'}
         </h1>
         <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-          Punya {trackMeta.pdfExamples} dalam format PDF? Unggah di sini agar kuesioner jalur{' '}
-          {trackMeta.name} langsung terisi otomatis dan tampil di pratinjau.
+          {currentSite.track === 'personal'
+            ? isEnglish
+              ? 'Enter your LinkedIn profile link or upload your CV/portfolio PDF (including LinkedIn Save-to-PDF) to auto-fill your Personal Branding site.'
+              : 'Masukkan link profil LinkedIn Anda atau unggah CV/portofolio PDF (termasuk PDF ekspor LinkedIn) agar website Personal Branding langsung terisi otomatis.'
+            : isEnglish
+              ? `Have a PDF brochure, catalog, or company profile? Upload it here so the ${trackMeta.name} form fills automatically.`
+              : `Punya ${trackMeta.pdfExamples} dalam format PDF? Unggah di sini agar kuesioner jalur ${trackMeta.name} langsung terisi otomatis dan tampil di pratinjau.`}
         </p>
       </div>
+
+      {currentSite.track === 'personal' && (
+        <LinkedInImportCard
+          site={currentSite}
+          onApplySite={(nextSite) => onApplyExtractedSite(nextSite)}
+          variant="full"
+        />
+      )}
 
       <div
         onDragOver={(e) => {
@@ -351,11 +379,17 @@ export function PdfUploadPanel({
 
         <h2 className="mt-4 text-base font-semibold text-slate-900">
           {isParsing
-            ? `Membaca dokumen PDF untuk jalur ${trackMeta.name}...`
-            : 'Tarik file PDF ke sini atau pilih dari perangkat'}
+            ? isEnglish
+              ? `Reading PDF document for ${trackMeta.name}...`
+              : `Membaca dokumen PDF untuk jalur ${trackMeta.name}...`
+            : isEnglish
+              ? 'Drag a PDF file here or choose from your device'
+              : 'Tarik file PDF ke sini atau pilih dari perangkat'}
         </h2>
         <p className="mt-1 text-xs text-slate-500">
-          Cocok untuk {trackMeta.pdfExamples} · Format .pdf · Maksimal 12 MB
+          {isEnglish
+            ? 'Supports .pdf format · Max 12 MB'
+            : `Cocok untuk ${trackMeta.pdfExamples} · Format .pdf · Maksimal 12 MB`}
         </p>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
@@ -366,7 +400,15 @@ export function PdfUploadPanel({
             className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-teal-700 rounded-lg hover:bg-teal-800 disabled:opacity-60 transition-colors cursor-pointer"
           >
             <FileText className="w-4 h-4" aria-hidden="true" />
-            <span>{isParsing ? 'Sedang Memproses...' : 'Pilih File PDF'}</span>
+            <span>
+              {isParsing
+                ? isEnglish
+                  ? 'Processing...'
+                  : 'Sedang Memproses...'
+                : isEnglish
+                  ? 'Choose PDF File'
+                  : 'Pilih File PDF'}
+            </span>
           </button>
 
           <button
@@ -374,7 +416,9 @@ export function PdfUploadPanel({
             onClick={onGoToStatements}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
           >
-            <span>Isi Kuesioner {trackMeta.name}</span>
+            <span>
+              {isEnglish ? `Fill ${trackMeta.name} Form` : `Isi Kuesioner ${trackMeta.name}`}
+            </span>
           </button>
         </div>
       </div>

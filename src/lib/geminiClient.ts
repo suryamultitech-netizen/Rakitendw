@@ -182,6 +182,7 @@ export interface ReceiptVerificationResult {
   confidence: 'high' | 'medium' | 'low';
   detectedType: string;
   reason: string;
+  isDeveloperTestReceipt?: boolean;
 }
 
 export async function verifyPaymentReceiptWithGemini(
@@ -250,7 +251,8 @@ export interface ClientChatMessage {
 
 export async function sendRakitenChatMessage(
   messages: ClientChatMessage[],
-  activeTrack?: WebsiteTrack | null
+  activeTrack?: WebsiteTrack | null,
+  language: 'id' | 'en' = 'id'
 ): Promise<string> {
   let resp: Response;
   try {
@@ -260,17 +262,22 @@ export async function sendRakitenChatMessage(
       body: JSON.stringify({
         messages: messages.slice(-16),
         activeTrack: activeTrack ?? undefined,
+        language,
       }),
     });
   } catch {
     throw new Error(
-      'Koneksi ke server terputus saat menghubungi asisten. Periksa jaringan Anda lalu coba lagi.'
+      language === 'en'
+        ? 'Connection to the server was interrupted while reaching Radha. Please check your network and try again.'
+        : 'Koneksi ke server terputus saat menghubungi asisten. Periksa jaringan Anda lalu coba lagi.'
     );
   }
 
   const parsed = await readJsonResponse<{ reply: string }>(
     resp,
-    'Asisten RakitenDW sedang sibuk. Silakan coba kirim ulang pertanyaan Anda.'
+    language === 'en'
+      ? 'Radha is a bit busy right now. Please try sending your question again in a moment.'
+      : 'Asisten RakitenDW sedang sibuk. Silakan coba kirim ulang pertanyaan Anda.'
   );
   return parsed.reply;
 }
@@ -302,3 +309,75 @@ export async function inspectWebsiteInspirationWithGemini(
     'Gagal menganalisis gaya alamat website tersebut. Pastikan alamat website benar lalu coba lagi.'
   );
 }
+
+export interface LinkedInImportResult {
+  linkedinUrl: string;
+  foundPublicData: boolean;
+  fullName: string;
+  roleTitle: string;
+  location: string;
+  availability: string;
+  headline: string;
+  bio: string;
+  ctaLabel: string;
+  email: string;
+  instagramHandle: string;
+  portfolioUrl: string;
+  whatsappNumber: string;
+  recommendedTheme: string;
+  focusAreas: Array<{ title: string; description: string }>;
+  skills: string[];
+  works: Array<{
+    title: string;
+    category: string;
+    year: string;
+    role: string;
+    summary: string;
+    outcome: string;
+    linkUrl?: string;
+  }>;
+  experiences: Array<{
+    period: string;
+    role: string;
+    organization: string;
+    highlight: string;
+  }>;
+  extractionSummary: string;
+  sourceLinks: Array<{ title: string; uri: string }>;
+}
+
+export async function importLinkedInProfileWithGemini(
+  url: string,
+  profileText?: string
+): Promise<LinkedInImportResult> {
+  const cleanedUrl = clampString(url, 320);
+  if (!cleanedUrl) {
+    throw new Error(
+      'Masukkan link profil LinkedIn terlebih dahulu (contoh: https://www.linkedin.com/in/nama-anda).'
+    );
+  }
+
+  const cleanedText = clampString(profileText, 12000);
+
+  let resp: Response;
+  try {
+    resp = await fetch('/api/gemini/import-linkedin', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        url: cleanedUrl,
+        ...(cleanedText ? { profileText: cleanedText } : {}),
+      }),
+    });
+  } catch {
+    throw new Error(
+      'Koneksi ke server terputus saat mengambil data LinkedIn. Periksa jaringan Anda lalu coba lagi.'
+    );
+  }
+
+  return readJsonResponse<LinkedInImportResult>(
+    resp,
+    'Gagal mengambil data profil LinkedIn saat ini. Pastikan link profil benar atau tempel teks profil LinkedIn Anda lalu coba lagi.'
+  );
+}
+

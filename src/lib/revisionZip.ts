@@ -1942,6 +1942,7 @@ export interface BuildRevisionZipOptions {
   paymentProofJpg?: Blob;
   invoicePdf?: { blob: Blob; filename: string };
   professionalRevision?: ProfessionalRevisionZipMeta;
+  overrideFilename?: string;
 }
 
 export async function buildRevisionSubmissionZip(
@@ -1953,7 +1954,8 @@ export async function buildRevisionSubmissionZip(
   proofFilename: string;
   invoiceFilename?: string;
 }> {
-  const filename = buildRevisionZipFilename(sourceZipFile.name);
+  const filename =
+    options.overrideFilename?.trim() || buildRevisionZipFilename(sourceZipFile.name);
   const proofFilename = options.paymentProofJpg
     ? filename.replace(/\.zip$/i, '.jpg')
     : 'GRATIS-KUOTA-REVISI';
