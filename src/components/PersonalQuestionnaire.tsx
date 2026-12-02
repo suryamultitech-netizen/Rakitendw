@@ -226,6 +226,10 @@ export function PersonalQuestionnaire({
         site={site}
         onApplySite={onChange}
         onFocusPreviewSection={onFocusPreviewSection}
+        onJumpToWorksTab={() => {
+          setSection('karya');
+          onFocusPreviewSection?.('karya');
+        }}
         variant="compact"
       />
 

@@ -343,6 +343,7 @@ export function PdfUploadPanel({
         <LinkedInImportCard
           site={currentSite}
           onApplySite={(nextSite) => onApplyExtractedSite(nextSite)}
+          onJumpToQuestionnaire={onGoToStatements}
           variant="full"
         />
       )}

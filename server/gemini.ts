@@ -1955,6 +1955,9 @@ export interface LinkedInImportResult {
   instagramHandle: string;
   portfolioUrl: string;
   whatsappNumber: string;
+  whatsappGreeting: string;
+  collaborationTypes: string[];
+  portraitImage?: string;
   recommendedTheme: string;
   focusAreas: Array<{ title: string; description: string }>;
   skills: string[];
@@ -1992,6 +1995,8 @@ const LINKEDIN_STRUCTURED_SCHEMA: Schema = {
     instagramHandle: { type: Type.STRING },
     portfolioUrl: { type: Type.STRING },
     whatsappNumber: { type: Type.STRING },
+    whatsappGreeting: { type: Type.STRING },
+    collaborationTypes: { type: Type.ARRAY, items: { type: Type.STRING } },
     recommendedTheme: { type: Type.STRING },
     focusAreas: {
       type: Type.ARRAY,
@@ -2036,7 +2041,18 @@ const LINKEDIN_STRUCTURED_SCHEMA: Schema = {
     },
     extractionSummary: { type: Type.STRING },
   },
-  required: ['foundPublicData', 'fullName', 'roleTitle', 'headline', 'bio', 'extractionSummary'],
+  required: [
+    'foundPublicData',
+    'fullName',
+    'roleTitle',
+    'headline',
+    'bio',
+    'focusAreas',
+    'skills',
+    'experiences',
+    'works',
+    'extractionSummary',
+  ],
 };
 
 function validateAndNormalizeLinkedInUrl(rawInput: string): {
@@ -2106,7 +2122,8 @@ function validateAndNormalizeLinkedInUrl(rawInput: string): {
 function sanitizeLinkedInResult(
   raw: Record<string, unknown>,
   normalizedUrl: string,
-  sourceLinks: Array<{ title: string; uri: string }>
+  sourceLinks: Array<{ title: string; uri: string }>,
+  portraitImage?: string
 ): LinkedInImportResult {
   const focusAreas = Array.isArray(raw.focusAreas)
     ? raw.focusAreas
@@ -2127,6 +2144,16 @@ function sanitizeLinkedInResult(
             .filter(Boolean)
         )
       ).slice(0, 12)
+    : [];
+
+  const collaborationTypes = Array.isArray(raw.collaborationTypes)
+    ? Array.from(
+        new Set(
+          raw.collaborationTypes
+            .map((c) => clampString(c, 60))
+            .filter(Boolean)
+        )
+      ).slice(0, 5)
     : [];
 
   const works = Array.isArray(raw.works)
@@ -2168,13 +2195,20 @@ function sanitizeLinkedInResult(
       (roleTitle || bio || experiences.length > 0 || skills.length > 0 || works.length > 0)
   );
 
+  const defaultGreeting =
+    hasSubstantiveData && fullName
+      ? `Halo ${fullName}, saya mengunjungi halaman profil Anda dan tertarik untuk berdiskusi mengenai peluang kolaborasi.`
+      : '';
+
   return {
     linkedinUrl: normalizedUrl,
     foundPublicData: hasSubstantiveData,
     fullName,
     roleTitle,
     location: clampString(raw.location, 100),
-    availability: clampString(raw.availability, 120),
+    availability:
+      clampString(raw.availability, 120) ||
+      (hasSubstantiveData ? 'Terbuka untuk kolaborasi, konsultasi & proyek strategis' : ''),
     headline,
     bio,
     ctaLabel: clampString(raw.ctaLabel, 60) || 'Diskusi Kolaborasi via WhatsApp',
@@ -2182,6 +2216,9 @@ function sanitizeLinkedInResult(
     instagramHandle: clampString(raw.instagramHandle, 80),
     portfolioUrl: clampString(raw.portfolioUrl, 240),
     whatsappNumber: clampString(raw.whatsappNumber, 30),
+    whatsappGreeting: clampString(raw.whatsappGreeting, 280) || defaultGreeting,
+    collaborationTypes,
+    ...(portraitImage ? { portraitImage } : {}),
     recommendedTheme: clampString(raw.recommendedTheme, 40) || 'stone-atelier',
     focusAreas,
     skills,
@@ -2190,83 +2227,1136 @@ function sanitizeLinkedInResult(
     extractionSummary:
       clampString(raw.extractionSummary, 400) ||
       (hasSubstantiveData
-        ? `Data profil LinkedIn ${fullName || 'Anda'} berhasil diambil untuk mengisi halaman Personal Branding.`
-        : 'Profil LinkedIn belum sepenuhnya terbuka di pencarian publik. Tautan LinkedIn sudah disimpan — Anda dapat menempelkan teks ringkasan profil LinkedIn di kolom tambahan atau mengunggah PDF profil LinkedIn agar semua bagian terisi otomatis.'),
+        ? `Seluruh data profil LinkedIn ${fullName || 'Anda'} berhasil dikurasi dan diintegrasikan ke kuesioner Personal Branding.`
+        : 'Profil LinkedIn belum sepenuhnya terbuka di pencarian publik. Tautan LinkedIn sudah disimpan — tempel ringkasan profil LinkedIn di kolom tambahan atau unggah PDF ekspor LinkedIn agar seluruh kuesioner terisi otomatis.'),
     sourceLinks,
   };
 }
 
-async function fetchPublicLinkedInMetadata(normalizedUrl: string): Promise<string | null> {
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;|&#x27;/gi, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&middot;/g, '·')
+    .replace(/&#(\d+);/g, (_m, dec) => {
+      const code = Number.parseInt(dec, 10);
+      return Number.isFinite(code) && code >= 32 && code < 0x10ffff ? String.fromCharCode(code) : '';
+    });
+}
+
+/**
+ * Quote-aware HTML tag stripper so Tailwind arbitrary selectors containing ">"
+ * (e.g. class="[&>*]:mb-0") never leak into extracted text.
+ */
+function stripHtmlToCleanLines(htmlFragment: string): string {
+  const withoutScripts = htmlFragment
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ');
+
+  let out = '';
+  let inTag = false;
+  let quoteChar = '';
+  let tagBuf = '';
+
+  for (let i = 0; i < withoutScripts.length; i += 1) {
+    const ch = withoutScripts[i];
+    if (!inTag) {
+      if (ch === '<') {
+        inTag = true;
+        quoteChar = '';
+        tagBuf = '';
+      } else {
+        out += ch;
+      }
+      continue;
+    }
+
+    if (quoteChar) {
+      if (ch === quoteChar) quoteChar = '';
+      continue;
+    }
+
+    if (ch === '"' || ch === "'") {
+      quoteChar = ch;
+      continue;
+    }
+
+    if (ch === '>') {
+      inTag = false;
+      const tagName = tagBuf.trim().split(/[\s/]/)[0]?.toLowerCase() || '';
+      if (
+        tagName === 'br' ||
+        tagName === 'p' ||
+        tagName === 'div' ||
+        tagName === 'li' ||
+        tagName === 'h1' ||
+        tagName === 'h2' ||
+        tagName === 'h3' ||
+        tagName === 'h4' ||
+        tagName === 'section' ||
+        tagName === 'article' ||
+        tagName === 'tr'
+      ) {
+        out += '\n';
+      } else {
+        out += ' ';
+      }
+      tagBuf = '';
+    } else if (tagBuf.length < 24) {
+      tagBuf += ch;
+    }
+  }
+
+  return decodeHtmlEntities(out)
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => line.length > 0 && !/^(lihat selengkapnya|show more|show less|lihat lebih sedikit|laporkan|report)$/i.test(line))
+    .join('\n');
+}
+
+async function fetchLinkedInPortraitDataUrl(rawUrl: string): Promise<string | undefined> {
   try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:') return undefined;
+    const host = parsed.hostname.toLowerCase();
+    // Only fetch real profile display photos hosted on media.licdn.com (skip default ghost avatars on static.licdn.com)
+    if (host !== 'media.licdn.com' && !host.endsWith('.media.licdn.com')) {
+      return undefined;
+    }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5500);
-    const resp = await fetch(normalizedUrl, {
+    const timer = setTimeout(() => controller.abort(), 4000);
+    const resp = await fetch(parsed.toString(), {
       method: 'GET',
       redirect: 'follow',
       signal: controller.signal,
       headers: {
-        'User-Agent':
-          'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
-        Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
+        'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+        Accept: 'image/jpeg,image/png,image/webp,image/*;q=0.8',
       },
     });
     clearTimeout(timer);
-    if (!resp.ok) return null;
+    if (!resp.ok) return undefined;
+    const contentType = (resp.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    if (!contentType.startsWith('image/') || contentType.includes('svg')) return undefined;
+    const arrBuf = await resp.arrayBuffer();
+    if (arrBuf.byteLength < 800 || arrBuf.byteLength > 1_500_000) return undefined;
+    return `data:${contentType};base64,${Buffer.from(arrBuf).toString('base64')}`;
+  } catch {
+    return undefined;
+  }
+}
 
-    const html = (await resp.text()).slice(0, 180_000);
-    if (!html || /authwall|sign in to linkedin|join linkedin/i.test(html.slice(0, 3500))) {
-      // Check if JSON-LD Person still exists before giving up
-      if (!/"@type"\s*:\s*"Person"/i.test(html)) {
-        return null;
+interface StructuredExperienceItem {
+  period: string;
+  role: string;
+  organization: string;
+  highlight: string;
+}
+
+interface StructuredWorkItem {
+  title: string;
+  category: string;
+  year: string;
+  role: string;
+  summary: string;
+  outcome: string;
+  linkUrl: string;
+}
+
+interface ParsedPublicLinkedInProfile {
+  dossierText: string;
+  portraitImageUrl?: string;
+  baseline: Omit<LinkedInImportResult, 'portraitImage'>;
+}
+
+const ATTR_SAFE = `(?:[^>"']|"[^"]*"|'[^']*')*`;
+
+function extractLiCardLines(sectionHtml: string): string[][] {
+  const items: string[][] = [];
+  const liRegex = new RegExp(`<li\\b${ATTR_SAFE}>([\\s\\S]*?)<\\/li>`, 'gi');
+  let m: RegExpExecArray | null;
+  while ((m = liRegex.exec(sectionHtml)) !== null) {
+    // Skip nested parent <li> that wrap inner <li> items
+    if (/<li\b/i.test(m[1])) continue;
+    const lines = stripHtmlToCleanLines(m[1])
+      .split('\n')
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0 && l !== '-' && l !== '·');
+    if (lines.length > 0) {
+      items.push(lines);
+    }
+  }
+  return items;
+}
+
+function isDateRangeLine(line: string): boolean {
+  return (
+    /\b(?:19|20)\d{2}\b/.test(line) &&
+    (/(?:-|–|—|saat ini|sekarang|present|now)/i.test(line) ||
+      /^(?:jan|feb|mar|apr|mei|may|jun|jul|agu|aug|sep|okt|oct|nov|des|dec)\b/i.test(line) ||
+      /^\d{4}$/.test(line.trim()))
+  );
+}
+
+function isDurationOnlyLine(line: string): boolean {
+  return /^\d+\s+(?:tahun|thn|bulan|bln|years?|yrs?|months?|mos?)(?:\s+\d+\s+(?:tahun|thn|bulan|bln|years?|yrs?|months?|mos?))?$/i.test(
+    line.trim()
+  );
+}
+
+function isLikelyLocationLine(line: string): boolean {
+  const trimmed = line.trim();
+  if (!trimmed) return false;
+  if (/^(?:area\s+.+|greater\s+.+\s+area|metropolitan\s+.+)$/i.test(trimmed)) return true;
+  if (
+    /,\s*(?:indonesia|jakarta|jakarta raya|singapore|singapura|malaysia|united states|amerika serikat|united kingdom|australia|japan|jepang|germany|jerman|india|canada|washington|california|new york|texas|london)\b/i.test(
+      trimmed
+    ) &&
+    trimmed.length < 85
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function extractFirstByClass(html: string, classFragment: string): string {
+  const re = new RegExp(
+    `<([a-z0-9]+)\\b${ATTR_SAFE}class=["'][^"']*${classFragment}[^"']*["']${ATTR_SAFE}>([\\s\\S]*?)<\\/\\1>`,
+    'i'
+  );
+  const m = re.exec(html);
+  if (!m?.[2]) return '';
+  return stripHtmlToCleanLines(m[2]).replace(/\n+/g, ' ').trim();
+}
+
+function inferRoleFromSummaryForOrg(summary: string, orgName: string): string {
+  if (!summary || !orgName) return '';
+  const escapedOrg = orgName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = new RegExp(
+    `(?:as|sebagai|currently|saat ini)\\s+([A-Za-z][A-Za-z0-9&/\\-\\s]{2,52}?)\\s+(?:of|at|di)\\s+${escapedOrg}\\b`,
+    'i'
+  ).exec(summary);
+  if (!m?.[1]) return '';
+  const rawRole = m[1].replace(/^(?:the|a|an|seorang)\s+/i, '').trim();
+  if (!rawRole || rawRole.length > 56) return '';
+  return rawRole
+    .split(/\s+/)
+    .map((w) => (/^(?:and|of|at|in|the|&|dan|di)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(' ');
+}
+
+function parseExperienceCardsFromHtml(
+  sectionHtml: string,
+  summaryFallback = ''
+): StructuredExperienceItem[] {
+  const results: StructuredExperienceItem[] = [];
+  const seen = new Set<string>();
+  const liRegex = new RegExp(`<li\\b${ATTR_SAFE}>([\\s\\S]*?)<\\/li>`, 'gi');
+  let m: RegExpExecArray | null;
+
+  while ((m = liRegex.exec(sectionHtml)) !== null) {
+    const liHtml = m[1];
+    // Skip nested parent <li> that wrap inner <li> items
+    if (/<li\b/i.test(liHtml)) continue;
+
+    // 1. Prefer LinkedIn's semantic experience card classes
+    let role =
+      extractFirstByClass(liHtml, 'experience-item__title') ||
+      extractFirstByClass(liHtml, 'profile-section-card__title');
+    let organization =
+      extractFirstByClass(liHtml, 'experience-item__subtitle') ||
+      extractFirstByClass(liHtml, 'profile-section-card__subtitle');
+    let period = extractFirstByClass(liHtml, 'date-range');
+    let highlight =
+      extractFirstByClass(liHtml, 'show-more-less-text__text--more') ||
+      extractFirstByClass(liHtml, 'show-more-less-text__text--less') ||
+      extractFirstByClass(liHtml, 'experience-item__description');
+
+    // Clean any duration suffix attached inside date-range (e.g. "2016 - Saat ini 10 tahun")
+    if (period) {
+      period = period.replace(/\s+\d+\s+(?:tahun|thn|bulan|bln|years?|yrs?|months?|mos?).*$/i, '').trim();
+    }
+
+    // 2. Fallback to line-based extraction only when semantic classes are absent
+    if (!role && !organization) {
+      const lines = stripHtmlToCleanLines(liHtml)
+        .split('\n')
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0 && l !== '-' && l !== '·' && !isDurationOnlyLine(l) && !isLikelyLocationLine(l));
+      if (lines.length < 2) continue;
+
+      const dateIdx = lines.findIndex((l) => isDateRangeLine(l));
+      if (dateIdx >= 2) {
+        role = lines[0];
+        organization = lines[1];
+        period = lines[dateIdx];
+        const trailing = lines.slice(dateIdx + 1).filter((l) => l.length > 22 && !isLikelyLocationLine(l));
+        highlight = trailing[0] || '';
+      } else if (dateIdx === 1) {
+        role = lines[0];
+        period = lines[1];
+        organization = lines[2] && lines[2].length < 80 ? lines[2] : '';
+      } else {
+        role = lines[0];
+        organization = lines[1];
       }
     }
 
-    const snippets: string[] = [];
-    const decodeHtml = (s: string) =>
-      s
-        .replace(/&amp;/g, '&')
-        .replace(/&quot;/g, '"')
-        .replace(/&#39;|&apos;/g, "'")
-        .replace(/&lt;/g, '<')
-        .replace(/&gt;/g, '>')
-        .replace(/\s+/g, ' ')
-        .trim();
+    // Never allow location lines to slip into organization or highlight
+    if (isLikelyLocationLine(organization)) organization = '';
+    if (isLikelyLocationLine(highlight)) highlight = '';
 
-    const titleMatch = /<title[^>]*>([^<]+)<\/title>/i.exec(html);
-    if (titleMatch?.[1]) {
-      const cleanedTitle = decodeHtml(titleMatch[1]);
-      if (cleanedTitle && !/^(linkedin|sign in|login|authwall)/i.test(cleanedTitle)) {
-        snippets.push(`Title: ${cleanedTitle}`);
-      }
+    // Handle public LinkedIn cards where title span is blank but company subtitle is present (e.g. Satya Nadella -> Microsoft)
+    if (!role && organization) {
+      role = inferRoleFromSummaryForOrg(summaryFallback, organization) || '';
     }
 
-    const metaRegex =
-      /<meta\s+[^>]*(?:property|name)=["'](og:title|og:description|description)["'][^>]*content=["']([^"']+)["'][^>]*>/gi;
-    let m: RegExpExecArray | null;
-    while ((m = metaRegex.exec(html)) !== null) {
-      const val = decodeHtml(m[2] || '');
-      if (val && val.length > 12 && !/sign in|join linkedin|log in/i.test(val)) {
-        snippets.push(`${m[1]}: ${val}`);
-      }
+    // Skip noise/heading cards or cards with neither role nor organization
+    if ((!role && !organization) || /^(pengalaman|experience|lihat|show)/i.test(role)) continue;
+    if (!role && organization) {
+      role = 'Pimpinan & Praktisi';
     }
 
-    const ldRegex =
-      /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
-    let ld: RegExpExecArray | null;
-    while ((ld = ldRegex.exec(html)) !== null) {
-      const rawJson = (ld[1] || '').trim();
-      if (rawJson.includes('"Person"') || rawJson.includes('"ProfilePage"')) {
-        snippets.push(`Structured Profile JSON-LD:\n${rawJson.slice(0, 8000)}`);
+    const dedupeKey = `${role.toLowerCase()}|${organization.toLowerCase()}`;
+    if (seen.has(dedupeKey)) continue;
+    seen.add(dedupeKey);
+
+    results.push({
+      period: clampString(period, 48) || 'Berpengalaman',
+      role: clampString(role, 100),
+      organization: clampString(organization, 120),
+      highlight:
+        clampString(highlight, 260) ||
+        (organization
+          ? `Menjalankan peran sebagai ${role} di ${organization}.`
+          : `Menjalankan peran profesional sebagai ${role}.`),
+    });
+    if (results.length >= 6) break;
+  }
+
+  return results;
+}
+
+function parseWorksFromHtmlSection(
+  sectionHtml: string,
+  category: string,
+  defaultRole: string
+): StructuredWorkItem[] {
+  const cards = extractLiCardLines(sectionHtml);
+  const items: StructuredWorkItem[] = [];
+  for (const lines of cards) {
+    if (lines.length === 0) continue;
+    const title = lines[0];
+    if (!title || /^(gelar kehormatan|honors|proyek|projects|publikasi|publications|lisensi|certifications|artikel|articles)/i.test(title)) {
+      continue;
+    }
+    const dateLine = lines.find((l, i) => i > 0 && isDateRangeLine(l)) || '';
+    const yearMatch = /\b((?:19|20)\d{2})\b/.exec(dateLine);
+    const issuerOrOrg = lines[1] && lines[1] !== dateLine ? lines[1] : '';
+    const descLine =
+      lines.find((l, i) => i > 0 && l !== dateLine && l !== issuerOrOrg && l.length >= 24) || '';
+
+    items.push({
+      title: clampString(title, 120),
+      category,
+      year: yearMatch?.[1] || '',
+      role: clampString(defaultRole || issuerOrOrg, 80),
+      summary:
+        clampString(descLine, 320) ||
+        (issuerOrOrg
+          ? `${category} dari ${issuerOrOrg}${dateLine ? ` (${dateLine})` : ''}.`
+          : `${category} terpilih yang tercatat pada profil LinkedIn.`),
+      outcome: clampString(issuerOrOrg ? `${issuerOrOrg}${dateLine ? ` · ${dateLine}` : ''}` : dateLine, 160),
+      linkUrl: '',
+    });
+    if (items.length >= 4) break;
+  }
+  return items;
+}
+
+function formatJsonLdPeriod(roleObj: Record<string, unknown> | undefined): string {
+  if (!roleObj) return '';
+  const start = roleObj.startDate ? String(roleObj.startDate).trim() : '';
+  const end = roleObj.endDate ? String(roleObj.endDate).trim() : '';
+  if (start && end) return `${start} – ${end}`;
+  if (start) return `${start} – Sekarang`;
+  return '';
+}
+
+function deriveSkillsAndFocusFromProfile(params: {
+  roleTitle: string;
+  headline: string;
+  summary: string;
+  experiences: StructuredExperienceItem[];
+  educations: string[];
+  awards: string[];
+  languages: string[];
+  works: StructuredWorkItem[];
+}): {
+  skills: string[];
+  focusAreas: Array<{ title: string; description: string }>;
+  collaborationTypes: string[];
+  recommendedTheme: string;
+} {
+  const combined = [
+    params.roleTitle,
+    params.headline,
+    params.summary,
+    ...params.experiences.map((e) => `${e.role} ${e.organization} ${e.highlight}`),
+    ...params.educations,
+    ...params.awards,
+    ...params.works.map((w) => `${w.title} ${w.category}`),
+  ]
+    .join(' ')
+    .toLowerCase();
+
+  const skillCandidates: string[] = [];
+  const addSkill = (s: string) => {
+    const clean = s.trim();
+    if (clean && clean.length >= 2 && clean.length <= 42 && !skillCandidates.some((x) => x.toLowerCase() === clean.toLowerCase())) {
+      skillCandidates.push(clean);
+    }
+  };
+
+  // Domain-matched skills grounded in real keywords appearing in the profile
+  const keywordSkillMap: Array<[RegExp, string[]]> = [
+    [/\b(ceo|founder|co-founder|chairman|director|direktur|vp|head of|leader|executive)\b/i, ['Executive Leadership', 'Business Strategy', 'Corporate Governance', 'Strategic Partnerships']],
+    [/\b(product|ux|ui|design|desain|figma|creative)\b/i, ['Product Strategy', 'UI/UX Design', 'Design Thinking', 'User Research']],
+    [/\b(engineer|developer|software|tech|technology|information technology|it|cloud|ai|data|saas)\b/i, ['Technology Strategy', 'Digital Transformation', 'Software & Product Engineering', 'Data-Driven Decision Making']],
+    [/\b(marketing|brand|growth|sales|business development|commercial|komunikasi|pr)\b/i, ['Brand Positioning', 'Growth Strategy', 'Digital Marketing', 'Business Development']],
+    [/\b(finance|financial|invest|venture|accounting|audit|tax|akuntansi|keuangan)\b/i, ['Financial Strategy', 'Investment & Advisory', 'Risk Management', 'Corporate Finance']],
+    [/\b(consult|konsultan|advisor|mentor|coach|speaker|pembicara|trainer|dosen|lecturer)\b/i, ['Strategic Consulting', 'Public Speaking', 'Mentoring & Coaching', 'Workshop Facilitation']],
+    [/\b(hr|human resource|people|talent|recruit|operations|operasional|project manager|scrum)\b/i, ['People & Culture', 'Operations Management', 'Project Management', 'Organizational Development']],
+    [/\b(legal|hukum|lawyer|advokat|compliance|policy)\b/i, ['Corporate Legal', 'Regulatory Compliance', 'Contract Advisory', 'Public Policy']],
+    [/\b(entrepreneur|startup|tokopedia|ecommerce|e-commerce|marketplace|bisnis|umkm)\b/i, ['Entrepreneurship', 'Digital Ecosystem Building', 'Scaling Startups', 'Stakeholder Management']],
+  ];
+
+  for (const [pattern, mapped] of keywordSkillMap) {
+    if (pattern.test(combined)) {
+      for (const s of mapped) addSkill(s);
+    }
+  }
+
+  for (const edu of params.educations) {
+    const field = edu.split(/[-–·|]/).pop()?.trim();
+    if (field && field.length >= 4 && field.length <= 36 && !/^\d{4}/.test(field)) {
+      addSkill(field);
+    }
+  }
+  for (const lang of params.languages) {
+    if (lang && lang.length <= 28) addSkill(lang);
+  }
+  if (skillCandidates.length < 5) {
+    for (const fallback of [
+      'Strategic Planning',
+      'Problem Solving',
+      'Cross-Functional Collaboration',
+      'Communication & Presentation',
+      'Project Leadership',
+      'Business Advisory',
+    ]) {
+      addSkill(fallback);
+    }
+  }
+
+  const skills = skillCandidates.slice(0, 10);
+
+  const primaryRole = params.roleTitle || params.experiences[0]?.role || 'Profesional & Praktisi';
+  const primaryOrg = params.experiences[0]?.organization || '';
+  const focusAreas: Array<{ title: string; description: string }> = [
+    {
+      title: clampString(skills[0] || 'Konsultasi & Strategi', 80),
+      description: clampString(
+        primaryOrg
+          ? `Berbagi pengalaman praktis sebagai ${primaryRole} (${primaryOrg}) untuk membantu pengambilan keputusan strategis yang terukur.`
+          : `Pendampingan strategis berbasis pengalaman langsung di bidang ${primaryRole}.`,
+        220
+      ),
+    },
+    {
+      title: clampString(skills[1] || 'Kolaborasi & Eksekusi Proyek', 80),
+      description: clampString(
+        `Kolaborasi proyek dan inisiatif pengembangan yang berfokus pada dampak nyata di bidang ${skills.slice(1, 3).join(' & ') || primaryRole}.`,
+        220
+      ),
+    },
+    {
+      title: clampString(
+        params.works.length > 0 ? 'Sharing, Mentoring & Undangan Bicara' : skills[2] || 'Advisory & Mentoring',
+        80
+      ),
+      description: clampString(
+        params.awards.length > 0
+          ? `Terbuka untuk sesi diskusi, mentoring profesional, dan undangan pembicara dengan rekam jejak prestasi termasuk ${params.awards[0]}.`
+          : `Terbuka untuk diskusi profesional, mentoring tim, maupun undangan pembicara seputar ${skills[0] || primaryRole}.`,
+        220
+      ),
+    },
+  ];
+
+  const collaborationTypes = [
+    `Konsultasi ${skills[0] || 'Strategi'}`,
+    'Kolaborasi Proyek & Kemitraan',
+    'Undangan Pembicara & Workshop',
+    'Mentoring & Advisory',
+  ];
+
+  let recommendedTheme = 'stone-atelier';
+  if (/\b(ceo|founder|chairman|director|finance|legal|corporate|executive|leader)\b/i.test(combined)) {
+    recommendedTheme = 'royal-navy-gold';
+  } else if (/\b(engineer|developer|software|tech|ai|data|cloud|saas)\b/i.test(combined)) {
+    recommendedTheme = 'nordic-slate';
+  } else if (/\b(design|creative|art|brand|media|content|fashion)\b/i.test(combined)) {
+    recommendedTheme = 'espresso-warm';
+  }
+
+  return { skills, focusAreas, collaborationTypes, recommendedTheme };
+}
+
+async function fetchPublicLinkedInProfileDossier(
+  normalizedUrl: string
+): Promise<ParsedPublicLinkedInProfile | null> {
+  const userAgents = [
+    'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+    'Twitterbot/1.0',
+  ];
+
+  let html = '';
+  for (const ua of userAgents) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7500);
+      const resp = await fetch(normalizedUrl, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: controller.signal,
+        headers: {
+          'User-Agent': ua,
+          Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7',
+        },
+      });
+      clearTimeout(timer);
+      if (!resp.ok) continue;
+      const body = (await resp.text()).slice(0, 950_000);
+      if (body && body.length > 2000) {
+        html = body;
         break;
       }
+    } catch {
+      // Try next crawler UA
     }
+  }
 
-    const combined = snippets.join('\n').trim();
-    return combined.length >= 45 ? combined : null;
-  } catch {
+  if (!html) return null;
+
+  const hasPersonJsonLd = /"@type"\s*:\s*"Person"/i.test(html);
+  if (!hasPersonJsonLd && /authwall|sign in to linkedin|join linkedin|profil tidak ditemukan|page not found/i.test(html.slice(0, 5000))) {
     return null;
   }
+
+  const sections: string[] = [];
+  let portraitImageUrl: string | undefined;
+  let pageTitle = '';
+  let ogDescription = '';
+  let topHeadline = '';
+  let jsonLdPerson: Record<string, unknown> | null = null;
+  const jsonLdArticles: Array<{ headline: string; datePublished: string; url: string }> = [];
+  const rawHtmlSections = new Map<string, string>();
+
+  // 1. Page Title & OpenGraph metadata
+  const titleMatch = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html);
+  if (titleMatch?.[1]) {
+    const cleanedTitle = decodeHtmlEntities(titleMatch[1]).replace(/\s+/g, ' ').trim();
+    if (cleanedTitle && !/^(linkedin|sign in|login|authwall|profil tidak ditemukan|page not found)/i.test(cleanedTitle)) {
+      pageTitle = cleanedTitle;
+      sections.push(`Page Title: ${cleanedTitle}`);
+    }
+  }
+
+  const metaRegex = new RegExp(
+    `<meta\\s+${ATTR_SAFE}(?:property|name)=["'](og:title|og:description|description|og:image)["']${ATTR_SAFE}content=["']([^"']+)["']${ATTR_SAFE}>`,
+    'gi'
+  );
+  let metaMatch: RegExpExecArray | null;
+  while ((metaMatch = metaRegex.exec(html)) !== null) {
+    const key = (metaMatch[1] || '').toLowerCase();
+    const val = decodeHtmlEntities(metaMatch[2] || '').replace(/\s+/g, ' ').trim();
+    if (!val) continue;
+    if (key === 'og:image' && val.includes('media.licdn.com') && !portraitImageUrl) {
+      portraitImageUrl = val;
+      continue;
+    }
+    if ((key === 'og:description' || key === 'description') && !ogDescription && val.length > 12) {
+      ogDescription = val;
+    }
+    if (val.length > 12 && !/sign in|join linkedin|log in/i.test(val)) {
+      sections.push(`${key}: ${val}`);
+    }
+  }
+
+  // 2. Top-card headline (quote-aware across h2/h3/div/p so Tailwind [&>*] never breaks matching)
+  const topHeadlineMatch = new RegExp(
+    `<(h2|h3|p|div)\\b${ATTR_SAFE}top-card-layout__headline${ATTR_SAFE}>([\\s\\S]*?)<\\/\\1>`,
+    'i'
+  ).exec(html);
+  if (topHeadlineMatch?.[2]) {
+    const hl = stripHtmlToCleanLines(topHeadlineMatch[2]).replace(/\n+/g, ' ').trim();
+    if (hl) {
+      topHeadline = hl;
+      sections.push(`LinkedIn Top Headline: ${hl}`);
+    }
+  }
+
+  // 3. Full JSON-LD @graph extraction (Person + Articles)
+  const ldRegex = /<script[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+  let ldMatch: RegExpExecArray | null;
+  while ((ldMatch = ldRegex.exec(html)) !== null) {
+    const rawJson = (ldMatch[1] || '').trim();
+    if (!rawJson) continue;
+    try {
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      const graph: Array<Record<string, unknown>> = Array.isArray(parsed['@graph'])
+        ? (parsed['@graph'] as Array<Record<string, unknown>>)
+        : [parsed];
+
+      const person = graph.find((node) => node && node['@type'] === 'Person');
+      if (person) {
+        jsonLdPerson = person;
+        const imgObj = person.image as { contentUrl?: string; url?: string } | string | undefined;
+        const candidateImg =
+          typeof imgObj === 'string' ? imgObj : imgObj?.contentUrl || imgObj?.url || '';
+        if (candidateImg && candidateImg.includes('media.licdn.com')) {
+          portraitImageUrl = candidateImg;
+        }
+        sections.push(`Structured JSON-LD Person:\n${JSON.stringify(person).slice(0, 6500)}`);
+      }
+
+      const articles = graph
+        .filter((node) => node && node['@type'] === 'Article' && typeof node.headline === 'string')
+        .slice(0, 6)
+        .map((a) => ({
+          headline: String(a.headline || '').trim(),
+          datePublished: String(a.datePublished || '').trim(),
+          url: String(a.url || '').trim(),
+        }));
+      if (articles.length > 0) {
+        jsonLdArticles.push(...articles);
+        sections.push(`Published LinkedIn Articles (JSON-LD):\n${JSON.stringify(articles)}`);
+      }
+    } catch {
+      // Ignore malformed JSON-LD blocks
+    }
+  }
+
+  // 4. Visible HTML profile sections (quote-aware so Tailwind [&>*]:mb-0 never blocks matching)
+  const targetSections = new Set([
+    'summary',
+    'experience',
+    'educationsdetails',
+    'projects',
+    'certifications',
+    'publications',
+    'honors-and-awards',
+    'volunteering',
+    'languages',
+    'articles',
+    'patents',
+    'courses',
+    'organizations',
+  ]);
+
+  const secRegex = new RegExp(
+    `<section\\b${ATTR_SAFE}data-section=["']([^"']+)["']${ATTR_SAFE}>([\\s\\S]*?)<\\/section>`,
+    'gi'
+  );
+  let secMatch: RegExpExecArray | null;
+  let totalSectionChars = 0;
+
+  while ((secMatch = secRegex.exec(html)) !== null && totalSectionChars < 10000) {
+    const secName = (secMatch[1] || '').trim();
+    const secKey = secName.toLowerCase();
+    if (!targetSections.has(secKey)) continue;
+    rawHtmlSections.set(secKey, secMatch[2] || '');
+    const cleanText = stripHtmlToCleanLines(secMatch[2] || '').slice(0, 2600);
+    if (cleanText.length >= 10) {
+      sections.push(`=== SECTION: ${secName} ===\n${cleanText}`);
+      totalSectionChars += cleanText.length;
+    }
+  }
+
+  const dossierText = sections.join('\n\n').trim();
+  if (dossierText.length < 60) return null;
+
+  // 5. Build deterministic structured baseline directly from JSON-LD + parsed HTML sections
+  const titleName = pageTitle.replace(/\s*\|\s*LinkedIn.*$/i, '').split(/\s+-\s+/)[0]?.trim() || '';
+  const titleOrgOrRole = pageTitle.replace(/\s*\|\s*LinkedIn.*$/i, '').split(/\s+-\s+/).slice(1).join(' · ').trim();
+  const fullName = clampString(jsonLdPerson?.name || titleName, 100);
+
+  const addressObj = jsonLdPerson?.address as { addressLocality?: string; addressCountry?: string } | undefined;
+  const location = clampString(addressObj?.addressLocality || addressObj?.addressCountry || '', 100);
+
+  const rawSummarySection = rawHtmlSections.get('summary')
+    ? stripHtmlToCleanLines(rawHtmlSections.get('summary')!)
+        .replace(/^(?:tentang|about)\s*\n?/i, '')
+        .trim()
+    : '';
+  const personDesc = clampString(jsonLdPerson?.description, 900);
+  const rawSummary = rawSummarySection || personDesc || '';
+
+  // Experiences: prefer rich HTML experience cards, supplement with JSON-LD worksFor & alumniOf (non-school)
+  const experiences = parseExperienceCardsFromHtml(rawHtmlSections.get('experience') || '', rawSummary);
+  const expSeen = new Set(experiences.map((e) => `${e.organization.toLowerCase()}|${e.role.toLowerCase()}`));
+
+  const jobTitles = Array.isArray(jsonLdPerson?.jobTitle)
+    ? (jsonLdPerson.jobTitle as unknown[]).map((j) => clampString(j, 100)).filter(Boolean)
+    : typeof jsonLdPerson?.jobTitle === 'string' && jsonLdPerson.jobTitle.trim()
+      ? [clampString(jsonLdPerson.jobTitle, 100)]
+      : [];
+
+  const worksForList = Array.isArray(jsonLdPerson?.worksFor)
+    ? (jsonLdPerson.worksFor as Array<Record<string, unknown>>)
+    : [];
+  worksForList.forEach((org, idx) => {
+    const orgName = clampString(org?.name, 120);
+    if (!orgName) return;
+    const role =
+      jobTitles[idx] ||
+      jobTitles[0] ||
+      inferRoleFromSummaryForOrg(rawSummary, orgName) ||
+      'Pimpinan & Praktisi';
+    const key = `${orgName.toLowerCase()}|${role.toLowerCase()}`;
+    if (expSeen.has(key) || experiences.some((e) => e.organization.toLowerCase() === orgName.toLowerCase())) return;
+    expSeen.add(key);
+    const period = formatJsonLdPeriod(org.member as Record<string, unknown> | undefined) || 'Saat ini';
+    experiences.push({
+      period,
+      role,
+      organization: orgName,
+      highlight: `Menjalankan peran strategis sebagai ${role} di ${orgName}.`,
+    });
+  });
+
+  const alumniList = Array.isArray(jsonLdPerson?.alumniOf)
+    ? (jsonLdPerson.alumniOf as Array<Record<string, unknown>>)
+    : [];
+  const educations: string[] = [];
+  for (const item of alumniList) {
+    const name = clampString(item?.name, 120);
+    if (!name) continue;
+    const type = String(item['@type'] || '');
+    if (type === 'EducationalOrganization') {
+      const period = formatJsonLdPeriod(item.member as Record<string, unknown> | undefined);
+      educations.push(period ? `${name} (${period})` : name);
+    } else if (
+      experiences.length < 6 &&
+      !experiences.some((e) => e.organization.toLowerCase() === name.toLowerCase())
+    ) {
+      const period = formatJsonLdPeriod(item.member as Record<string, unknown> | undefined) || 'Pengalaman Karier';
+      experiences.push({
+        period,
+        role: 'Peran Profesional & Kepemimpinan',
+        organization: name,
+        highlight: `Berkontribusi dalam pengembangan dan operasional organisasi di ${name}.`,
+      });
+    }
+  }
+
+  // Also grab education lines from HTML if present
+  if (rawHtmlSections.has('educationsdetails')) {
+    const eduCards = extractLiCardLines(rawHtmlSections.get('educationsdetails')!);
+    for (const card of eduCards.slice(0, 3)) {
+      const joined = card.filter((l) => !/^(pendidikan|education)/i.test(l)).slice(0, 3).join(' — ');
+      if (joined && !educations.some((e) => e.toLowerCase().includes(card[0].toLowerCase()))) {
+        educations.push(joined);
+      }
+    }
+  }
+
+  const roleTitle = clampString(
+    topHeadline ||
+      (experiences[0]
+        ? `${experiences[0].role}${experiences[0].organization ? ` · ${experiences[0].organization}` : ''}`
+        : '') ||
+      jobTitles[0] ||
+      titleOrgOrRole ||
+      'Profesional & Praktisi',
+    140
+  );
+
+  // Works: combine Projects, LinkedIn Articles, Publications, Honors & Awards, Certifications
+  const works: StructuredWorkItem[] = [];
+  if (rawHtmlSections.has('projects')) {
+    works.push(...parseWorksFromHtmlSection(rawHtmlSections.get('projects')!, 'Proyek', roleTitle));
+  }
+  for (const art of jsonLdArticles) {
+    if (works.length >= 6) break;
+    const yearMatch = /\b((?:19|20)\d{2})\b/.exec(art.datePublished);
+    works.push({
+      title: clampString(art.headline, 120),
+      category: 'Artikel LinkedIn',
+      year: yearMatch?.[1] || '',
+      role: 'Penulis',
+      summary: `Artikel pemikiran dan wawasan profesional yang dipublikasikan oleh ${fullName || 'penulis'} di LinkedIn.`,
+      outcome: 'Publikasi LinkedIn',
+      linkUrl: clampString(art.url, 240),
+    });
+  }
+  if (rawHtmlSections.has('publications') && works.length < 6) {
+    works.push(...parseWorksFromHtmlSection(rawHtmlSections.get('publications')!, 'Publikasi', roleTitle));
+  }
+  if (rawHtmlSections.has('honors-and-awards') && works.length < 6) {
+    works.push(...parseWorksFromHtmlSection(rawHtmlSections.get('honors-and-awards')!, 'Penghargaan', roleTitle));
+  }
+  if (rawHtmlSections.has('certifications') && works.length < 6) {
+    works.push(...parseWorksFromHtmlSection(rawHtmlSections.get('certifications')!, 'Sertifikasi', roleTitle));
+  }
+
+  const awards = Array.isArray(jsonLdPerson?.awards)
+    ? (jsonLdPerson.awards as unknown[]).map((a) => clampString(a, 120)).filter(Boolean)
+    : [];
+  if (works.length === 0 && awards.length > 0) {
+    for (const aw of awards.slice(0, 4)) {
+      works.push({
+        title: aw,
+        category: 'Penghargaan',
+        year: '',
+        role: fullName || roleTitle,
+        summary: `Penghargaan dan pengakuan profesional atas kontribusi serta rekam jejak karya ${fullName || ''}.`.trim(),
+        outcome: 'Pengakuan Profesional',
+        linkUrl: normalizedUrl,
+      });
+    }
+  }
+
+  const languages = Array.isArray(jsonLdPerson?.knowsLanguage)
+    ? (jsonLdPerson.knowsLanguage as unknown[])
+        .map((l) => (typeof l === 'string' ? l : (l as { name?: string })?.name || ''))
+        .map((l) => clampString(l, 40))
+        .filter(Boolean)
+    : [];
+
+  const derived = deriveSkillsAndFocusFromProfile({
+    roleTitle,
+    headline: topHeadline || rawSummary,
+    summary: rawSummary,
+    experiences,
+    educations,
+    awards,
+    languages,
+    works,
+  });
+
+  const orgNames = Array.from(
+    new Set(experiences.map((e) => e.organization).filter(Boolean))
+  ).slice(0, 3);
+
+  const headline = clampString(
+    topHeadline && topHeadline.length >= 24
+      ? topHeadline
+      : orgNames.length > 0
+        ? `Membangun dampak nyata melalui kepemimpinan dan kolaborasi profesional bersama ${orgNames.join(', ')}.`
+        : `${roleTitle} yang berfokus pada solusi strategis, kualitas eksekusi, dan kolaborasi berdampak.`,
+    220
+  );
+
+  const bioParts: string[] = [];
+  if (rawSummary && rawSummary.length >= 30 && !rawSummary.endsWith('…')) {
+    bioParts.push(rawSummary);
+  } else {
+    if (rawSummary && rawSummary.length >= 20) {
+      bioParts.push(rawSummary.replace(/…+$/, '.'));
+    }
+    if (orgNames.length > 0) {
+      bioParts.push(
+        `${fullName || 'Profesional ini'} berkarya sebagai ${roleTitle} dengan rekam jejak pengalaman bersama ${orgNames.join(', ')}.`
+      );
+    } else if (fullName) {
+      bioParts.push(`${fullName} adalah ${roleTitle}${location ? ` berbasis di ${location}` : ''}.`);
+    }
+  }
+  if (educations.length > 0) {
+    bioParts.push(`Latar belakang pendidikan mencakup ${educations.slice(0, 2).join(' dan ')}.`);
+  }
+  if (awards.length > 0) {
+    bioParts.push(`Berbagai apresiasi profesional yang pernah diraih antara lain ${awards.slice(0, 3).join(', ')}.`);
+  }
+
+  const bio = clampString(bioParts.join(' '), 1100) || ogDescription;
+
+  const baseline: Omit<LinkedInImportResult, 'portraitImage'> = {
+    linkedinUrl: normalizedUrl,
+    foundPublicData: Boolean(fullName && (roleTitle || bio || experiences.length > 0 || works.length > 0)),
+    fullName,
+    roleTitle,
+    location,
+    availability: 'Terbuka untuk kolaborasi, konsultasi & proyek strategis',
+    headline,
+    bio,
+    ctaLabel: 'Diskusi Kolaborasi via WhatsApp',
+    email: '',
+    instagramHandle: '',
+    portfolioUrl: '',
+    whatsappNumber: '',
+    whatsappGreeting: `Halo ${fullName || 'Kak'}, saya melihat profil Anda (${roleTitle}) dan ingin berdiskusi mengenai peluang kolaborasi.`,
+    collaborationTypes: derived.collaborationTypes,
+    recommendedTheme: derived.recommendedTheme,
+    focusAreas: derived.focusAreas,
+    skills: derived.skills,
+    works: works.slice(0, 6),
+    experiences: experiences.slice(0, 6),
+    extractionSummary: `Seluruh kurasi data profil LinkedIn ${fullName || 'Anda'} berhasil diintegrasikan ke kuesioner (${experiences.length} riwayat karier, ${works.length} karya/pencapaian, ${derived.skills.length} keahlian, dan 3 fokus layanan).`,
+    sourceLinks: [{ title: `Profil LinkedIn (${fullName || 'Publik'})`, uri: normalizedUrl }],
+  };
+
+  return { dossierText: dossierText.slice(0, 16000), portraitImageUrl, baseline };
+}
+
+function mergeAiCuratedWithBaseline(
+  aiResult: LinkedInImportResult,
+  baseline: Omit<LinkedInImportResult, 'portraitImage'>,
+  portraitImage?: string
+): LinkedInImportResult {
+  const experiences =
+    aiResult.experiences.length >= baseline.experiences.length && aiResult.experiences.length > 0
+      ? aiResult.experiences
+      : baseline.experiences.length > 0
+        ? baseline.experiences
+        : aiResult.experiences;
+
+  const works =
+    aiResult.works.length >= baseline.works.length && aiResult.works.length > 0
+      ? aiResult.works
+      : baseline.works.length > 0
+        ? baseline.works
+        : aiResult.works;
+
+  const skills = aiResult.skills.length >= 4 ? aiResult.skills : baseline.skills;
+  const focusAreas = aiResult.focusAreas.length >= 2 ? aiResult.focusAreas : baseline.focusAreas;
+  const collaborationTypes =
+    aiResult.collaborationTypes.length >= 2 ? aiResult.collaborationTypes : baseline.collaborationTypes;
+
+  return {
+    ...baseline,
+    ...aiResult,
+    foundPublicData: aiResult.foundPublicData || baseline.foundPublicData,
+    fullName: aiResult.fullName || baseline.fullName,
+    roleTitle: aiResult.roleTitle || baseline.roleTitle,
+    location: aiResult.location || baseline.location,
+    availability: aiResult.availability || baseline.availability,
+    headline: aiResult.headline || baseline.headline,
+    bio: aiResult.bio && aiResult.bio.length >= 40 ? aiResult.bio : baseline.bio,
+    ctaLabel: aiResult.ctaLabel || baseline.ctaLabel,
+    whatsappGreeting: aiResult.whatsappGreeting || baseline.whatsappGreeting,
+    collaborationTypes,
+    recommendedTheme: aiResult.recommendedTheme || baseline.recommendedTheme,
+    focusAreas,
+    skills,
+    works,
+    experiences,
+    ...(portraitImage ? { portraitImage } : {}),
+    sourceLinks: aiResult.sourceLinks.length > 0 ? aiResult.sourceLinks : baseline.sourceLinks,
+  };
+}
+
+function buildDeterministicFromPastedLinkedIn(
+  pastedText: string,
+  normalizedUrl: string,
+  readableSlugName: string
+): LinkedInImportResult {
+  const lines = pastedText
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  const sectionBuckets = new Map<string, string[]>();
+  const headerLines: string[] = [];
+  let activeSection: string | null = null;
+
+  const detectSectionHeader = (line: string): string | null => {
+    const norm = line.toLowerCase().replace(/[:\-–—]+$/, '').trim();
+    if (/^(?:about|tentang|ringkasan|summary)$/.test(norm)) return 'about';
+    if (/^(?:experience|pengalaman|pengalaman kerja|work experience)$/.test(norm)) return 'experience';
+    if (/^(?:skills?|keahlian|kompetensi|top skills)$/.test(norm)) return 'skills';
+    if (/^(?:projects?|proyek|portfolio|portofolio|karya|publications?|publikasi|honors|awards|penghargaan|certifications?|sertifikasi)$/.test(norm)) {
+      return 'works';
+    }
+    if (/^(?:education|pendidikan)$/.test(norm)) return 'education';
+    return null;
+  };
+
+  for (const line of lines) {
+    const header = detectSectionHeader(line);
+    if (header) {
+      activeSection = header;
+      if (!sectionBuckets.has(header)) sectionBuckets.set(header, []);
+      continue;
+    }
+    if (activeSection) {
+      sectionBuckets.get(activeSection)!.push(line);
+    } else {
+      headerLines.push(line);
+    }
+  }
+
+  const firstLine = headerLines[0] || lines[0] || readableSlugName;
+  const dashSplit = firstLine.split(/\s+[-–—|]\s+/);
+  const fullName = clampString(dashSplit[0] || readableSlugName, 100);
+  const locationLine = headerLines.find((l, i) => i > 0 && isLikelyLocationLine(l)) || '';
+  const roleCandidate =
+    dashSplit.slice(1).join(' · ') ||
+    headerLines.find((l, i) => i > 0 && l !== locationLine) ||
+    'Profesional & Praktisi';
+  const roleTitle = clampString(roleCandidate, 140);
+
+  // Parse experiences from Experience bucket
+  const experiences: StructuredExperienceItem[] = [];
+  const expLines = sectionBuckets.get('experience') || [];
+  let idx = 0;
+  while (idx < expLines.length && experiences.length < 6) {
+    const dateOffset = expLines.slice(idx, idx + 4).findIndex((l) => isDateRangeLine(l));
+    if (dateOffset >= 1) {
+      const role = expLines[idx];
+      const organization = dateOffset >= 2 ? expLines[idx + 1] : '';
+      const period = expLines[idx + dateOffset];
+      let nextIdx = idx + dateOffset + 1;
+      let highlight = '';
+      if (
+        nextIdx < expLines.length &&
+        !isDateRangeLine(expLines[nextIdx]) &&
+        (expLines[nextIdx].length > 35 || /[.!]/.test(expLines[nextIdx]))
+      ) {
+        highlight = expLines[nextIdx];
+        nextIdx += 1;
+      }
+      experiences.push({
+        period: clampString(period, 48),
+        role: clampString(role, 100),
+        organization: clampString(organization, 120),
+        highlight:
+          clampString(highlight, 260) ||
+          (organization
+            ? `Menjalankan peran sebagai ${role} di ${organization}.`
+            : `Menjalankan peran profesional sebagai ${role}.`),
+      });
+      idx = nextIdx;
+    } else {
+      idx += 1;
+    }
+  }
+
+  // Parse works from Projects/Awards bucket
+  const works: StructuredWorkItem[] = [];
+  const workLines = sectionBuckets.get('works') || [];
+  for (let i = 0; i < workLines.length && works.length < 6; i += 2) {
+    const title = workLines[i];
+    const desc = workLines[i + 1] || '';
+    if (!title) continue;
+    works.push({
+      title: clampString(title, 120),
+      category: 'Proyek & Karya',
+      year: (/\b((?:19|20)\d{2})\b/.exec(desc || title)?.[1]) || '',
+      role: clampString(roleTitle, 80),
+      summary: clampString(desc || `Inisiatif dan karya terpilih oleh ${fullName}.`, 320),
+      outcome: 'Portofolio LinkedIn',
+      linkUrl: '',
+    });
+  }
+
+  const emailMatch = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/.exec(pastedText);
+  const inlineSkillsLine = lines.find((l) => /^(?:skills?|keahlian|kompetensi)\s*[:\-]/i.test(l));
+  const rawSkillTokens = [
+    ...(inlineSkillsLine
+      ? inlineSkillsLine.replace(/^(?:skills?|keahlian|kompetensi)\s*[:\-]\s*/i, '').split(/[,;|•·]/)
+      : []),
+    ...(sectionBuckets.get('skills') || []).flatMap((l) => l.split(/[,;|•·]/)),
+  ]
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2 && s.length <= 42);
+  const parsedSkills = Array.from(new Set(rawSkillTokens));
+
+  const aboutText = (sectionBuckets.get('about') || []).join(' ').trim();
+  const bio = clampString(aboutText || pastedText.replace(/\s+/g, ' '), 900);
+  const educations = sectionBuckets.get('education') || [];
+
+  const derived = deriveSkillsAndFocusFromProfile({
+    roleTitle,
+    headline: firstLine,
+    summary: bio,
+    experiences,
+    educations,
+    awards: [],
+    languages: [],
+    works,
+  });
+
+  const skills = parsedSkills.length >= 3 ? parsedSkills.slice(0, 12) : derived.skills;
+  const focusAreas =
+    parsedSkills.length >= 3
+      ? [
+          {
+            title: clampString(skills[0], 80),
+            description: clampString(
+              `Pendampingan dan eksekusi strategis di bidang ${skills[0]} berbasis pengalaman sebagai ${roleTitle}.`,
+              220
+            ),
+          },
+          {
+            title: clampString(skills[1], 80),
+            description: clampString(
+              `Kolaborasi proyek dan pengembangan sistem untuk ${skills.slice(1, 3).join(' & ')} yang terukur dan berdampak.`,
+              220
+            ),
+          },
+          {
+            title: clampString(skills[2], 80),
+            description: clampString(
+              `Konsultasi, mentoring tim, serta sesi berbagi praktik terbaik seputar ${skills.slice(2, 4).join(' & ')}.`,
+              220
+            ),
+          },
+        ]
+      : derived.focusAreas;
+  const collaborationTypes =
+    parsedSkills.length >= 2
+      ? [
+          `Konsultasi ${skills[0]}`,
+          `Proyek ${skills[1]}`,
+          'Kolaborasi & Kemitraan',
+          'Mentoring & Workshop',
+        ]
+      : derived.collaborationTypes;
+
+  return {
+    linkedinUrl: normalizedUrl,
+    foundPublicData: true,
+    fullName,
+    roleTitle,
+    location: clampString(locationLine, 100),
+    availability: 'Terbuka untuk kolaborasi, konsultasi & proyek strategis',
+    headline: `${roleTitle} yang berfokus pada hasil nyata dan kolaborasi profesional.`,
+    bio,
+    ctaLabel: 'Diskusi Kolaborasi via WhatsApp',
+    email: emailMatch?.[0] || '',
+    instagramHandle: '',
+    portfolioUrl: '',
+    whatsappNumber: '',
+    whatsappGreeting: `Halo ${fullName}, saya mengunjungi halaman profil Anda (${roleTitle}) dan tertarik untuk berdiskusi mengenai peluang kolaborasi.`,
+    collaborationTypes,
+    recommendedTheme: derived.recommendedTheme,
+    focusAreas,
+    skills,
+    works,
+    experiences,
+    extractionSummary: `Seluruh kurasi data profil LinkedIn ${fullName} berhasil diintegrasikan ke kuesioner (${experiences.length} riwayat karier, ${works.length} karya, ${skills.length} keahlian, dan 3 fokus layanan).`,
+    sourceLinks: [{ title: `Profil LinkedIn (${fullName})`, uri: normalizedUrl }],
+  };
 }
 
 export async function importLinkedInProfileWithGemini(
@@ -2276,20 +3366,30 @@ export async function importLinkedInProfileWithGemini(
   const { normalizedUrl, profileSlug, readableSlugName } = validateAndNormalizeLinkedInUrl(rawUrl);
   const pastedText = clampString(rawProfileText, 12000);
 
+  const curationGuidelines = [
+    'TUGAS KURASI LENGKAP UNTUK KUESIONER PERSONAL BRANDING (ISI SEMUA FIELD SECARA LENGKAP & AKURAT):',
+    '1. Identitas Utama: ekstrak fullName, roleTitle (jabatan/peran profesional utama yang ringkas & kuat), location (kota/negara), availability (status ketersediaan kolaborasi yang profesional sesuai profil).',
+    '2. Headline & Bio: buat headline 1 kalimat dampak personal branding yang tajam, dan bio profesional 3–4 kalimat dalam Bahasa Indonesia yang elegan, natural, dan sepenuhnya berdasar fakta profil.',
+    '3. Keahlian Inti (skills): WAJIB isi 6–12 keterampilan inti yang relevan dan nyata berdasar jabatan, pengalaman kerja, pendidikan, sertifikasi, proyek, atau artikel pada data profil.',
+    '4. Tiga Fokus Layanan / Kolaborasi (focusAreas): WAJIB kurasi tepat 3 fokus layanan/keahlian utama (masing-masing title & description 1 kalimat) yang mencerminkan nilai jual profesional dari profil tersebut.',
+    '5. Riwayat Karier & Pengalaman (experiences): ekstrak SELURUH posisi kerja/organisasi/peran nyata yang ditemukan (maks. 6, urut terbaru ke terlama), lengkap dengan period, role, organization, dan 1 kalimat highlight pencapaian/tanggung jawab nyata. Jangan mengarang perusahaan yang tidak ada di data.',
+    '6. Karya, Artikel & Pencapaian Terpilih (works): ekstrak 2–6 karya/proyek/artikel LinkedIn/publikasi/penghargaan (honors & awards) atau inisiatif nyata yang tercantum di data profil (sertakan category, year, role, summary, outcome, dan linkUrl jika ada).',
+    '7. Integrasi WhatsApp & Jejaring: isi ctaLabel singkat (mis. "Diskusi Kolaborasi"), whatsappGreeting (sapaan pembuka chat WA yang menyebut nama & bidang profil), collaborationTypes (3–5 topik kolaborasi yang relevan dengan keahlian profil), serta email/instagramHandle/portfolioUrl/whatsappNumber jika benar-benar tercantum.',
+    '8. recommendedTheme: pilih 1 tema paling cocok dari: stone-atelier, botanical-craft, espresso-warm, midnight-boutique, ocean-corporate, terracotta-studio, royal-navy-gold, nordic-slate, rose-editorial, forest-obsidian.',
+    '9. ATURAN ANTI-HALUSINASI: Semua perusahaan, jabatan, periode, pendidikan, penghargaan, dan artikel/proyek WAJIB bersumber dari data yang diberikan — jangan mengarang nama perusahaan, kontak, atau proyek fiktif.',
+  ];
+
   // Path 1: User provided pasted LinkedIn profile text alongside their LinkedIn URL (works even for private accounts)
   if (pastedText.length >= 20) {
     const prompt = [
-      'Anda adalah spesialis Personal Branding Indonesia. Susun data website Personal Branding yang elegan, profesional, dan siap pakai dari teks profil LinkedIn pengguna di bawah ini.',
+      'Anda adalah spesialis kurasi Personal Branding Indonesia. Susun data lengkap untuk mengisi seluruh kuesioner website Personal Branding dari teks profil LinkedIn pengguna di bawah ini.',
       `Link LinkedIn resmi pengguna: ${normalizedUrl}`,
       '',
       'Teks profil LinkedIn yang ditempel pengguna:',
       pastedText,
       '',
-      'Aturan ekstraksi:',
-      '- Ekstrak nama lengkap, peran/jabatan utama (roleTitle), domisili (location), headline personal branding yang kuat, bio profesional (2-4 kalimat Bahasa Indonesia yang meyakinkan), 3 fokus layanan/keahlian (focusAreas), hingga 12 keterampilan (skills), riwayat pengalaman karier (experiences — pisahkan setiap perusahaan/jabatan beserta periodenya jika disebutkan!), dan proyek/karya pilihan (works) jika disebutkan.',
-      '- Hanya gunakan fakta yang benar-benar ada di teks pengguna. Jangan mengarang perusahaan, proyek, atau kontak yang tidak ada.',
+      ...curationGuidelines,
       '- Set foundPublicData = true.',
-      '- Untuk recommendedTheme pilih salah satu: stone-atelier, botanical-craft, espresso-warm, midnight-boutique, ocean-corporate, terracotta-studio, royal-navy-gold, nordic-slate, rose-editorial, forest-obsidian.',
       '- Kembalikan JSON sesuai skema.',
     ].join('\n');
 
@@ -2298,44 +3398,59 @@ export async function importLinkedInProfileWithGemini(
         prompt,
         LINKEDIN_STRUCTURED_SCHEMA
       );
-      return sanitizeLinkedInResult(parsed, normalizedUrl, []);
-    } catch (err) {
-      throw mapGeminiServerError(err, 'copy');
+      return sanitizeLinkedInResult(parsed, normalizedUrl, [
+        { title: `Profil LinkedIn (${profileSlug})`, uri: normalizedUrl },
+      ]);
+    } catch {
+      return buildDeterministicFromPastedLinkedIn(pastedText, normalizedUrl, readableSlugName);
     }
   }
 
-  // Path 2A: Attempt direct public metadata fetch from the LinkedIn profile page
-  const publicMetadata = await fetchPublicLinkedInMetadata(normalizedUrl);
-  if (publicMetadata) {
+  // Path 2A: Fetch full public LinkedIn profile HTML (JSON-LD Person + Articles + HTML sections + Portrait photo)
+  const publicProfile = await fetchPublicLinkedInProfileDossier(normalizedUrl);
+  if (publicProfile) {
+    const portraitPromise = publicProfile.portraitImageUrl
+      ? fetchLinkedInPortraitDataUrl(publicProfile.portraitImageUrl)
+      : Promise.resolve(undefined);
+
     const metaPrompt = [
-      'Anda adalah spesialis Personal Branding Indonesia. Susun data website Personal Branding dari metadata publik halaman LinkedIn berikut.',
+      'Anda adalah spesialis kurasi Personal Branding Indonesia. Susun kurasi data lengkap untuk mengisi seluruh kuesioner website Personal Branding dari dossier profil publik LinkedIn berikut.',
       `Link LinkedIn resmi pengguna: ${normalizedUrl}`,
       '',
-      'Metadata publik profil LinkedIn:',
-      publicMetadata,
+      'Dossier data publik profil LinkedIn:',
+      publicProfile.dossierText,
       '',
-      'ATURAN KETAT (ANTI-HALUSINASI):',
-      '- Gunakan HANYA fakta yang benar-benar muncul pada metadata publik di atas.',
-      '- Jangan mengarang perusahaan, jabatan, kontak, atau proyek yang tidak tercantum.',
-      '- Susun headline, bio profesional Bahasa Indonesia (2-3 kalimat), 3 fokus layanan berdasarkan keahlian/jabatan yang tercantum, skills, experiences, dan works (kosongkan array jika tidak disebutkan).',
-      '- Set foundPublicData = true jika ada data profil nyata (minimal jabatan/bio/pengalaman).',
-      '- Untuk recommendedTheme pilih salah satu: stone-atelier, botanical-craft, espresso-warm, midnight-boutique, ocean-corporate, terracotta-studio, royal-navy-gold, nordic-slate, rose-editorial, forest-obsidian.',
+      ...curationGuidelines,
+      '- Set foundPublicData = true karena data profil publik ditemukan.',
       '- Kembalikan JSON sesuai skema.',
     ].join('\n');
 
-    try {
-      const parsed = await generateStructuredJsonWithFallback<Record<string, unknown>>(
+    const [aiAttempt, portraitDataUrl] = await Promise.all([
+      generateStructuredJsonWithFallback<Record<string, unknown>>(
         metaPrompt,
         LINKEDIN_STRUCTURED_SCHEMA
+      ).catch(() => null),
+      portraitPromise,
+    ]);
+
+    if (aiAttempt) {
+      const sanitizedAi = sanitizeLinkedInResult(
+        aiAttempt,
+        normalizedUrl,
+        [{ title: `Profil LinkedIn (${profileSlug})`, uri: normalizedUrl }],
+        portraitDataUrl
       );
-      const sanitized = sanitizeLinkedInResult(parsed, normalizedUrl, [
-        { title: `Profil LinkedIn (${profileSlug})`, uri: normalizedUrl },
-      ]);
-      if (sanitized.foundPublicData) {
-        return sanitized;
+      if (sanitizedAi.foundPublicData || publicProfile.baseline.foundPublicData) {
+        return mergeAiCuratedWithBaseline(sanitizedAi, publicProfile.baseline, portraitDataUrl);
       }
-    } catch {
-      // Fall through to Google Search grounding below
+    }
+
+    // Even if Gemini is momentarily busy/rate-limited, return the complete deterministic curation extracted from LinkedIn!
+    if (publicProfile.baseline.foundPublicData) {
+      return {
+        ...publicProfile.baseline,
+        ...(portraitDataUrl ? { portraitImage: portraitDataUrl } : {}),
+      };
     }
   }
 
@@ -2344,13 +3459,10 @@ export async function importLinkedInProfileWithGemini(
   const searchPrompt = [
     `Cari informasi publik profil LinkedIn berikut menggunakan Google Search: ${normalizedUrl}`,
     `Slug profil: "${profileSlug}" (perkiraan nama dari URL: "${readableSlugName}").`,
-    `Lakukan pencarian untuk site:linkedin.com/in/${profileSlug} dan informasi profesional terkait profil ini.`,
+    `Lakukan pencarian untuk site:linkedin.com/in/${profileSlug} dan rekam jejak profesional publik orang tersebut.`,
     '',
-    'ATURAN KETAT (ANTI-HALUSINASI):',
-    '- Gunakan HANYA informasi nyata yang benar-benar ditemukan dari hasil pencarian publik profil LinkedIn ini.',
-    '- JANGAN mengarang jabatan, nama perusahaan, pengalaman kerja, atau portofolio jika profil tersebut privat, tidak terindeks, atau datanya tidak ditemukan.',
-    '- Jika profil publik ditemukan, susun bio, headline, 3 fokus keahlian, daftar skills, pengalaman karier (experiences), dan karya/proyek (works) dalam Bahasa Indonesia yang rapi dan profesional untuk website Personal Branding.',
-    '- Jika profil privat atau informasi publik tidak ditemukan, set "foundPublicData": false, isi "fullName" dengan perkiraan nama bersih dari URL saja jika masuk akal (atau ""), biarkan pengalaman/karya kosong, dan jelaskan secara sopan di "extractionSummary" bahwa profil LinkedIn belum terbuka penuh di pencarian publik sehingga pengguna bisa menempel teks profil LinkedIn atau unggah PDF dari LinkedIn.',
+    ...curationGuidelines,
+    '- Jika profil privat atau informasi publik nyata tidak ditemukan sama sekali, set "foundPublicData": false, isi "fullName" dengan perkiraan nama bersih dari URL saja, kosongkan experiences/works/skills, dan jelaskan secara sopan di "extractionSummary" agar pengguna menempel ringkasan profil LinkedIn atau unggah PDF ekspor LinkedIn.',
     '',
     'Kembalikan HANYA SATU objek JSON valid (tanpa teks tambahan, tanpa markdown fence) dengan field persis:',
     '{',
@@ -2358,44 +3470,40 @@ export async function importLinkedInProfileWithGemini(
     '  "fullName": "Nama lengkap dari profil LinkedIn",',
     '  "roleTitle": "Jabatan / peran profesional utama",',
     '  "location": "Kota / Negara domisili",',
-    '  "availability": "Status ketersediaan kolaborasi/konsultasi (mis. Terbuka untuk kolaborasi & konsultasi)",',
+    '  "availability": "Status ketersediaan kolaborasi/konsultasi",',
     '  "headline": "Kalimat pembuka personal branding 1 kalimat yang kuat",',
-    '  "bio": "Ringkasan profesional 2-4 kalimat Bahasa Indonesia",',
+    '  "bio": "Ringkasan profesional 3-4 kalimat Bahasa Indonesia",',
     '  "ctaLabel": "Label tombol WhatsApp singkat (mis. Diskusi Kolaborasi)",',
     '  "email": "Email publik jika tercantum, atau kosong",',
     '  "instagramHandle": "Handle Instagram jika ada, atau kosong",',
     '  "portfolioUrl": "Website/portofolio lain jika tercantum, atau kosong",',
     '  "whatsappNumber": "Nomor telepon/WA jika tercantum, atau kosong",',
+    '  "whatsappGreeting": "Pesan pembuka chat WhatsApp profesional yang menyebut nama profil",',
+    '  "collaborationTypes": ["Topik kolaborasi 1", "Topik kolaborasi 2", "Topik kolaborasi 3"],',
     '  "recommendedTheme": "stone-atelier | botanical-craft | espresso-warm | midnight-boutique | ocean-corporate | terracotta-studio | royal-navy-gold | nordic-slate | rose-editorial | forest-obsidian",',
     '  "focusAreas": [{"title": "...", "description": "..."}],',
     '  "skills": ["Keahlian 1", "Keahlian 2"],',
     '  "works": [{"title": "...", "category": "...", "year": "...", "role": "...", "summary": "...", "outcome": "...", "linkUrl": ""}],',
     '  "experiences": [{"period": "...", "role": "...", "organization": "...", "highlight": "..."}],',
-    '  "extractionSummary": "Ringkasan singkat Bahasa Indonesia tentang data yang berhasil diambil dari LinkedIn."',
+    '  "extractionSummary": "Ringkasan singkat Bahasa Indonesia tentang data yang berhasil dikurasi dari LinkedIn."',
     '}',
   ].join('\n');
 
-  const searchModels: Array<{ model: string; thinkingLevel?: ThinkingLevel }> = [
-    { model: 'gemini-3.1-flash-lite', thinkingLevel: ThinkingLevel.MINIMAL },
-    { model: 'gemini-4-hydrogen', thinkingLevel: ThinkingLevel.LOW },
-  ];
+  const searchModels = ['gemini-3.1-flash-lite', 'gemini-4-hydrogen'];
 
   let response: Awaited<ReturnType<typeof ai.models.generateContent>> | null = null;
   let lastSearchErr: unknown = null;
 
-  for (const candidate of searchModels) {
-    if (isModelInCooldown(candidate.model)) continue;
+  for (const model of searchModels) {
+    if (isModelInCooldown(model)) continue;
     try {
       response = await callWithTransientRetry(
         () =>
           ai.models.generateContent({
-            model: candidate.model,
+            model,
             contents: searchPrompt,
             config: {
               tools: [{ googleSearch: {} }],
-              ...(candidate.thinkingLevel
-                ? { thinkingConfig: { thinkingLevel: candidate.thinkingLevel } }
-                : {}),
             },
           }),
         1
@@ -2403,19 +3511,18 @@ export async function importLinkedInProfileWithGemini(
       break;
     } catch (err) {
       lastSearchErr = err;
-      markModelCooldown(candidate.model, err);
+      markModelCooldown(model, err);
     }
   }
 
   if (!response) {
     console.warn('LinkedIn Google Search fallback triggered:', lastSearchErr);
-    // Graceful fallback: save the verified LinkedIn URL & readable name, and prompt user to paste profile text or upload LinkedIn PDF
     return sanitizeLinkedInResult(
       {
         foundPublicData: false,
         fullName: readableSlugName,
         extractionSummary:
-          'Link LinkedIn Anda sudah tersimpan. Karena akses pencarian publik LinkedIn sedang dibatasi, tempel ringkasan profil (About, Experience, Skills) di kolom di bawah atau unggah file PDF hasil "Save to PDF" dari LinkedIn agar seluruh data otomatis terisi.',
+          'Link LinkedIn Anda sudah tersimpan. Karena profil belum dapat dibaca secara publik (mungkin mode privat atau URL tidak ditemukan), tempel ringkasan profil (About, Experience, Skills) di kolom di bawah atau unggah file PDF hasil "Save to PDF" dari LinkedIn agar seluruh kuesioner otomatis terisi.',
       },
       normalizedUrl,
       []

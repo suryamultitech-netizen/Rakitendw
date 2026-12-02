@@ -324,6 +324,9 @@ export interface LinkedInImportResult {
   instagramHandle: string;
   portfolioUrl: string;
   whatsappNumber: string;
+  whatsappGreeting?: string;
+  collaborationTypes?: string[];
+  portraitImage?: string;
   recommendedTheme: string;
   focusAreas: Array<{ title: string; description: string }>;
   skills: string[];

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
@@ -11,7 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { PersonalSiteData, ThemeId } from '../types/site';
-import { THEMES } from '../data/presets';
+import { PERSONAL_PRESETS, THEMES } from '../data/presets';
 import { normalizeWhatsAppNumber } from '../lib/siteGenerator';
 import {
   importLinkedInProfileWithGemini,
@@ -23,10 +24,13 @@ interface LinkedInImportCardProps {
   site: PersonalSiteData;
   onApplySite: (nextSite: PersonalSiteData) => void;
   onFocusPreviewSection?: (sectionId: string) => void;
+  onJumpToQuestionnaire?: () => void;
+  onJumpToWorksTab?: () => void;
   variant?: 'compact' | 'full';
 }
 
 const VALID_THEMES: ThemeId[] = THEMES.map((t) => t.id);
+const PRESET_FULL_NAMES = new Set(PERSONAL_PRESETS.map((p) => p.data.fullName.trim().toLowerCase()));
 
 function isPlaceholderLinkedIn(url: string): boolean {
   const trimmed = url.trim().toLowerCase().replace(/\/+$/, '');
@@ -52,6 +56,8 @@ export function LinkedInImportCard({
   site,
   onApplySite,
   onFocusPreviewSection,
+  onJumpToQuestionnaire,
+  onJumpToWorksTab,
   variant = 'compact',
 }: LinkedInImportCardProps) {
   const { isEnglish } = useLanguage();
@@ -66,15 +72,20 @@ export function LinkedInImportCard({
     foundPublicData: boolean;
     summary: string;
     stats: string;
+    filledSections: string[];
     sourceLinks: Array<{ title: string; uri: string }>;
   } | null>(null);
 
   function mergeResultIntoSite(result: LinkedInImportResult): {
     nextSite: PersonalSiteData;
     stats: string;
+    filledSections: string[];
   } {
     const now = Date.now();
     const extractedWa = normalizeWhatsAppNumber(result.whatsappNumber || '');
+    const isCurrentlyPresetSample = PRESET_FULL_NAMES.has(site.fullName.trim().toLowerCase());
+    const replaceSample = result.foundPublicData && isCurrentlyPresetSample;
+
     const nextTheme = result.foundPublicData
       ? resolveThemeId(result.recommendedTheme, site.theme)
       : site.theme;
@@ -86,9 +97,16 @@ export function LinkedInImportCard({
             title: item.title,
             description: item.description,
           }))
-        : site.focusAreas;
+        : replaceSample
+          ? []
+          : site.focusAreas;
 
-    const skills = result.skills.length > 0 ? result.skills.slice(0, 12) : site.skills;
+    const skills =
+      result.skills.length > 0
+        ? result.skills.slice(0, 12)
+        : replaceSample
+          ? []
+          : site.skills;
 
     const works =
       result.works.length > 0
@@ -102,7 +120,9 @@ export function LinkedInImportCard({
             outcome: w.outcome || '',
             linkUrl: w.linkUrl || undefined,
           }))
-        : site.works;
+        : replaceSample
+          ? []
+          : site.works;
 
     const experiences =
       result.experiences.length > 0
@@ -113,21 +133,28 @@ export function LinkedInImportCard({
             organization: ex.organization || '',
             highlight: ex.highlight || '',
           }))
-        : site.experiences;
+        : replaceSample
+          ? []
+          : site.experiences;
+
+    const incomingCollabTypes = Array.isArray(result.collaborationTypes)
+      ? result.collaborationTypes.filter(Boolean).slice(0, 5)
+      : [];
 
     const nextSite: PersonalSiteData = {
       ...site,
       linkedinUrl: result.linkedinUrl || site.linkedinUrl,
       fullName: result.fullName || site.fullName,
-      roleTitle: result.roleTitle || site.roleTitle,
-      location: result.location || site.location,
+      roleTitle: result.roleTitle || (replaceSample ? '' : site.roleTitle),
+      location: result.location || (replaceSample ? '' : site.location),
       availability: result.availability || site.availability,
-      headline: result.headline || site.headline,
-      bio: result.bio || site.bio,
+      headline: result.headline || (replaceSample ? '' : site.headline),
+      bio: result.bio || (replaceSample ? '' : site.bio),
+      portraitImage: result.portraitImage || site.portraitImage,
       ctaLabel: result.foundPublicData && result.ctaLabel ? result.ctaLabel : site.ctaLabel,
-      email: result.email || site.email,
-      instagramHandle: result.instagramHandle || site.instagramHandle,
-      portfolioUrl: result.portfolioUrl || site.portfolioUrl,
+      email: result.email || (replaceSample ? '' : site.email),
+      instagramHandle: result.instagramHandle || (replaceSample ? '' : site.instagramHandle),
+      portfolioUrl: result.portfolioUrl || (replaceSample ? '' : site.portfolioUrl),
       focusAreas,
       skills,
       works,
@@ -136,18 +163,75 @@ export function LinkedInImportCard({
       whatsapp: {
         ...site.whatsapp,
         phoneNumber: extractedWa || site.whatsapp.phoneNumber,
+        greetingMessage: result.whatsappGreeting || site.whatsapp.greetingMessage,
+        collaborationTypes:
+          incomingCollabTypes.length > 0
+            ? incomingCollabTypes
+            : site.whatsapp.collaborationTypes,
       },
     };
 
     const parts: string[] = [];
-    if (result.skills.length > 0) parts.push(`${result.skills.length} keahlian`);
-    if (result.experiences.length > 0) parts.push(`${result.experiences.length} pengalaman`);
-    if (result.works.length > 0) parts.push(`${result.works.length} karya/proyek`);
-    if (result.focusAreas.length > 0) parts.push(`${result.focusAreas.length} fokus utama`);
+    const filledSections: string[] = [];
+
+    if (result.fullName || result.roleTitle || result.bio) {
+      filledSections.push(
+        isEnglish ? 'Identity, Role, Headline & Bio' : 'Identitas, Jabatan, Headline & Bio'
+      );
+    }
+    if (result.portraitImage) {
+      parts.push(isEnglish ? 'profile photo' : 'foto profil');
+      filledSections.push(isEnglish ? 'LinkedIn Profile Photo' : 'Foto Profil LinkedIn');
+    }
+    if (result.skills.length > 0) {
+      parts.push(`${result.skills.length} ${isEnglish ? 'skills' : 'keahlian'}`);
+      filledSections.push(
+        isEnglish
+          ? `${result.skills.length} Core Skills`
+          : `${result.skills.length} Keahlian Inti`
+      );
+    }
+    if (result.focusAreas.length > 0) {
+      parts.push(`${result.focusAreas.length} ${isEnglish ? 'focus areas' : 'fokus layanan'}`);
+      filledSections.push(
+        isEnglish
+          ? `${result.focusAreas.length} Service Focus Areas`
+          : `${result.focusAreas.length} Fokus Layanan`
+      );
+    }
+    if (result.experiences.length > 0) {
+      parts.push(`${result.experiences.length} ${isEnglish ? 'experiences' : 'pengalaman'}`);
+      filledSections.push(
+        isEnglish
+          ? `${result.experiences.length} Career Experiences`
+          : `${result.experiences.length} Riwayat Karier`
+      );
+    }
+    if (result.works.length > 0) {
+      parts.push(`${result.works.length} ${isEnglish ? 'works/articles' : 'karya/artikel'}`);
+      filledSections.push(
+        isEnglish
+          ? `${result.works.length} Selected Works & Articles`
+          : `${result.works.length} Karya, Proyek & Artikel`
+      );
+    }
+    if (incomingCollabTypes.length > 0 || result.whatsappGreeting) {
+      filledSections.push(
+        isEnglish
+          ? 'WhatsApp Greeting & Collaboration Topics'
+          : 'Sapaan & Topik Kolaborasi WhatsApp'
+      );
+    }
 
     return {
       nextSite,
-      stats: parts.length > 0 ? parts.join(' · ') : 'Tautan LinkedIn tersimpan',
+      stats:
+        parts.length > 0
+          ? parts.join(' · ')
+          : isEnglish
+            ? 'LinkedIn link saved'
+            : 'Tautan LinkedIn tersimpan',
+      filledSections,
     };
   }
 
@@ -158,14 +242,21 @@ export function LinkedInImportCard({
 
     const cleanedUrl = urlInput.trim();
     if (!cleanedUrl) {
-      setError('Masukkan link profil LinkedIn Anda terlebih dahulu (contoh: linkedin.com/in/nama-anda).');
+      setError(
+        isEnglish
+          ? 'Please enter your LinkedIn profile URL first (e.g. linkedin.com/in/your-name).'
+          : 'Masukkan link profil LinkedIn Anda terlebih dahulu (contoh: linkedin.com/in/nama-anda).'
+      );
       return;
     }
 
     setIsLoading(true);
     try {
-      const result = await importLinkedInProfileWithGemini(cleanedUrl, profileText.trim() || undefined);
-      const { nextSite, stats } = mergeResultIntoSite(result);
+      const result = await importLinkedInProfileWithGemini(
+        cleanedUrl,
+        profileText.trim() || undefined
+      );
+      const { nextSite, stats, filledSections } = mergeResultIntoSite(result);
       onApplySite(nextSite);
       onFocusPreviewSection?.('hero');
       setUrlInput(result.linkedinUrl);
@@ -178,11 +269,16 @@ export function LinkedInImportCard({
         foundPublicData: result.foundPublicData,
         summary: result.extractionSummary,
         stats,
+        filledSections,
         sourceLinks: result.sourceLinks ?? [],
       });
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Gagal mengambil data profil LinkedIn. Silakan coba lagi.'
+        err instanceof Error
+          ? err.message
+          : isEnglish
+            ? 'Failed to import LinkedIn profile data. Please try again.'
+            : 'Gagal mengambil data profil LinkedIn. Silakan coba lagi.'
       );
     } finally {
       setIsLoading(false);
@@ -202,7 +298,7 @@ export function LinkedInImportCard({
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-bold text-slate-900">
-              {isEnglish ? 'Import Data from LinkedIn Profile' : 'Ambil Data dari Profil LinkedIn'}
+              {isEnglish ? 'Import Data from LinkedIn Profile' : 'Kurasi Otomatis dari Profil LinkedIn'}
             </h2>
             <span className="text-[11px] font-semibold text-[#0A66C2] bg-[#0A66C2]/10 px-2 py-0.5 rounded">
               Personal Branding
@@ -210,8 +306,8 @@ export function LinkedInImportCard({
           </div>
           <p className="mt-1 text-xs text-slate-600 leading-relaxed">
             {isEnglish
-              ? 'Paste your LinkedIn profile URL to automatically populate your name, role, bio, skills, and career timeline.'
-              : 'Masukkan link profil LinkedIn Anda agar nama, jabatan, bio, keahlian, dan riwayat karier otomatis terisi ke website Personal Branding.'}
+              ? 'Enter your LinkedIn URL to curate your name, role, bio, profile photo, skills, 3 service focuses, career timeline, articles/projects, and WhatsApp topics directly into the questionnaire.'
+              : 'Masukkan link profil LinkedIn agar nama, jabatan, bio, foto profil, keahlian, 3 fokus layanan, riwayat karier, karya/artikel, hingga topik kolaborasi WhatsApp langsung terkurasi dan terisi ke seluruh kuesioner.'}
           </p>
         </div>
       </div>
@@ -242,7 +338,7 @@ export function LinkedInImportCard({
             {isLoading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                <span>{isEnglish ? 'Importing...' : 'Mengambil...'}</span>
+                <span>{isEnglish ? 'Curating...' : 'Mengkurasi...'}</span>
               </>
             ) : (
               <>
@@ -315,9 +411,9 @@ export function LinkedInImportCard({
 
       {lastImport && (
         <div
-          className={`p-3.5 rounded-lg border text-xs space-y-2 ${
+          className={`p-3.5 rounded-lg border text-xs space-y-2.5 ${
             lastImport.foundPublicData
-              ? 'bg-emerald-50/80 border-emerald-200 text-emerald-950'
+              ? 'bg-emerald-50/85 border-emerald-200 text-emerald-950'
               : 'bg-amber-50 border-amber-200 text-amber-950'
           }`}
         >
@@ -330,16 +426,72 @@ export function LinkedInImportCard({
             <div className="min-w-0 flex-1 space-y-1">
               <p className="font-semibold">
                 {lastImport.foundPublicData
-                  ? `Data LinkedIn berhasil diterapkan (${lastImport.stats})`
-                  : 'Tautan LinkedIn tersimpan — data publik terbatas'}
+                  ? isEnglish
+                    ? `LinkedIn data curated into questionnaire (${lastImport.stats})`
+                    : `Kurasi LinkedIn berhasil masuk ke kuesioner (${lastImport.stats})`
+                  : isEnglish
+                    ? 'LinkedIn link saved — limited public data'
+                    : 'Tautan LinkedIn tersimpan — data publik terbatas'}
               </p>
               <p className="leading-relaxed opacity-90">{lastImport.summary}</p>
             </div>
           </div>
 
+          {lastImport.foundPublicData && lastImport.filledSections.length > 0 && (
+            <div className="pt-2 border-t border-emerald-200/80 space-y-2">
+              <p className="text-[11px] font-semibold text-emerald-900">
+                {isEnglish
+                  ? 'Questionnaire sections auto-filled:'
+                  : 'Bagian kuesioner yang sudah otomatis terisi:'}
+              </p>
+              <div className="grid sm:grid-cols-2 gap-1.5">
+                {lastImport.filledSections.map((label) => (
+                  <div
+                    key={label}
+                    className="flex items-center gap-1.5 text-[11px] text-emerald-900"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{label}</span>
+                  </div>
+                ))}
+              </div>
+
+              {(onJumpToQuestionnaire || onJumpToWorksTab) && (
+                <div className="pt-1 flex flex-wrap items-center gap-2">
+                  {onJumpToQuestionnaire && (
+                    <button
+                      type="button"
+                      onClick={onJumpToQuestionnaire}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-md transition-colors cursor-pointer"
+                    >
+                      <span>
+                        {isEnglish ? 'Review & Edit in Questionnaire' : 'Lihat & Edit di Kuesioner'}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                  {onJumpToWorksTab && (
+                    <button
+                      type="button"
+                      onClick={onJumpToWorksTab}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300 hover:bg-emerald-100/70 rounded-md transition-colors cursor-pointer"
+                    >
+                      <span>
+                        {isEnglish ? 'Inspect Works & Career Tab' : 'Lihat Tab Karya & Karier'}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
           {lastImport.sourceLinks.length > 0 && (
             <div className="pt-1.5 border-t border-black/10 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span className="text-[11px] font-medium opacity-75">Sumber referensi:</span>
+              <span className="text-[11px] font-medium opacity-75">
+                {isEnglish ? 'Reference source:' : 'Sumber referensi:'}
+              </span>
               {lastImport.sourceLinks.map((src) => (
                 <a
                   key={src.uri}
