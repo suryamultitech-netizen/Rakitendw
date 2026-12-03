@@ -2,6 +2,7 @@ export interface DomainTldOption {
   tld: string;
   group: 'umum' | 'institusi' | 'profesional';
   description: string;
+  descriptionEn: string;
   requiresDocument?: boolean;
 }
 
@@ -10,49 +11,58 @@ export const EKONOMIS_TLD_OPTIONS: readonly DomainTldOption[] = [
     tld: 'my.id',
     group: 'umum',
     description: 'Ringkas untuk personal, UMKM & usaha berkembang',
+    descriptionEn: 'Compact domain for personal brands, SMEs & growing businesses',
   },
   {
     tld: 'web.id',
     group: 'umum',
     description: 'Website usaha, komunitas & profil online Indonesia',
+    descriptionEn: 'Business websites, communities & Indonesian online profiles',
   },
   {
     tld: 'biz.id',
     group: 'umum',
     description: 'Khusus bisnis, toko online & katalog UMKM',
+    descriptionEn: 'Built for businesses, online stores & SME product catalogs',
   },
   {
     tld: 'xyz',
     group: 'umum',
     description: 'Simpel, kreatif & populer untuk brand modern',
+    descriptionEn: 'Simple, creative & popular choice for modern brands',
   },
   {
     tld: 'ai.id',
     group: 'umum',
     description: 'Inovatif, teknologi & identitas digital Indonesia',
+    descriptionEn: 'Innovative, tech-forward & digital identity for Indonesia',
   },
   {
     tld: 'sch.id',
     group: 'institusi',
     description: 'Khusus institusi/organisasi resmi dengan syarat dokumen (Sekolah)',
+    descriptionEn: 'Official educational institutions with document verification (Schools)',
     requiresDocument: true,
   },
   {
     tld: 'ac.id',
     group: 'institusi',
     description: 'Khusus institusi/organisasi resmi dengan syarat dokumen (Perguruan Tinggi)',
+    descriptionEn: 'Official higher education institutions with document verification (Universities)',
     requiresDocument: true,
   },
   {
     tld: 'or.id',
     group: 'institusi',
     description: 'Khusus institusi/organisasi resmi dengan syarat dokumen (Organisasi/Yayasan)',
+    descriptionEn: 'Official organizations or foundations with document verification',
     requiresDocument: true,
   },
   {
     tld: 'ponpes.id',
     group: 'institusi',
     description: 'Khusus institusi/organisasi resmi dengan syarat dokumen (Pondok Pesantren)',
+    descriptionEn: 'Official Islamic boarding schools with document verification (Pesantren)',
     requiresDocument: true,
   },
 ] as const;
@@ -62,26 +72,31 @@ export const PROFESSIONAL_TLD_OPTIONS: readonly DomainTldOption[] = [
     tld: 'com',
     group: 'profesional',
     description: 'Standar bisnis & komersial paling populer di dunia',
+    descriptionEn: 'The world’s most recognized global business & commercial standard',
   },
   {
     tld: 'id',
     group: 'profesional',
     description: 'Domain resmi Indonesia yang ringkas & prestisius',
+    descriptionEn: 'Prestigious, short official Indonesian top-level domain',
   },
   {
     tld: 'net',
     group: 'profesional',
     description: 'Profesional untuk teknologi, jaringan & layanan bisnis',
+    descriptionEn: 'Professional choice for tech, networks & business services',
   },
   {
     tld: 'co.id',
     group: 'profesional',
     description: 'Identitas resmi perusahaan & badan usaha di Indonesia',
+    descriptionEn: 'Official corporate & registered company domain in Indonesia',
   },
   {
     tld: 'online',
     group: 'profesional',
     description: 'Modern, mudah diingat & fleksibel untuk semua bisnis digital',
+    descriptionEn: 'Modern, memorable & versatile for any digital business',
   },
 ] as const;
 
@@ -217,31 +232,47 @@ async function checkDnsOverHttpsFallback(domain: string): Promise<'taken' | 'ava
 export async function checkDomainAvailabilityClient(
   rawName: string,
   rawTld: string,
-  planScope?: 'ekonomis' | 'professional'
+  planScope?: 'ekonomis' | 'professional',
+  lang: 'id' | 'en' = 'id'
 ): Promise<DomainAvailabilityResult> {
+  const en = lang === 'en';
   const tld = rawTld.trim().toLowerCase().replace(/^\.+/, '');
   if (!isValidTldFormat(tld)) {
-    throw new Error('Format ekstensi domain tidak valid (contoh: my.id, com, id, net, co.id).');
+    throw new Error(
+      en
+        ? 'Invalid domain extension format (e.g., my.id, com, id, net, co.id).'
+        : 'Format ekstensi domain tidak valid (contoh: my.id, com, id, net, co.id).'
+    );
   }
 
   if (planScope === 'ekonomis' && !isEkonomisTld(tld)) {
     throw new Error(
-      'Paket Ekonomis mendukung ekstensi .my.id, .web.id, .biz.id, .xyz, .ai.id, .sch.id, .ac.id, .or.id, dan .ponpes.id.'
+      en
+        ? 'The Economy Plan supports .my.id, .web.id, .biz.id, .xyz, .ai.id, .sch.id, .ac.id, .or.id, and .ponpes.id.'
+        : 'Paket Ekonomis mendukung ekstensi .my.id, .web.id, .biz.id, .xyz, .ai.id, .sch.id, .ac.id, .or.id, dan .ponpes.id.'
     );
   }
   if (planScope === 'professional' && !isProfessionalTld(tld)) {
     throw new Error(
-      'Paket Profesional mendukung ekstensi domain .com, .id, .net, .co.id, dan .online.'
+      en
+        ? 'The Professional Plan supports .com, .id, .net, .co.id, and .online.'
+        : 'Paket Profesional mendukung ekstensi domain .com, .id, .net, .co.id, dan .online.'
     );
   }
 
   const name = rawName.trim().toLowerCase();
   if (!name || name.length < 3 || name.length > 63) {
-    throw new Error('Nama domain harus terdiri dari 3 hingga 63 karakter.');
+    throw new Error(
+      en
+        ? 'Domain name must be between 3 and 63 characters long.'
+        : 'Nama domain harus terdiri dari 3 hingga 63 karakter.'
+    );
   }
   if (!DOMAIN_LABEL_REGEX.test(name) || name.startsWith('xn--') || name.includes('--')) {
     throw new Error(
-      'Nama domain hanya boleh berisi huruf kecil (a-z), angka (0-9), dan tanda hubung (-) di tengah.'
+      en
+        ? 'Domain names may only contain lowercase letters (a-z), numbers (0-9), and hyphens (-) in the middle.'
+        : 'Nama domain hanya boleh berisi huruf kecil (a-z), angka (0-9), dan tanda hubung (-) di tengah.'
     );
   }
 
@@ -319,6 +350,8 @@ export async function checkDomainAvailabilityClient(
   }
 
   throw new Error(
-    'Server pengecekan domain registri sedang sibuk. Silakan tekan tombol Cek Domain beberapa saat lagi.'
+    en
+      ? 'The domain registry lookup server is busy right now. Please click Check Domain again shortly.'
+      : 'Server pengecekan domain registri sedang sibuk. Silakan tekan tombol Cek Domain beberapa saat lagi.'
   );
 }

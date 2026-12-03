@@ -83,6 +83,7 @@ import {
   type ProfessionalRevisionCodeInfo,
   type ProfessionalRevisionZipMeta,
 } from '../lib/professionalRevisionCode';
+import { useLanguage } from '../context/LanguageContext';
 
 const RAKITEN_PAYMENT_WA_NUMBER = '6281230447408';
 const TARGET_DRIVE_FOLDER = 'Web studio';
@@ -128,72 +129,128 @@ interface PlanDefinition {
 function buildPackagePlans(
   trackName: string,
   revisionFeeLabel: string,
-  billingCycle: BillingCycle
+  billingCycle: BillingCycle,
+  isEnglish: boolean
 ): PlanDefinition[] {
   const isThreeYear = billingCycle === '3-tahun';
   return [
     {
       id: 'ekonomis',
-      name: 'Paket Ekonomis',
-      subtitle: isThreeYear
-        ? '9 Pilihan Ekstensi · Gratis 15x Revisi (Kode Khusus 3 Tahun)'
-        : '9 Pilihan Ekstensi (.my.id, .web.id, .biz.id, .xyz, .ai.id, & institusi)',
+      name: isEnglish ? 'Economy Package' : 'Paket Ekonomis',
+      subtitle: isEnglish
+        ? isThreeYear
+          ? `9 Extensions · Free ${MAX_EKONOMIS_3Y_FREE_REVISIONS}x Revisions (3-Year Special Code)`
+          : '9 Extensions (.my.id, .web.id, .biz.id, .xyz, .ai.id, & institutional)'
+        : isThreeYear
+          ? `9 Pilihan Ekstensi · Gratis ${MAX_EKONOMIS_3Y_FREE_REVISIONS}x Revisi (Kode Khusus 3 Tahun)`
+          : '9 Pilihan Ekstensi (.my.id, .web.id, .biz.id, .xyz, .ai.id, & institusi)',
       tlds: EKONOMIS_TLDS,
       tldOptions: EKONOMIS_TLD_OPTIONS,
-      tldBadgeText: '.my.id · .web.id · .biz.id · .xyz · +5 lainnya',
+      tldBadgeText: isEnglish
+        ? '.my.id · .web.id · .biz.id · .xyz · +5 more'
+        : '.my.id · .web.id · .biz.id · .xyz · +5 lainnya',
       price1Year: 560000,
       price3Year: 1480000,
       normal3Year: 1680000,
-      revisionSummary: isThreeYear
-        ? `Gratis revisi perubahan hingga ${MAX_EKONOMIS_3Y_FREE_REVISIONS} kali selama 3 tahun (dengan Kode Khusus di Invoice PDF)`
-        : 'Tidak termasuk revisi perubahan (pilih Paket 3 Tahun untuk Gratis 15x Revisi)',
-      highlights: [
-        {
-          text: 'Umum: .my.id, .web.id, .biz.id, .xyz, .ai.id',
-        },
-        {
-          text: 'Khusus institusi/organisasi resmi (syarat dokumen): .sch.id, .ac.id, .or.id, .ponpes.id',
-        },
-        { text: 'Paket hemat siap online lengkap dengan hosting & domain tanpa bayar terpisah' },
-        isThreeYear
-          ? {
-              text: `GRATIS revisi perubahan hingga ${MAX_EKONOMIS_3Y_FREE_REVISIONS} kali selama 3 tahun — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF dalam file ZIP`,
-            }
-          : {
-              text: `Paket 1 Tahun tidak termasuk revisi gratis (revisi terpisah ${revisionFeeLabel} / perubahan untuk ${trackName}; pilih Paket 3 Tahun untuk Gratis ${MAX_EKONOMIS_3Y_FREE_REVISIONS}x Revisi)`,
-              excluded: true,
+      revisionSummary: isEnglish
+        ? isThreeYear
+          ? `Free revisions up to ${MAX_EKONOMIS_3Y_FREE_REVISIONS} times for 3 years (with Special Code on PDF Invoice)`
+          : `No free revisions included (choose the 3-Year Plan for ${MAX_EKONOMIS_3Y_FREE_REVISIONS}x Free Revisions)`
+        : isThreeYear
+          ? `Gratis revisi perubahan hingga ${MAX_EKONOMIS_3Y_FREE_REVISIONS} kali selama 3 tahun (dengan Kode Khusus di Invoice PDF)`
+          : `Tidak termasuk revisi perubahan (pilih Paket 3 Tahun untuk Gratis ${MAX_EKONOMIS_3Y_FREE_REVISIONS}x Revisi)`,
+      highlights: isEnglish
+        ? [
+            {
+              text: 'General: .my.id, .web.id, .biz.id, .xyz, .ai.id',
             },
-      ],
+            {
+              text: 'Official institutions/organizations (documents required): .sch.id, .ac.id, .or.id, .ponpes.id',
+            },
+            {
+              text: 'Budget-friendly ready-to-launch package with hosting & domain included — no separate fees',
+            },
+            isThreeYear
+              ? {
+                  text: `FREE revisions up to ${MAX_EKONOMIS_3Y_FREE_REVISIONS} times for 3 years — automatic Special Code printed on the PDF Invoice inside your ZIP`,
+                }
+              : {
+                  text: `1-Year Plan does not include free revisions (extra revisions ${revisionFeeLabel} / change for ${trackName}; choose the 3-Year Plan for ${MAX_EKONOMIS_3Y_FREE_REVISIONS}x Free Revisions)`,
+                  excluded: true,
+                },
+          ]
+        : [
+            {
+              text: 'Umum: .my.id, .web.id, .biz.id, .xyz, .ai.id',
+            },
+            {
+              text: 'Khusus institusi/organisasi resmi (syarat dokumen): .sch.id, .ac.id, .or.id, .ponpes.id',
+            },
+            { text: 'Paket hemat siap online lengkap dengan hosting & domain tanpa bayar terpisah' },
+            isThreeYear
+              ? {
+                  text: `GRATIS revisi perubahan hingga ${MAX_EKONOMIS_3Y_FREE_REVISIONS} kali selama 3 tahun — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF dalam file ZIP`,
+                }
+              : {
+                  text: `Paket 1 Tahun tidak termasuk revisi gratis (revisi terpisah ${revisionFeeLabel} / perubahan untuk ${trackName}; pilih Paket 3 Tahun untuk Gratis ${MAX_EKONOMIS_3Y_FREE_REVISIONS}x Revisi)`,
+                  excluded: true,
+                },
+          ],
     },
     {
       id: 'professional',
-      name: 'Paket Professional',
-      subtitle: isThreeYear
-        ? `Domain Premium .com / .id / .net / .co.id / .online · Gratis ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x Revisi & 2 Email Domain`
-        : `Domain Premium .com / .id / .net / .co.id / .online · Gratis ${MAX_PROFESSIONAL_FREE_REVISIONS}x Revisi & 2 Email Domain`,
+      name: isEnglish ? 'Professional Package' : 'Paket Professional',
+      subtitle: isEnglish
+        ? isThreeYear
+          ? `Premium Domains .com / .id / .net / .co.id / .online · Free ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x Revisions & 2 Domain Emails`
+          : `Premium Domains .com / .id / .net / .co.id / .online · Free ${MAX_PROFESSIONAL_FREE_REVISIONS}x Revisions & 2 Domain Emails`
+        : isThreeYear
+          ? `Domain Premium .com / .id / .net / .co.id / .online · Gratis ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x Revisi & 2 Email Domain`
+          : `Domain Premium .com / .id / .net / .co.id / .online · Gratis ${MAX_PROFESSIONAL_FREE_REVISIONS}x Revisi & 2 Email Domain`,
       tlds: PROFESSIONAL_TLDS,
       tldOptions: PROFESSIONAL_TLD_OPTIONS,
       tldBadgeText: '.com · .id · .net · .co.id · .online',
       price1Year: 1310000,
       price3Year: 3480000,
       normal3Year: 3930000,
-      revisionSummary: isThreeYear
-        ? `Gratis revisi perubahan hingga ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS} kali selama 3 tahun (dengan Kode Khusus di Invoice PDF)`
-        : `Gratis revisi perubahan hingga ${MAX_PROFESSIONAL_FREE_REVISIONS} kali selama 1 tahun (dengan Kode Khusus di Invoice PDF)`,
-      highlights: [
-        {
-          text: 'Pilihan domain profesional: .com, .id, .net, .co.id, atau .online',
-        },
-        {
-          text: isThreeYear
-            ? `GRATIS revisi perubahan hingga ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS} kali selama 3 tahun — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF dalam file ZIP`
-            : `Gratis revisi perubahan hingga ${MAX_PROFESSIONAL_FREE_REVISIONS} kali selama 1 tahun — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF (Paket 3 Tahun dapat ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x gratis)`,
-        },
-        {
-          text: 'Mendapatkan 2 akun email resmi sesuai nama domain (misal: xxx@rakitendw.com)',
-        },
-        { text: 'Desain prestisius & berwibawa untuk korporasi, brand mapan & personal profesional' },
-      ],
+      revisionSummary: isEnglish
+        ? isThreeYear
+          ? `Free revisions up to ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS} times for 3 years (with Special Code on PDF Invoice)`
+          : `Free revisions up to ${MAX_PROFESSIONAL_FREE_REVISIONS} times for 1 year (with Special Code on PDF Invoice)`
+        : isThreeYear
+          ? `Gratis revisi perubahan hingga ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS} kali selama 3 tahun (dengan Kode Khusus di Invoice PDF)`
+          : `Gratis revisi perubahan hingga ${MAX_PROFESSIONAL_FREE_REVISIONS} kali selama 1 tahun (dengan Kode Khusus di Invoice PDF)`,
+      highlights: isEnglish
+        ? [
+            {
+              text: 'Professional domain choices: .com, .id, .net, .co.id, or .online',
+            },
+            {
+              text: isThreeYear
+                ? `FREE revisions up to ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS} times for 3 years — automatic Special Code printed on the PDF Invoice inside your ZIP`
+                : `FREE revisions up to ${MAX_PROFESSIONAL_FREE_REVISIONS} times for 1 year — automatic Special Code printed on the PDF Invoice (3-Year Plan gets ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x free)`,
+            },
+            {
+              text: 'Includes 2 official custom-domain email accounts (e.g. name@yourdomain.com)',
+            },
+            {
+              text: 'Prestigious & authoritative design for corporations, established brands & professionals',
+            },
+          ]
+        : [
+            {
+              text: 'Pilihan domain profesional: .com, .id, .net, .co.id, atau .online',
+            },
+            {
+              text: isThreeYear
+                ? `GRATIS revisi perubahan hingga ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS} kali selama 3 tahun — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF dalam file ZIP`
+                : `Gratis revisi perubahan hingga ${MAX_PROFESSIONAL_FREE_REVISIONS} kali selama 1 tahun — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF (Paket 3 Tahun dapat ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x gratis)`,
+            },
+            {
+              text: 'Mendapatkan 2 akun email resmi sesuai nama domain (misal: xxx@rakitendw.com)',
+            },
+            { text: 'Desain prestisius & berwibawa untuk korporasi, brand mapan & personal profesional' },
+          ],
     },
   ];
 }
@@ -231,25 +288,35 @@ interface ProofRejectionState {
   message: string;
 }
 
-const PAYMENT_CHANNELS: Array<{
+function buildPaymentChannels(isEnglish: boolean): Array<{
   id: PaymentChannelId;
   label: string;
   description: string;
   icon: typeof QrCode;
-}> = [
-  {
-    id: 'qris',
-    label: `QRIS — ${RAKITEN_QRIS_MERCHANT} (Semua Bank & E-Wallet)`,
-    description: 'Scan langsung lewat Mobile Banking, GoPay, OVO, DANA, atau ShopeePay.',
-    icon: QrCode,
-  },
-  {
-    id: 'bank-transfer',
-    label: `Transfer Bank BCA (${RAKITEN_BCA_ACCOUNT_DISPLAY} a.n. ${RAKITEN_BCA_ACCOUNT_HOLDER})`,
-    description: `Transfer ke rekening resmi Bank BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} atas nama ${RAKITEN_BCA_ACCOUNT_HOLDER}.`,
-    icon: Building2,
-  },
-];
+}> {
+  return [
+    {
+      id: 'qris',
+      label: isEnglish
+        ? `QRIS — ${RAKITEN_QRIS_MERCHANT} (All Banks & E-Wallets)`
+        : `QRIS — ${RAKITEN_QRIS_MERCHANT} (Semua Bank & E-Wallet)`,
+      description: isEnglish
+        ? 'Scan directly with Mobile Banking, GoPay, OVO, DANA, or ShopeePay.'
+        : 'Scan langsung lewat Mobile Banking, GoPay, OVO, DANA, atau ShopeePay.',
+      icon: QrCode,
+    },
+    {
+      id: 'bank-transfer',
+      label: isEnglish
+        ? `BCA Bank Transfer (${RAKITEN_BCA_ACCOUNT_DISPLAY} — ${RAKITEN_BCA_ACCOUNT_HOLDER})`
+        : `Transfer Bank BCA (${RAKITEN_BCA_ACCOUNT_DISPLAY} a.n. ${RAKITEN_BCA_ACCOUNT_HOLDER})`,
+      description: isEnglish
+        ? `Transfer to official BCA account ${RAKITEN_BCA_ACCOUNT_DISPLAY} under the name ${RAKITEN_BCA_ACCOUNT_HOLDER}.`
+        : `Transfer ke rekening resmi Bank BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} atas nama ${RAKITEN_BCA_ACCOUNT_HOLDER}.`,
+      icon: Building2,
+    },
+  ];
+}
 
 function formatRupiahExact(amount: number): string {
   const formatted = amount.toLocaleString('en-US', {
@@ -306,7 +373,25 @@ function isSupportedProofImage(file: File): boolean {
   );
 }
 
-function convertImageFileToJpeg(file: File): Promise<{ jpegFile: File; previewUrl: string }> {
+function convertImageFileToJpeg(
+  file: File,
+  isEnglish: boolean
+): Promise<{ jpegFile: File; previewUrl: string }> {
+  // Preserve already-valid JPEG bytes untouched when under the size limit
+  // so exact receipt hashes & faint watermarks remain intact.
+  if (
+    (file.type === 'image/jpeg' || /\.jpe?g$/i.test(file.name)) &&
+    file.size <= MAX_PROOF_SIZE_BYTES
+  ) {
+    const baseStem = file.name.replace(/\.[^.]+$/, '') || 'bukti-transfer';
+    const jpegFile = new File([file], `${baseStem}.jpg`, {
+      type: 'image/jpeg',
+      lastModified: file.lastModified || Date.now(),
+    });
+    const previewUrl = URL.createObjectURL(jpegFile);
+    return Promise.resolve({ jpegFile, previewUrl });
+  }
+
   return new Promise((resolve, reject) => {
     const sourceUrl = URL.createObjectURL(file);
     const img = new Image();
@@ -318,7 +403,13 @@ function convertImageFileToJpeg(file: File): Promise<{ jpegFile: File; previewUr
         let height = img.naturalHeight || img.height;
         if (!width || !height) {
           URL.revokeObjectURL(sourceUrl);
-          reject(new Error('Dimensi gambar bukti pembayaran tidak valid.'));
+          reject(
+            new Error(
+              isEnglish
+                ? 'Invalid payment proof image dimensions.'
+                : 'Dimensi gambar bukti pembayaran tidak valid.'
+            )
+          );
           return;
         }
         if (width > maxSide || height > maxSide) {
@@ -333,7 +424,13 @@ function convertImageFileToJpeg(file: File): Promise<{ jpegFile: File; previewUr
         const ctx = canvas.getContext('2d');
         if (!ctx) {
           URL.revokeObjectURL(sourceUrl);
-          reject(new Error('Browser tidak mendukung konversi gambar ke JPG.'));
+          reject(
+            new Error(
+              isEnglish
+                ? 'Browser does not support converting images to JPG.'
+                : 'Browser tidak mendukung konversi gambar ke JPG.'
+            )
+          );
           return;
         }
 
@@ -345,7 +442,13 @@ function convertImageFileToJpeg(file: File): Promise<{ jpegFile: File; previewUr
         canvas.toBlob(
           (blob) => {
             if (!blob) {
-              reject(new Error('Gagal mengonversi gambar bukti transfer ke format JPG.'));
+              reject(
+                new Error(
+                  isEnglish
+                    ? 'Failed to convert payment proof image to JPG.'
+                    : 'Gagal mengonversi gambar bukti transfer ke format JPG.'
+                )
+              );
               return;
             }
             const baseStem = file.name.replace(/\.[^.]+$/, '') || 'bukti-transfer';
@@ -361,13 +464,25 @@ function convertImageFileToJpeg(file: File): Promise<{ jpegFile: File; previewUr
         );
       } catch {
         URL.revokeObjectURL(sourceUrl);
-        reject(new Error('Gagal memproses gambar bukti transfer ke format JPG.'));
+        reject(
+          new Error(
+            isEnglish
+              ? 'Failed to process payment proof image into JPG.'
+              : 'Gagal memproses gambar bukti transfer ke format JPG.'
+          )
+        );
       }
     };
 
     img.onerror = () => {
       URL.revokeObjectURL(sourceUrl);
-      reject(new Error('File gambar bukti pembayaran rusak atau tidak dapat dibaca.'));
+      reject(
+        new Error(
+          isEnglish
+            ? 'Payment proof image file is corrupted or unreadable.'
+            : 'File gambar bukti pembayaran rusak atau tidak dapat dibaca.'
+        )
+      );
     };
 
     img.src = sourceUrl;
@@ -430,6 +545,7 @@ export function ZipInspectorPanel({
   onGoToWhatsApp,
   onPaymentCompleted,
 }: ZipInspectorPanelProps) {
+  const { lang, isEnglish } = useLanguage();
   const { textFiles, assetPaths } = useMemo(() => getZipTextFiles(site), [site]);
   const siteTitle = getSiteTitle(site);
   const initialSlug = useMemo(
@@ -520,12 +636,18 @@ export function ZipInspectorPanel({
     (revisionZip ? siteTitle.trim() : isPresetSampleValue(siteTitle) ? '' : siteTitle.trim()) ||
     revisionZip?.detectedWebsiteName ||
     '';
-  const trackName = TRACK_BY_ID[site.track].name;
+  const trackName = isEnglish
+    ? site.track === 'umkm'
+      ? 'SME'
+      : site.track === 'corporate'
+        ? 'Corporate'
+        : 'Personal Branding'
+    : TRACK_BY_ID[site.track].name;
   const revisionUnitPrice = REVISION_UNIT_PRICE_BY_TRACK[site.track];
   const revisionFeeLabel = formatRupiahExact(revisionUnitPrice);
   const packagePlans = useMemo(
-    () => buildPackagePlans(trackName, revisionFeeLabel, billingCycle),
-    [trackName, revisionFeeLabel, billingCycle]
+    () => buildPackagePlans(trackName, revisionFeeLabel, billingCycle, isEnglish),
+    [trackName, revisionFeeLabel, billingCycle, isEnglish]
   );
 
   // Corporate always routes directly to Paket Professional only
@@ -559,7 +681,14 @@ export function ZipInspectorPanel({
   const activeDomainPriceAmount =
     billingCycle === '3-tahun' ? activePlanObj.price3Year : activePlanObj.price1Year;
   const activeDomainPriceFormatted = formatRupiahExact(activeDomainPriceAmount);
-  const activeDurationLabel = billingCycle === '3-tahun' ? '3 Tahun' : '1 Tahun';
+  const activeDurationLabel =
+    billingCycle === '3-tahun'
+      ? isEnglish
+        ? '3 Years'
+        : '3 Tahun'
+      : isEnglish
+        ? '1 Year'
+        : '1 Tahun';
   const activeSavingsAmount =
     billingCycle === '3-tahun' ? activePlanObj.normal3Year - activePlanObj.price3Year : 0;
 
@@ -573,8 +702,12 @@ export function ZipInspectorPanel({
   const zipPackageTypeLabel =
     checkoutView === 'revision'
       ? isFreeProRevision && verifiedProCode
-        ? `Revisi Gratis ${verifiedProCode.shortLabel}`
-        : `Revisi ${trackName}`
+        ? isEnglish
+          ? `Free Revision ${verifiedProCode.shortLabelEn}`
+          : `Revisi Gratis ${verifiedProCode.shortLabel}`
+        : isEnglish
+          ? `Revision ${trackName}`
+          : `Revisi ${trackName}`
       : `${activePlanObj.name} ${activeDurationLabel}`;
   const expectedFilename = buildUserZipFilename(zipWebsiteName, zipPackageTypeLabel);
   const expectedProofFilename = expectedFilename.replace(/\.zip$/i, '.jpg');
@@ -588,7 +721,9 @@ export function ZipInspectorPanel({
     checkoutView === 'revision' ? revisionTotalFormatted : activeDomainPriceFormatted;
   const activeExpectedPlanLabel =
     checkoutView === 'revision'
-      ? `Revisi Website ${trackName} (${revisionCount}x)`
+      ? isEnglish
+        ? `Website Revision ${trackName} (${revisionCount}x)`
+        : `Revisi Website ${trackName} (${revisionCount}x)`
       : `${activePlanObj.name} (${activeDurationLabel})`;
 
   const isProofAmountStillValid =
@@ -629,11 +764,15 @@ export function ZipInspectorPanel({
       setPaymentProof(null);
       setReceiptNumber('');
       setProofRejection({
-        title: 'Nominal paket berubah — mohon unggah ulang resi',
-        message: `Nominal tagihan berubah menjadi ${formatRupiahExact(activeExpectedAmount)} (${activeExpectedPlanLabel}). Unggah ulang bukti pembayaran yang sesuai dengan nominal terbaru.`,
+        title: isEnglish
+          ? 'Package amount changed — please re-upload receipt'
+          : 'Nominal paket berubah — mohon unggah ulang resi',
+        message: isEnglish
+          ? `The bill amount changed to ${formatRupiahExact(activeExpectedAmount)} (${activeExpectedPlanLabel}). Please re-upload a payment receipt matching the updated amount.`
+          : `Nominal tagihan berubah menjadi ${formatRupiahExact(activeExpectedAmount)} (${activeExpectedPlanLabel}). Unggah ulang bukti pembayaran yang sesuai dengan nominal terbaru.`,
       });
     }
-  }, [paymentProof, isFreeProRevision, activeExpectedAmount, activeExpectedPlanLabel]);
+  }, [paymentProof, isFreeProRevision, activeExpectedAmount, activeExpectedPlanLabel, isEnglish]);
 
   useEffect(() => {
     if (isFreeProRevision && verifiedProCode && revisionCount > verifiedProCode.remainingCount) {
@@ -719,52 +858,84 @@ export function ZipInspectorPanel({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [showCodePreview]);
 
+  const paymentChannels = useMemo(() => buildPaymentChannels(isEnglish), [isEnglish]);
   const activeChannel =
-    PAYMENT_CHANNELS.find((c) => c.id === selectedChannel) ?? PAYMENT_CHANNELS[0];
+    paymentChannels.find((c) => c.id === selectedChannel) ?? paymentChannels[0];
 
   const domainStatusSummaryText = useMemo(() => {
-    if (!fullSelectedDomain) return 'Belum ditentukan';
+    if (!fullSelectedDomain) return isEnglish ? 'Not selected yet' : 'Belum ditentukan';
     if (
       activePlanDomain.check.status === 'available' &&
       activePlanDomain.check.checkedDomain === fullSelectedDomain
     ) {
-      return `${fullSelectedDomain} (Tersedia)`;
+      return isEnglish
+        ? `${fullSelectedDomain} (Available)`
+        : `${fullSelectedDomain} (Tersedia)`;
     }
     if (
       activePlanDomain.check.status === 'taken' &&
       activePlanDomain.check.checkedDomain === fullSelectedDomain
     ) {
-      return `${fullSelectedDomain} (Sudah Terdaftar)`;
+      return isEnglish
+        ? `${fullSelectedDomain} (Already Registered)`
+        : `${fullSelectedDomain} (Sudah Terdaftar)`;
     }
-    return `${fullSelectedDomain} (Belum dicek)`;
-  }, [fullSelectedDomain, activePlanDomain.check]);
+    return isEnglish
+      ? `${fullSelectedDomain} (Not checked yet)`
+      : `${fullSelectedDomain} (Belum dicek)`;
+  }, [fullSelectedDomain, activePlanDomain.check, isEnglish]);
 
   const domainPaymentConfirmMessage = useMemo(() => {
-    const lines = [
-      'Halo RakitenDW, saya ingin melakukan finalisasi & konfirmasi pembayaran paket website:',
-      '',
-      `Nama Website: ${siteTitle}`,
-      `Kategori: ${trackName}`,
-      `Paket Pilihan: ${activePlanObj.name} (${activeDurationLabel})`,
-      `Nama Domain Pilihan: ${domainStatusSummaryText}`,
-      `Total Harga Paket: ${activeDomainPriceFormatted}`,
-      `Ketentuan Revisi: ${activePlanObj.revisionSummary} (revisi tambahan ${revisionFeeLabel} / perubahan untuk ${trackName} via Admin)`,
-      ...(activePlanObj.id === 'professional'
-        ? [
-            `Akun Email Domain: 2 akun email sesuai nama domain (misal: xxx@${fullSelectedDomain || 'rakitendw.com'})`,
-          ]
-        : []),
-      `Nama File ZIP: ${expectedFilename}`,
-      `File Bukti Pembayaran: ${expectedProofFilename}`,
-      `Nomor Resi Pembayaran: ${receiptNumber.trim() || '-'}`,
-      `Pemesan: ${customerName || siteTitle}`,
-      `Nomor WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
-      `Metode Pembayaran: ${activeChannel.label}`,
-      '',
-      'Bukti pembayaran sudah saya unggah. Mohon verifikasi untuk proses finalisasi domain dan pengiriman paket website saya. Terima kasih.',
-    ];
+    const lines = isEnglish
+      ? [
+          'Hello RakitenDW, I would like to finalize & confirm payment for my website package:',
+          '',
+          `Website Name: ${siteTitle}`,
+          `Category: ${trackName}`,
+          `Selected Package: ${activePlanObj.name} (${activeDurationLabel})`,
+          `Selected Domain: ${domainStatusSummaryText}`,
+          `Total Package Price: ${activeDomainPriceFormatted}`,
+          `Revision Policy: ${activePlanObj.revisionSummary} (extra revisions ${revisionFeeLabel} / change for ${trackName} via Admin)`,
+          ...(activePlanObj.id === 'professional'
+            ? [
+                `Domain Email Accounts: 2 custom email accounts (e.g. name@${fullSelectedDomain || 'rakitendw.com'})`,
+              ]
+            : []),
+          `ZIP Filename: ${expectedFilename}`,
+          `Payment Proof File: ${expectedProofFilename}`,
+          `Payment Receipt Number: ${receiptNumber.trim() || '-'}`,
+          `Customer: ${customerName || siteTitle}`,
+          `Registered WhatsApp: ${formattedWa || rawWa.trim() || '-'}`,
+          `Payment Method: ${activeChannel.label}`,
+          '',
+          'I have uploaded my payment proof. Please verify to finalize my domain and deliver my website package. Thank you.',
+        ]
+      : [
+          'Halo RakitenDW, saya ingin melakukan finalisasi & konfirmasi pembayaran paket website:',
+          '',
+          `Nama Website: ${siteTitle}`,
+          `Kategori: ${trackName}`,
+          `Paket Pilihan: ${activePlanObj.name} (${activeDurationLabel})`,
+          `Nama Domain Pilihan: ${domainStatusSummaryText}`,
+          `Total Harga Paket: ${activeDomainPriceFormatted}`,
+          `Ketentuan Revisi: ${activePlanObj.revisionSummary} (revisi tambahan ${revisionFeeLabel} / perubahan untuk ${trackName} via Admin)`,
+          ...(activePlanObj.id === 'professional'
+            ? [
+                `Akun Email Domain: 2 akun email sesuai nama domain (misal: xxx@${fullSelectedDomain || 'rakitendw.com'})`,
+              ]
+            : []),
+          `Nama File ZIP: ${expectedFilename}`,
+          `File Bukti Pembayaran: ${expectedProofFilename}`,
+          `Nomor Resi Pembayaran: ${receiptNumber.trim() || '-'}`,
+          `Pemesan: ${customerName || siteTitle}`,
+          `Nomor WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
+          `Metode Pembayaran: ${activeChannel.label}`,
+          '',
+          'Bukti pembayaran sudah saya unggah. Mohon verifikasi untuk proses finalisasi domain dan pengiriman paket website saya. Terima kasih.',
+        ];
     return lines.join('\n');
   }, [
+    isEnglish,
     siteTitle,
     trackName,
     activePlanObj.id,
@@ -787,46 +958,84 @@ export function ZipInspectorPanel({
   const revisionPaymentConfirmMessage = useMemo(() => {
     if (isFreeProRevision && verifiedProCode) {
       const remainingAfter = Math.max(0, verifiedProCode.remainingCount - revisionCount);
-      const lines = [
-        `Halo Admin RakitenDW, saya mengajukan Revisi Website Gratis menggunakan Kode Khusus ${verifiedProCode.planLabel}:`,
-        '',
-        `Nama Website / Domain: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
-        `Kategori: ${trackName}`,
-        `Layanan: Revisi Website Gratis (${revisionCount}x Perubahan · Kuota ${verifiedProCode.planLabel})`,
-        `Kode Khusus Revisi: ${verifiedProCode.code}`,
-        `Status Kuota: Terpakai ${verifiedProCode.usedCount + revisionCount}/${verifiedProCode.maxCount} (Sisa ${remainingAfter}x · Berlaku s/d ${verifiedProCode.expiresDateFormatted})`,
-        `Total Pembayaran: Rp. 0.00 (GRATIS)`,
-        `File ZIP Sumber: ${revisionZip?.originalFilename || '-'}`,
-        `Catatan Revisi: ${revisionNotes.trim() || 'Perubahan telah diterapkan langsung melalui builder'}`,
-        `Nama File ZIP Revisi: ${expectedFilename}`,
-        `Pemesan: ${customerName || effectiveRevisionWebsiteName || '-'}`,
-        `Nomor WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
-        '',
-        'Berkas ZIP revisi beserta kode kuota gratis saya sudah terkirim. Mohon diproses ya Admin. Terima kasih.',
-      ];
+      const lines = isEnglish
+        ? [
+            `Hello RakitenDW Admin, I am submitting a Free Website Revision using my ${verifiedProCode.planLabelEn} Special Code:`,
+            '',
+            `Website / Domain Name: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
+            `Category: ${trackName}`,
+            `Service: Free Website Revision (${revisionCount}x Changes · ${verifiedProCode.planLabelEn} Quota)`,
+            `Special Revision Code: ${verifiedProCode.code}`,
+            `Quota Status: Used ${verifiedProCode.usedCount + revisionCount}/${verifiedProCode.maxCount} (${remainingAfter}x left · Valid until ${verifiedProCode.expiresDateFormattedEn})`,
+            `Total Payment: Rp. 0.00 (FREE)`,
+            `Source ZIP File: ${revisionZip?.originalFilename || '-'}`,
+            `Revision Notes: ${revisionNotes.trim() || 'Changes applied directly through the builder'}`,
+            `Revision ZIP Filename: ${expectedFilename}`,
+            `Customer: ${customerName || effectiveRevisionWebsiteName || '-'}`,
+            `Registered WhatsApp: ${formattedWa || rawWa.trim() || '-'}`,
+            '',
+            'My revision ZIP bundle and free quota code have been submitted. Please process it, Admin. Thank you.',
+          ]
+        : [
+            `Halo Admin RakitenDW, saya mengajukan Revisi Website Gratis menggunakan Kode Khusus ${verifiedProCode.planLabel}:`,
+            '',
+            `Nama Website / Domain: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
+            `Kategori: ${trackName}`,
+            `Layanan: Revisi Website Gratis (${revisionCount}x Perubahan · Kuota ${verifiedProCode.planLabel})`,
+            `Kode Khusus Revisi: ${verifiedProCode.code}`,
+            `Status Kuota: Terpakai ${verifiedProCode.usedCount + revisionCount}/${verifiedProCode.maxCount} (Sisa ${remainingAfter}x · Berlaku s/d ${verifiedProCode.expiresDateFormatted})`,
+            `Total Pembayaran: Rp. 0.00 (GRATIS)`,
+            `File ZIP Sumber: ${revisionZip?.originalFilename || '-'}`,
+            `Catatan Revisi: ${revisionNotes.trim() || 'Perubahan telah diterapkan langsung melalui builder'}`,
+            `Nama File ZIP Revisi: ${expectedFilename}`,
+            `Pemesan: ${customerName || effectiveRevisionWebsiteName || '-'}`,
+            `Nomor WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
+            '',
+            'Berkas ZIP revisi beserta kode kuota gratis saya sudah terkirim. Mohon diproses ya Admin. Terima kasih.',
+          ];
       return lines.join('\n');
     }
 
-    const lines = [
-      'Halo Admin RakitenDW, saya ingin melakukan pembayaran Revisi Website Tambahan:',
-      '',
-      `Nama Website / Domain: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
-      `Kategori: ${trackName}`,
-      `Layanan: Revisi Website Tambahan (${revisionCount}x Perubahan × ${revisionFeeLabel})`,
-      `Total Pembayaran Revisi: ${revisionTotalFormatted}`,
-      `File ZIP dari Admin (WA): ${revisionZip?.originalFilename || '-'}`,
-      `Catatan Revisi: ${revisionNotes.trim() || 'Akan dijelaskan langsung di chat WhatsApp'}`,
-      `Nama File ZIP Revisi: ${expectedFilename}`,
-      `File Bukti Pembayaran: ${expectedProofFilename}`,
-      `Nomor Resi Pembayaran: ${receiptNumber.trim() || '-'}`,
-      `Pemesan: ${customerName || effectiveRevisionWebsiteName || '-'}`,
-      `Nomor WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
-      `Metode Pembayaran: ${activeChannel.label}`,
-      '',
-      'File ZIP dari Admin beserta bukti pembayaran revisi sudah saya unggah. Mohon verifikasi agar proses revisi website saya dapat segera dikerjakan. Terima kasih.',
-    ];
+    const lines = isEnglish
+      ? [
+          'Hello RakitenDW Admin, I would like to pay for an Additional Website Revision:',
+          '',
+          `Website / Domain Name: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
+          `Category: ${trackName}`,
+          `Service: Additional Website Revision (${revisionCount}x Changes × ${revisionFeeLabel})`,
+          `Total Revision Payment: ${revisionTotalFormatted}`,
+          `Admin ZIP File (WA): ${revisionZip?.originalFilename || '-'}`,
+          `Revision Notes: ${revisionNotes.trim() || 'Will explain directly on WhatsApp chat'}`,
+          `Revision ZIP Filename: ${expectedFilename}`,
+          `Payment Proof File: ${expectedProofFilename}`,
+          `Payment Receipt Number: ${receiptNumber.trim() || '-'}`,
+          `Customer: ${customerName || effectiveRevisionWebsiteName || '-'}`,
+          `Registered WhatsApp: ${formattedWa || rawWa.trim() || '-'}`,
+          `Payment Method: ${activeChannel.label}`,
+          '',
+          'I have uploaded the Admin ZIP file along with my revision payment proof. Please verify so my website revision can be processed. Thank you.',
+        ]
+      : [
+          'Halo Admin RakitenDW, saya ingin melakukan pembayaran Revisi Website Tambahan:',
+          '',
+          `Nama Website / Domain: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
+          `Kategori: ${trackName}`,
+          `Layanan: Revisi Website Tambahan (${revisionCount}x Perubahan × ${revisionFeeLabel})`,
+          `Total Pembayaran Revisi: ${revisionTotalFormatted}`,
+          `File ZIP dari Admin (WA): ${revisionZip?.originalFilename || '-'}`,
+          `Catatan Revisi: ${revisionNotes.trim() || 'Akan dijelaskan langsung di chat WhatsApp'}`,
+          `Nama File ZIP Revisi: ${expectedFilename}`,
+          `File Bukti Pembayaran: ${expectedProofFilename}`,
+          `Nomor Resi Pembayaran: ${receiptNumber.trim() || '-'}`,
+          `Pemesan: ${customerName || effectiveRevisionWebsiteName || '-'}`,
+          `Nomor WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
+          `Metode Pembayaran: ${activeChannel.label}`,
+          '',
+          'File ZIP dari Admin beserta bukti pembayaran revisi sudah saya unggah. Mohon verifikasi agar proses revisi website saya dapat segera dikerjakan. Terima kasih.',
+        ];
     return lines.join('\n');
   }, [
+    isEnglish,
     isFreeProRevision,
     verifiedProCode,
     effectiveRevisionWebsiteName,
@@ -875,7 +1084,7 @@ export function ZipInspectorPanel({
     setIsProcessingRevisionZip(true);
 
     try {
-      const inspected = await inspectRevisionZipFile(file);
+      const inspected = await inspectRevisionZipFile(file, lang);
       if (seq !== revisionZipSeqRef.current) return;
       setRevisionZip(inspected);
       if (inspected.detectedWebsiteName) {
@@ -896,7 +1105,9 @@ export function ZipInspectorPanel({
       setRevisionZipError(
         err instanceof Error
           ? err.message
-          : 'Gagal membaca file ZIP. Pastikan Anda mengunggah file .zip asli dari Admin WhatsApp.'
+          : isEnglish
+            ? 'Failed to read ZIP file. Please make sure you upload the original .zip file sent by Admin via WhatsApp.'
+            : 'Gagal membaca file ZIP. Pastikan Anda mengunggah file .zip asli dari Admin WhatsApp.'
       );
     } finally {
       if (seq === revisionZipSeqRef.current) {
@@ -911,7 +1122,9 @@ export function ZipInspectorPanel({
     if (!trimmed) {
       setVerifiedProCode(null);
       setProCodeError(
-        'Masukkan kode khusus dari Invoice PDF (contoh: RDW-EKO3-XXXXXX-U0-S15-E20291202-XXXX atau RDW-PRO3-...).'
+        isEnglish
+          ? 'Enter the special code from your PDF Invoice (e.g. RDW-EKO3-XXXXXX-U0-S5-E20291202-XXXX or RDW-PRO3-...).'
+          : 'Masukkan kode khusus dari Invoice PDF (contoh: RDW-EKO3-XXXXXX-U0-S5-E20291202-XXXX atau RDW-PRO3-...).'
       );
       return;
     }
@@ -919,7 +1132,9 @@ export function ZipInspectorPanel({
     if (!parsed) {
       setVerifiedProCode(null);
       setProCodeError(
-        'Kode khusus tidak valid atau salah ketik. Pastikan menyalin persis seperti yang tercetak di Invoice PDF Anda.'
+        isEnglish
+          ? 'Special code is invalid or mistyped. Please copy it exactly as printed on your PDF Invoice.'
+          : 'Kode khusus tidak valid atau salah ketik. Pastikan menyalin persis seperti yang tercetak di Invoice PDF Anda.'
       );
       return;
     }
@@ -965,8 +1180,9 @@ export function ZipInspectorPanel({
           name: label,
           check: {
             status: 'error',
-            message:
-              'Masukkan nama domain minimal 3 karakter (huruf kecil a-z, angka 0-9, atau tanda hubung di tengah).',
+            message: isEnglish
+              ? 'Enter a domain name of at least 3 characters (lowercase letters a-z, numbers 0-9, or a middle hyphen).'
+              : 'Masukkan nama domain minimal 3 karakter (huruf kecil a-z, angka 0-9, atau tanda hubung di tengah).',
           },
         },
       }));
@@ -981,8 +1197,9 @@ export function ZipInspectorPanel({
           name: label,
           check: {
             status: 'error',
-            message:
-              'Ekstensi tidak termasuk Paket Ekonomis. Pilih dari daftar ekstensi Paket Ekonomis.',
+            message: isEnglish
+              ? 'Extension is not included in the Economy Package. Please pick from the Economy Package list.'
+              : 'Ekstensi tidak termasuk Paket Ekonomis. Pilih dari daftar ekstensi Paket Ekonomis.',
           },
         },
       }));
@@ -997,7 +1214,9 @@ export function ZipInspectorPanel({
           name: label,
           check: {
             status: 'error',
-            message: 'Paket Profesional mendukung ekstensi .com, .id, .net, .co.id, atau .online.',
+            message: isEnglish
+              ? 'Professional Package supports .com, .id, .net, .co.id, or .online extensions.'
+              : 'Paket Profesional mendukung ekstensi .com, .id, .net, .co.id, atau .online.',
           },
         },
       }));
@@ -1021,7 +1240,7 @@ export function ZipInspectorPanel({
     }));
 
     try {
-      const result = await checkDomainAvailabilityClient(label, tld, planId);
+      const result = await checkDomainAvailabilityClient(label, tld, planId, lang);
       if (seq !== domainCheckSeqRef.current[planId]) return;
 
       setDomainByPlan((prev) => ({
@@ -1048,7 +1267,9 @@ export function ZipInspectorPanel({
             message:
               err instanceof Error
                 ? err.message
-                : 'Gagal mengecek ketersediaan domain saat ini. Silakan coba beberapa saat lagi.',
+                : isEnglish
+                  ? 'Unable to check domain availability right now. Please try again in a moment.'
+                  : 'Gagal mengecek ketersediaan domain saat ini. Silakan coba beberapa saat lagi.',
           },
         },
       }));
@@ -1067,9 +1288,10 @@ export function ZipInspectorPanel({
     if (!isSupportedProofImage(file)) {
       setPaymentProof(null);
       setProofRejection({
-        title: 'Format berkas tidak didukung',
-        message:
-          'Bukti pembayaran harus berupa gambar JPG, PNG, atau WebP (otomatis disimpan sebagai file JPG). Silakan ulangi upload gambar resi pembayaran Anda.',
+        title: isEnglish ? 'Unsupported file format' : 'Format berkas tidak didukung',
+        message: isEnglish
+          ? 'Payment proof must be a JPG, PNG, or WebP image (automatically saved as a JPG file). Please re-upload your payment receipt image.'
+          : 'Bukti pembayaran harus berupa gambar JPG, PNG, atau WebP (otomatis disimpan sebagai file JPG). Silakan ulangi upload gambar resi pembayaran Anda.',
       });
       return;
     }
@@ -1077,9 +1299,10 @@ export function ZipInspectorPanel({
     if (file.size > MAX_PROOF_SIZE_BYTES) {
       setPaymentProof(null);
       setProofRejection({
-        title: 'Ukuran gambar terlalu besar',
-        message:
-          'Ukuran gambar bukti pembayaran melebihi 5 MB. Kompres gambar resi pembayaran lalu ulangi upload.',
+        title: isEnglish ? 'Image file is too large' : 'Ukuran gambar terlalu besar',
+        message: isEnglish
+          ? 'Payment proof image exceeds 5 MB. Please compress the receipt image and re-upload.'
+          : 'Ukuran gambar bukti pembayaran melebihi 5 MB. Kompres gambar resi pembayaran lalu ulangi upload.',
       });
       return;
     }
@@ -1089,16 +1312,17 @@ export function ZipInspectorPanel({
 
     let previewUrl = '';
     try {
-      const converted = await convertImageFileToJpeg(file);
+      const converted = await convertImageFileToJpeg(file, isEnglish);
       previewUrl = converted.previewUrl;
       const jpegFile = converted.jpegFile;
 
       if (jpegFile.size > MAX_PROOF_SIZE_BYTES) {
         URL.revokeObjectURL(previewUrl);
         setProofRejection({
-          title: 'Ukuran gambar terlalu besar',
-          message:
-            'Ukuran gambar bukti transfer setelah diproses ke JPG masih melebihi 5 MB. Gunakan gambar beresolusi lebih kecil lalu ulangi upload.',
+          title: isEnglish ? 'Image file is too large' : 'Ukuran gambar terlalu besar',
+          message: isEnglish
+            ? 'Payment proof image still exceeds 5 MB after converting to JPG. Please use a lower-resolution image and re-upload.'
+            : 'Ukuran gambar bukti transfer setelah diproses ke JPG masih melebihi 5 MB. Gunakan gambar beresolusi lebih kecil lalu ulangi upload.',
         });
         return;
       }
@@ -1112,6 +1336,7 @@ export function ZipInspectorPanel({
         expectedPlanLabel: activeExpectedPlanLabel,
         clientTimestampIso: verificationClickedAtIso,
         clientTzOffsetMinutes: verificationTzOffset,
+        language: lang,
       });
 
       if (seq !== verifySeqRef.current) {
@@ -1122,11 +1347,15 @@ export function ZipInspectorPanel({
       if (!verification.isPaymentReceipt) {
         URL.revokeObjectURL(previewUrl);
         setProofRejection({
-          title: 'Gambar bukan resi pembayaran yang sah',
+          title: isEnglish
+            ? 'Image is not a valid payment receipt'
+            : 'Gambar bukan resi pembayaran yang sah',
           detectedType: verification.detectedType,
           message:
             verification.reason ||
-            'Gambar yang Anda unggah tidak terdeteksi sebagai resi transaksi pembayaran yang sudah berhasil. Silakan ulangi upload bukti transfer BCA atau resi QRIS yang jelas.',
+            (isEnglish
+              ? 'The uploaded image was not recognized as a completed payment receipt. Please re-upload a clear BCA transfer receipt or QRIS receipt.'
+              : 'Gambar yang Anda unggah tidak terdeteksi sebagai resi transaksi pembayaran yang sudah berhasil. Silakan ulangi upload bukti transfer BCA atau resi QRIS yang jelas.'),
         });
         return;
       }
@@ -1134,11 +1363,15 @@ export function ZipInspectorPanel({
       if (!verification.destinationMatched) {
         URL.revokeObjectURL(previewUrl);
         setProofRejection({
-          title: 'Tujuan pembayaran pada resi tidak sesuai',
+          title: isEnglish
+            ? 'Payment recipient on receipt does not match'
+            : 'Tujuan pembayaran pada resi tidak sesuai',
           detectedType: verification.detectedRecipient || verification.detectedType,
           message:
             verification.reason ||
-            `Tujuan pembayaran pada resi belum sesuai. Pastikan pembayaran dilakukan ke Rekening BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} atas nama ${RAKITEN_BCA_ACCOUNT_HOLDER} atau QRIS GoPay Merchant ${RAKITEN_QRIS_MERCHANT}.`,
+            (isEnglish
+              ? `Payment destination does not match. Please ensure payment was made to BCA Account ${RAKITEN_BCA_ACCOUNT_DISPLAY} (${RAKITEN_BCA_ACCOUNT_HOLDER}) or QRIS GoPay Merchant ${RAKITEN_QRIS_MERCHANT}.`
+              : `Tujuan pembayaran pada resi belum sesuai. Pastikan pembayaran dilakukan ke Rekening BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} atas nama ${RAKITEN_BCA_ACCOUNT_HOLDER} atau QRIS GoPay Merchant ${RAKITEN_QRIS_MERCHANT}.`),
         });
         return;
       }
@@ -1146,14 +1379,20 @@ export function ZipInspectorPanel({
       if (!verification.amountMatched) {
         URL.revokeObjectURL(previewUrl);
         setProofRejection({
-          title: 'Nominal pembayaran pada resi tidak sesuai paket',
+          title: isEnglish
+            ? 'Receipt payment amount does not match package'
+            : 'Nominal pembayaran pada resi tidak sesuai paket',
           detectedType:
             verification.detectedAmount > 0
               ? formatRupiahExact(verification.detectedAmount)
-              : 'Nominal tidak terbaca',
+              : isEnglish
+                ? 'Amount unreadable'
+                : 'Nominal tidak terbaca',
           message:
             verification.reason ||
-            `Jumlah pembayaran pada resi harus sama persis dengan tagihan ${activeExpectedPlanLabel} sebesar ${formatRupiahExact(targetAmountAtVerify)}.`,
+            (isEnglish
+              ? `Payment amount on the receipt must exactly match ${activeExpectedPlanLabel} at ${formatRupiahExact(targetAmountAtVerify)}.`
+              : `Jumlah pembayaran pada resi harus sama persis dengan tagihan ${activeExpectedPlanLabel} sebesar ${formatRupiahExact(targetAmountAtVerify)}.`),
         });
         return;
       }
@@ -1161,11 +1400,17 @@ export function ZipInspectorPanel({
       if (!verification.timestampValid) {
         URL.revokeObjectURL(previewUrl);
         setProofRejection({
-          title: 'Tanggal & waktu pembayaran pada resi tidak valid',
-          detectedType: verification.detectedDateTimeText || 'Waktu tidak terbaca',
+          title: isEnglish
+            ? 'Payment date & time on receipt is invalid'
+            : 'Tanggal & waktu pembayaran pada resi tidak valid',
+          detectedType:
+            verification.detectedDateTimeText ||
+            (isEnglish ? 'Timestamp unreadable' : 'Waktu tidak terbaca'),
           message:
             verification.reason ||
-            'Tanggal dan waktu pembayaran pada resi tidak masuk akal atau tercatat setelah waktu verifikasi. Pastikan transaksi sudah selesai sebelum diunggah.',
+            (isEnglish
+              ? 'The payment date and time on the receipt is invalid or recorded after the verification click. Please make sure the transaction is completed before uploading.'
+              : 'Tanggal dan waktu pembayaran pada resi tidak masuk akal atau tercatat setelah waktu verifikasi. Pastikan transaksi sudah selesai sebelum diunggah.'),
         });
         return;
       }
@@ -1181,7 +1426,8 @@ export function ZipInspectorPanel({
         file: jpegFile,
         previewUrl,
         sizeBytes: jpegFile.size,
-        detectedType: verification.detectedType || 'Resi Pembayaran',
+        detectedType:
+          verification.detectedType || (isEnglish ? 'Payment Receipt' : 'Resi Pembayaran'),
         verifiedDestinationLabel: verification.verifiedDestinationLabel,
         verifiedAmount: verification.detectedAmount || targetAmountAtVerify,
         verifiedForAmount: targetAmountAtVerify,
@@ -1194,11 +1440,15 @@ export function ZipInspectorPanel({
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       if (seq !== verifySeqRef.current) return;
       setProofRejection({
-        title: 'Gagal memeriksa bukti pembayaran',
+        title: isEnglish
+          ? 'Failed to verify payment proof'
+          : 'Gagal memeriksa bukti pembayaran',
         message:
           err instanceof Error
             ? err.message
-            : 'Terjadi kendala saat memeriksa gambar resi pembayaran. Silakan ulangi upload.',
+            : isEnglish
+              ? 'An error occurred while checking your payment receipt image. Please try uploading again.'
+              : 'Terjadi kendala saat memeriksa gambar resi pembayaran. Silakan ulangi upload.',
       });
     } finally {
       if (seq === verifySeqRef.current) {
@@ -1249,7 +1499,7 @@ export function ZipInspectorPanel({
         : fullSelectedDomain || siteTitle;
     const resolvedCustomerName = customerName.trim() || resolvedWebsiteName;
 
-    // Issue or advance Special Free Revision Code (Ekonomis 3 Thn: 15x, Pro 1 Thn: 5x, Pro 3 Thn: 30x)
+    // Issue or advance Special Free Revision Code (Ekonomis 3 Thn: 5x, Pro 1 Thn: 5x, Pro 3 Thn: 20x)
     const activePlanQuota =
       checkoutView === 'domain'
         ? getFreeRevisionQuotaForPlan(activePlanObj.id, billingCycle)
@@ -1283,23 +1533,34 @@ export function ZipInspectorPanel({
         }
       : undefined;
 
-    const codePlanShort = nextProCodeInfo?.shortLabel || verifiedProCode?.shortLabel || 'Paket Resmi';
-    const codePlanFull = nextProCodeInfo?.planLabel || verifiedProCode?.planLabel || 'Paket Resmi';
-    const codeMaxCount = nextProCodeInfo?.maxCount ?? verifiedProCode?.maxCount ?? MAX_PROFESSIONAL_FREE_REVISIONS;
+    const codePlanShort = isEnglish
+      ? nextProCodeInfo?.shortLabelEn || verifiedProCode?.shortLabelEn || 'Official Package'
+      : nextProCodeInfo?.shortLabel || verifiedProCode?.shortLabel || 'Paket Resmi';
+    const codePlanFull = isEnglish
+      ? nextProCodeInfo?.planLabelEn || verifiedProCode?.planLabelEn || 'Official Package'
+      : nextProCodeInfo?.planLabel || verifiedProCode?.planLabel || 'Paket Resmi';
+    const codeMaxCount =
+      nextProCodeInfo?.maxCount ?? verifiedProCode?.maxCount ?? MAX_PROFESSIONAL_FREE_REVISIONS;
 
     const resolvedReceiptNumber = isFreeProRevision
-      ? `KUOTA-GRATIS (${nextProCodeInfo?.code || verifiedProCode?.code || '-'})`
+      ? `${isEnglish ? 'FREE-QUOTA' : 'KUOTA-GRATIS'} (${nextProCodeInfo?.code || verifiedProCode?.code || '-'})`
       : receiptNumber.trim() || paymentProof?.receiptNumber || '-';
 
     const resolvedPaymentMethodLabel = isFreeProRevision
-      ? `Gratis — Kuota Revisi ${codePlanFull} (${nextProCodeInfo?.usedCount ?? 1}/${codeMaxCount})`
+      ? isEnglish
+        ? `Free — ${codePlanFull} Revision Quota (${nextProCodeInfo?.usedCount ?? 1}/${codeMaxCount})`
+        : `Gratis — Kuota Revisi ${codePlanFull} (${nextProCodeInfo?.usedCount ?? 1}/${codeMaxCount})`
       : activeChannel.label;
 
     const planSummary =
       checkoutView === 'revision'
         ? isFreeProRevision
-          ? `Revisi Gratis ${codePlanShort} (${revisionCount}x · Kuota ${nextProCodeInfo?.usedCount ?? 1}/${codeMaxCount})`
-          : `Revisi Website (${revisionCount}x)`
+          ? isEnglish
+            ? `Free Revision ${codePlanShort} (${revisionCount}x · Quota ${nextProCodeInfo?.usedCount ?? 1}/${codeMaxCount})`
+            : `Revisi Gratis ${codePlanShort} (${revisionCount}x · Kuota ${nextProCodeInfo?.usedCount ?? 1}/${codeMaxCount})`
+          : isEnglish
+            ? `Website Revision (${revisionCount}x)`
+            : `Revisi Website (${revisionCount}x)`
         : `${activePlanObj.name} · ${activeDurationLabel}`;
 
     const paketAtauRevisiForExcel =
@@ -1318,8 +1579,13 @@ export function ZipInspectorPanel({
     const issuedAtIso = new Date().toISOString();
     const invoiceNumber = generateInvoiceNumber();
 
-    const domainItemDesc =
-      activePlanObj.id === 'professional'
+    const domainItemDesc = isEnglish
+      ? activePlanObj.id === 'professional'
+        ? `${activePlanObj.name} (${activeDurationLabel}) — Website, Hosting, Domain, Free ${activePlanQuota?.maxCount ?? MAX_PROFESSIONAL_FREE_REVISIONS}x Revisions & 2 Domain Emails (${trackName})`
+        : activePlanQuota
+          ? `${activePlanObj.name} (${activeDurationLabel}) — Website, Hosting, Domain & Free ${activePlanQuota.maxCount}x Revisions (${trackName})`
+          : `${activePlanObj.name} (${activeDurationLabel}) — Website Build, Hosting & Domain (${trackName})`
+      : activePlanObj.id === 'professional'
         ? `${activePlanObj.name} (${activeDurationLabel}) — Website, Hosting, Domain, Gratis ${activePlanQuota?.maxCount ?? MAX_PROFESSIONAL_FREE_REVISIONS}x Revisi & 2 Email Domain (${trackName})`
         : activePlanQuota
           ? `${activePlanObj.name} (${activeDurationLabel}) — Website, Hosting, Domain & Gratis ${activePlanQuota.maxCount}x Revisi (${trackName})`
@@ -1338,11 +1604,19 @@ export function ZipInspectorPanel({
       itemDescription:
         checkoutView === 'revision'
           ? isFreeProRevision
-            ? `Layanan Revisi Website Gratis — Kuota ${codePlanFull} (${trackName})`
-            : `Layanan Revisi Website Tambahan (${trackName})`
+            ? isEnglish
+              ? `Free Website Revision Service — ${codePlanFull} Quota (${trackName})`
+              : `Layanan Revisi Website Gratis — Kuota ${codePlanFull} (${trackName})`
+            : isEnglish
+              ? `Additional Website Revision Service (${trackName})`
+              : `Layanan Revisi Website Tambahan (${trackName})`
           : domainItemDesc,
       quantityLabel:
-        checkoutView === 'revision' ? `${revisionCount}x Perubahan` : activeDurationLabel,
+        checkoutView === 'revision'
+          ? isEnglish
+            ? `${revisionCount}x Changes`
+            : `${revisionCount}x Perubahan`
+          : activeDurationLabel,
       unitPriceFormatted:
         checkoutView === 'revision'
           ? isFreeProRevision
@@ -1355,49 +1629,90 @@ export function ZipInspectorPanel({
       revisionNotes: checkoutView === 'revision' ? revisionNotes.trim() || undefined : undefined,
       zipFilename: expectedFilename,
       professionalRevisionCode: nextProCodeInfo?.code,
-      professionalRevisionPlanLabel: nextProCodeInfo?.planLabel,
+      professionalRevisionPlanLabel: isEnglish
+        ? nextProCodeInfo?.planLabelEn
+        : nextProCodeInfo?.planLabel,
       professionalRevisionUsed: nextProCodeInfo?.usedCount,
       professionalRevisionRemaining: nextProCodeInfo?.remainingCount,
       professionalRevisionMax: nextProCodeInfo?.maxCount,
-      professionalRevisionExpiresLabel: nextProCodeInfo?.expiresDateFormatted,
-      professionalRevisionValiditySummary: nextProCodeInfo?.validitySummary,
+      professionalRevisionExpiresLabel: isEnglish
+        ? nextProCodeInfo?.expiresDateFormattedEn
+        : nextProCodeInfo?.expiresDateFormatted,
+      professionalRevisionValiditySummary: isEnglish
+        ? nextProCodeInfo?.validitySummaryEn
+        : nextProCodeInfo?.validitySummary,
       professionalRevisionIsExpired: nextProCodeInfo?.isExpired,
       isFreeProfessionalRevision: isFreeProRevision,
+      language: lang,
     };
 
-    const adminNotificationLines = [
-      `[NOTIFIKASI PEMBAYARAN SELESAI — RakitenDW.web.id]`,
-      ``,
-      `Halo Admin RakitenDW, saya telah menyelesaikan ${
-        checkoutView === 'revision'
-          ? isFreeProRevision
-            ? `pengajuan Revisi Gratis (Kuota ${codePlanFull})`
-            : 'pembayaran Revisi Website'
-          : 'pembayaran Pembuatan Website & Domain'
-      }:`,
-      `• Dari WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
-      `• Nomor Invoice: ${invoiceNumber}`,
-      `• Nama Pemesan: ${resolvedCustomerName}`,
-      `• Nama Website / Domain: ${resolvedWebsiteName}`,
-      `• Kategori Jalur: ${trackName}`,
-      `• Paket / Layanan: ${planSummary}`,
-      `• Total Pembayaran: ${
-        isFreeProRevision ? `Rp. 0.00 (GRATIS · Kuota ${codePlanShort})` : activeTotalFormatted
-      }`,
-      `• Metode: ${resolvedPaymentMethodLabel}`,
-      `• No. Resi / Referensi: ${resolvedReceiptNumber}`,
-      ...(nextProCodeInfo
-        ? [
-            `• Kode Khusus Revisi (${nextProCodeInfo.planLabel}): ${nextProCodeInfo.code} (Terpakai ${nextProCodeInfo.usedCount}/${nextProCodeInfo.maxCount}, Sisa ${nextProCodeInfo.remainingCount}x · Berlaku s/d ${nextProCodeInfo.expiresDateFormatted})`,
-          ]
-        : []),
-      `• Nama File ZIP: ${expectedFilename}`,
-      ...(checkoutView === 'revision' && revisionNotes.trim()
-        ? [`• Catatan Revisi: ${revisionNotes.trim()}`]
-        : []),
-      ``,
-      `Mohon diproses ya Admin. Pesan ini dikirim melalui nomor WhatsApp terdaftar saya. Terima kasih.`,
-    ];
+    const adminNotificationLines = isEnglish
+      ? [
+          `[PAYMENT COMPLETED NOTIFICATION — RakitenDW.web.id]`,
+          ``,
+          `Hello RakitenDW Admin, I have completed ${
+            checkoutView === 'revision'
+              ? isFreeProRevision
+                ? `a Free Revision submission (${codePlanFull} Quota)`
+                : 'Website Revision payment'
+              : 'Website Build & Domain payment'
+          }:`,
+          `• Registered WhatsApp: ${formattedWa || rawWa.trim() || '-'}`,
+          `• Invoice Number: ${invoiceNumber}`,
+          `• Customer Name: ${resolvedCustomerName}`,
+          `• Website / Domain: ${resolvedWebsiteName}`,
+          `• Track Category: ${trackName}`,
+          `• Package / Service: ${planSummary}`,
+          `• Total Paid: ${
+            isFreeProRevision ? `Rp. 0.00 (FREE · ${codePlanShort} Quota)` : activeTotalFormatted
+          }`,
+          `• Payment Method: ${resolvedPaymentMethodLabel}`,
+          `• Receipt / Ref No.: ${resolvedReceiptNumber}`,
+          ...(nextProCodeInfo
+            ? [
+                `• Special Revision Code (${nextProCodeInfo.planLabelEn}): ${nextProCodeInfo.code} (Used ${nextProCodeInfo.usedCount}/${nextProCodeInfo.maxCount}, ${nextProCodeInfo.remainingCount}x left · Valid until ${nextProCodeInfo.expiresDateFormattedEn})`,
+              ]
+            : []),
+          `• ZIP Filename: ${expectedFilename}`,
+          ...(checkoutView === 'revision' && revisionNotes.trim()
+            ? [`• Revision Notes: ${revisionNotes.trim()}`]
+            : []),
+          ``,
+          `Please process this, Admin. This notification was sent from my registered WhatsApp number. Thank you.`,
+        ]
+      : [
+          `[NOTIFIKASI PEMBAYARAN SELESAI — RakitenDW.web.id]`,
+          ``,
+          `Halo Admin RakitenDW, saya telah menyelesaikan ${
+            checkoutView === 'revision'
+              ? isFreeProRevision
+                ? `pengajuan Revisi Gratis (Kuota ${codePlanFull})`
+                : 'pembayaran Revisi Website'
+              : 'pembayaran Pembuatan Website & Domain'
+          }:`,
+          `• Dari WA Terdaftar: ${formattedWa || rawWa.trim() || '-'}`,
+          `• Nomor Invoice: ${invoiceNumber}`,
+          `• Nama Pemesan: ${resolvedCustomerName}`,
+          `• Nama Website / Domain: ${resolvedWebsiteName}`,
+          `• Kategori Jalur: ${trackName}`,
+          `• Paket / Layanan: ${planSummary}`,
+          `• Total Pembayaran: ${
+            isFreeProRevision ? `Rp. 0.00 (GRATIS · Kuota ${codePlanShort})` : activeTotalFormatted
+          }`,
+          `• Metode: ${resolvedPaymentMethodLabel}`,
+          `• No. Resi / Referensi: ${resolvedReceiptNumber}`,
+          ...(nextProCodeInfo
+            ? [
+                `• Kode Khusus Revisi (${nextProCodeInfo.planLabel}): ${nextProCodeInfo.code} (Terpakai ${nextProCodeInfo.usedCount}/${nextProCodeInfo.maxCount}, Sisa ${nextProCodeInfo.remainingCount}x · Berlaku s/d ${nextProCodeInfo.expiresDateFormatted})`,
+              ]
+            : []),
+          `• Nama File ZIP: ${expectedFilename}`,
+          ...(checkoutView === 'revision' && revisionNotes.trim()
+            ? [`• Catatan Revisi: ${revisionNotes.trim()}`]
+            : []),
+          ``,
+          `Mohon diproses ya Admin. Pesan ini dikirim melalui nomor WhatsApp terdaftar saya. Terima kasih.`,
+        ];
     const adminNotificationText = adminNotificationLines.join('\n');
     const adminNotificationWaUrl = `https://wa.me/${RAKITEN_PAYMENT_WA_NUMBER}?text=${encodeURIComponent(
       adminNotificationText
@@ -1424,12 +1739,18 @@ export function ZipInspectorPanel({
       adminNotificationWaUrl,
       adminNotificationText,
       professionalRevisionCode: nextProCodeInfo?.code,
-      professionalRevisionPlanLabel: nextProCodeInfo?.planLabel,
+      professionalRevisionPlanLabel: isEnglish
+        ? nextProCodeInfo?.planLabelEn
+        : nextProCodeInfo?.planLabel,
       professionalRevisionUsed: nextProCodeInfo?.usedCount,
       professionalRevisionRemaining: nextProCodeInfo?.remainingCount,
       professionalRevisionMax: nextProCodeInfo?.maxCount,
-      professionalRevisionExpiresLabel: nextProCodeInfo?.expiresDateFormatted,
-      professionalRevisionValiditySummary: nextProCodeInfo?.validitySummary,
+      professionalRevisionExpiresLabel: isEnglish
+        ? nextProCodeInfo?.expiresDateFormattedEn
+        : nextProCodeInfo?.expiresDateFormatted,
+      professionalRevisionValiditySummary: isEnglish
+        ? nextProCodeInfo?.validitySummaryEn
+        : nextProCodeInfo?.validitySummary,
       professionalRevisionIsExpired: nextProCodeInfo?.isExpired,
       isFreeProfessionalRevision: isFreeProRevision,
       driveUploaded: false,
@@ -1463,6 +1784,7 @@ export function ZipInspectorPanel({
           invoicePdf: generatedInvoice,
           professionalRevision: proZipMeta,
           overrideFilename: expectedFilename,
+          lang,
         });
         zipBlob = revBundle.blob;
         zipFilename = revBundle.filename;
@@ -1476,6 +1798,7 @@ export function ZipInspectorPanel({
           generatedInvoice,
           {
             overrideFilename: expectedFilename,
+            lang,
             ...(proZipMeta ? { professionalRevision: proZipMeta } : {}),
           }
         );
@@ -1522,7 +1845,7 @@ export function ZipInspectorPanel({
         },
       };
 
-      const uploadRes = await uploadZipToDriveClient(driveUploadPayload);
+      const uploadRes = await uploadZipToDriveClient(driveUploadPayload, lang);
 
       const finalSummary: PaymentCompletionSummary = {
         ...summaryBase,
@@ -1544,7 +1867,9 @@ export function ZipInspectorPanel({
       const errMsg =
         err instanceof Error && err.message
           ? err.message
-          : 'Terjadi gangguan saat membuat atau mengirim file ZIP ke Google Drive.';
+          : isEnglish
+            ? 'An error occurred while creating or uploading the ZIP file to Google Drive.'
+            : 'Terjadi gangguan saat membuat atau mengirim file ZIP ke Google Drive.';
       const finalSummary: PaymentCompletionSummary = {
         ...summaryBase,
         driveUploaded: false,
@@ -1564,11 +1889,15 @@ export function ZipInspectorPanel({
       <div className="space-y-3">
         <h2 className="text-sm font-semibold text-slate-900">
           {checkoutView === 'revision'
-            ? '2. Pilih Metode Pembayaran'
-            : '3. Pilih Metode Pembayaran'}
+            ? isEnglish
+              ? '2. Choose Payment Method'
+              : '2. Pilih Metode Pembayaran'
+            : isEnglish
+              ? '3. Choose Payment Method'
+              : '3. Pilih Metode Pembayaran'}
         </h2>
         <div className="space-y-2.5">
-          {PAYMENT_CHANNELS.map((channel) => {
+          {paymentChannels.map((channel) => {
             const Icon = channel.icon;
             const active = selectedChannel === channel.id;
             return (
@@ -1605,7 +1934,7 @@ export function ZipInspectorPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-900">
-                  Scan QRIS Resmi Pembayaran
+                  {isEnglish ? 'Scan Official Payment QRIS' : 'Scan QRIS Resmi Pembayaran'}
                 </p>
                 <p className="text-sm font-bold text-slate-950">
                   {RAKITEN_QRIS_MERCHANT}{' '}
@@ -1620,7 +1949,7 @@ export function ZipInspectorPanel({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-950 bg-white border border-sky-300 hover:bg-sky-100/70 rounded-lg transition-colors whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 text-sky-800" aria-hidden="true" />
-                <span>Simpan QRIS</span>
+                <span>{isEnglish ? 'Save QRIS' : 'Simpan QRIS'}</span>
               </a>
             </div>
 
@@ -1628,14 +1957,18 @@ export function ZipInspectorPanel({
               <div className="w-full max-w-[270px] rounded-xl overflow-hidden border border-sky-200 bg-white shadow-xs">
                 <img
                   src={RAKITEN_QRIS_IMAGE_URL}
-                  alt={`QRIS Pembayaran ${RAKITEN_QRIS_MERCHANT}`}
+                  alt={
+                    isEnglish
+                      ? `Payment QRIS ${RAKITEN_QRIS_MERCHANT}`
+                      : `QRIS Pembayaran ${RAKITEN_QRIS_MERCHANT}`
+                  }
                   className="w-full h-auto block"
                 />
               </div>
             </div>
 
             <div className="pt-2.5 border-t border-sky-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-950">
-              <span>Nominal yang dibayar</span>
+              <span>{isEnglish ? 'Amount to pay' : 'Nominal yang dibayar'}</span>
               <strong className="font-bold tabular-nums">{activeTotalFormatted}</strong>
             </div>
           </div>
@@ -1646,13 +1979,15 @@ export function ZipInspectorPanel({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="space-y-0.5">
                 <p className="text-[11px] font-semibold uppercase tracking-wide text-sky-900">
-                  Rekening Tujuan Transfer Bank BCA
+                  {isEnglish
+                    ? 'Official BCA Bank Transfer Account'
+                    : 'Rekening Tujuan Transfer Bank BCA'}
                 </p>
                 <p className="text-lg font-extrabold font-mono text-slate-950 tabular-nums tracking-tight">
                   {RAKITEN_BCA_ACCOUNT_DISPLAY}
                 </p>
                 <p className="text-xs font-semibold text-slate-800">
-                  a.n. {RAKITEN_BCA_ACCOUNT_HOLDER}
+                  {isEnglish ? 'Account Holder:' : 'a.n.'} {RAKITEN_BCA_ACCOUNT_HOLDER}
                 </p>
               </div>
 
@@ -1670,19 +2005,19 @@ export function ZipInspectorPanel({
                 {copiedBca ? (
                   <>
                     <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
-                    <span>Tersalin</span>
+                    <span>{isEnglish ? 'Copied' : 'Tersalin'}</span>
                   </>
                 ) : (
                   <>
                     <Copy className="w-3.5 h-3.5 text-sky-800" aria-hidden="true" />
-                    <span>Salin Nomor</span>
+                    <span>{isEnglish ? 'Copy Number' : 'Salin Nomor'}</span>
                   </>
                 )}
               </button>
             </div>
 
             <div className="pt-2 border-t border-sky-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-sky-950">
-              <span>Nominal yang ditransfer</span>
+              <span>{isEnglish ? 'Amount to transfer' : 'Nominal yang ditransfer'}</span>
               <strong className="font-bold tabular-nums">{activeTotalFormatted}</strong>
             </div>
           </div>
@@ -1694,16 +2029,36 @@ export function ZipInspectorPanel({
         <div>
           <h2 className="text-sm font-semibold text-slate-900">
             {checkoutView === 'revision'
-              ? '3. Upload Bukti Pembayaran Revisi'
-              : '4. Upload Bukti Pembayaran'}{' '}
+              ? isEnglish
+                ? '3. Upload Revision Payment Proof'
+                : '3. Upload Bukti Pembayaran Revisi'
+              : isEnglish
+                ? '4. Upload Payment Proof'
+                : '4. Upload Bukti Pembayaran'}{' '}
             <span className="text-rose-600">*</span>
           </h2>
           <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
-            Unggah tangkapan layar atau foto struk transfer sebesar{' '}
-            <strong className="text-slate-800 tabular-nums">{activeTotalFormatted}</strong> (maks. 5
-            MB). Bukti transfer disimpan dalam format <strong>JPG</strong> bernama{' '}
-            <span className="font-mono font-semibold text-slate-700">{expectedProofFilename}</span>{' '}
-            di dalam satu paket website Anda.
+            {isEnglish ? (
+              <>
+                Upload a screenshot or photo of your transfer receipt for{' '}
+                <strong className="text-slate-800 tabular-nums">{activeTotalFormatted}</strong> (max
+                5 MB). The payment proof is saved in <strong>JPG</strong> format as{' '}
+                <span className="font-mono font-semibold text-slate-700">
+                  {expectedProofFilename}
+                </span>{' '}
+                inside your website package.
+              </>
+            ) : (
+              <>
+                Unggah tangkapan layar atau foto struk transfer sebesar{' '}
+                <strong className="text-slate-800 tabular-nums">{activeTotalFormatted}</strong>{' '}
+                (maks. 5 MB). Bukti transfer disimpan dalam format <strong>JPG</strong> bernama{' '}
+                <span className="font-mono font-semibold text-slate-700">
+                  {expectedProofFilename}
+                </span>{' '}
+                di dalam satu paket website Anda.
+              </>
+            )}
           </p>
         </div>
 
@@ -1714,7 +2069,7 @@ export function ZipInspectorPanel({
           accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
           onChange={handleProofFileChange}
           className="hidden"
-          aria-label="Upload bukti pembayaran"
+          aria-label={isEnglish ? 'Upload payment proof' : 'Upload bukti pembayaran'}
         />
 
         {paymentProof ? (
@@ -1723,7 +2078,7 @@ export function ZipInspectorPanel({
               <div className="w-20 h-20 rounded-lg overflow-hidden border border-slate-200 bg-white shrink-0">
                 <img
                   src={paymentProof.previewUrl}
-                  alt="Pratinjau bukti pembayaran"
+                  alt={isEnglish ? 'Payment proof preview' : 'Pratinjau bukti pembayaran'}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-cover"
                 />
@@ -1731,24 +2086,32 @@ export function ZipInspectorPanel({
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
                   <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
-                  <span>Resi terverifikasi ({paymentProof.detectedType})</span>
+                  <span>
+                    {isEnglish
+                      ? `Receipt verified (${paymentProof.detectedType})`
+                      : `Resi terverifikasi (${paymentProof.detectedType})`}
+                  </span>
                 </div>
                 {paymentProof.verifiedDestinationLabel && (
                   <p className="text-[11px] font-semibold text-emerald-800">
-                    Tujuan sesuai: {paymentProof.verifiedDestinationLabel}
+                    {isEnglish ? 'Matched recipient:' : 'Tujuan sesuai:'}{' '}
+                    {paymentProof.verifiedDestinationLabel}
                   </p>
                 )}
                 <p className="text-[11px] font-semibold text-emerald-800 tabular-nums">
-                  Nominal sesuai: {formatRupiahExact(paymentProof.verifiedAmount)}
+                  {isEnglish ? 'Matched amount:' : 'Nominal sesuai:'}{' '}
+                  {formatRupiahExact(paymentProof.verifiedAmount)}
                   {paymentProof.verifiedPaymentDateTime
-                    ? ` · Waktu: ${paymentProof.verifiedPaymentDateTime}`
+                    ? ` · ${isEnglish ? 'Time' : 'Waktu'}: ${paymentProof.verifiedPaymentDateTime}`
                     : ''}
                 </p>
                 <p className="text-xs font-mono font-semibold text-slate-800 truncate">
                   {expectedProofFilename}
                 </p>
                 <p className="text-[11px] text-slate-500 tabular-nums">
-                  Format JPG (ikut dikemas di dalam file ZIP) · {formatBytes(paymentProof.sizeBytes)}
+                  {isEnglish
+                    ? `JPG format (bundled inside your ZIP file) · ${formatBytes(paymentProof.sizeBytes)}`
+                    : `Format JPG (ikut dikemas di dalam file ZIP) · ${formatBytes(paymentProof.sizeBytes)}`}
                 </p>
                 <div className="pt-1 flex flex-wrap items-center gap-2">
                   <button
@@ -1758,7 +2121,7 @@ export function ZipInspectorPanel({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
                   >
                     <ImagePlus className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Ganti Bukti</span>
+                    <span>{isEnglish ? 'Change Proof' : 'Ganti Bukti'}</span>
                   </button>
                   <button
                     type="button"
@@ -1772,7 +2135,7 @@ export function ZipInspectorPanel({
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:text-rose-700 hover:border-rose-200 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Hapus</span>
+                    <span>{isEnglish ? 'Remove' : 'Hapus'}</span>
                   </button>
                 </div>
               </div>
@@ -1783,19 +2146,26 @@ export function ZipInspectorPanel({
                 htmlFor="zip-receipt-number"
                 className="block text-[11px] font-semibold text-slate-800 mb-1"
               >
-                Nomor Resi / No. Referensi Pembayaran
+                {isEnglish
+                  ? 'Receipt / Payment Reference Number'
+                  : 'Nomor Resi / No. Referensi Pembayaran'}
               </label>
               <input
                 id="zip-receipt-number"
                 type="text"
                 value={receiptNumber}
                 onChange={(e) => setReceiptNumber(e.target.value)}
-                placeholder="Terisi otomatis dari resi (atau ketik manual jika tidak terbaca)"
+                placeholder={
+                  isEnglish
+                    ? 'Auto-filled from receipt (or type manually if unreadable)'
+                    : 'Terisi otomatis dari resi (atau ketik manual jika tidak terbaca)'
+                }
                 className="w-full px-3 py-2 text-xs font-mono rounded-lg border border-teal-300/90 bg-white text-slate-900 focus:outline-none focus:border-teal-700"
               />
               <p className="mt-1 text-[11px] text-slate-600">
-                Dicatat otomatis ke file Excel catatan Admin di Google Drive bersama nama, nomor WA,
-                nama website, dan paket/revisi Anda.
+                {isEnglish
+                  ? 'Automatically logged into the Admin Excel record on Google Drive along with your name, WhatsApp number, website name, and package/revision.'
+                  : 'Dicatat otomatis ke file Excel catatan Admin di Google Drive bersama nama, nomor WA, nama website, dan paket/revisi Anda.'}
               </p>
             </div>
           </div>
@@ -1816,13 +2186,21 @@ export function ZipInspectorPanel({
             <div className="space-y-0.5">
               <p className="text-xs sm:text-sm font-semibold text-slate-900">
                 {isProcessingProof
-                  ? 'Memeriksa tujuan, nominal, & waktu resi...'
-                  : 'Pilih Gambar Resi Pembayaran'}
+                  ? isEnglish
+                    ? 'Verifying recipient, amount & timestamp...'
+                    : 'Memeriksa tujuan, nominal, & waktu resi...'
+                  : isEnglish
+                    ? 'Choose Payment Receipt Image'
+                    : 'Pilih Gambar Resi Pembayaran'}
               </p>
               <p className="text-[11px] text-slate-500">
                 {isProcessingProof
-                  ? `Mengecek tujuan BCA / QRIS, nominal ${activeTotalFormatted}, & waktu transaksi`
-                  : `Wajib terlihat tujuan BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} / QRIS ${RAKITEN_QRIS_MERCHANT}, nominal ${activeTotalFormatted}, & tanggal/waktu transaksi`}
+                  ? isEnglish
+                    ? `Checking BCA / QRIS destination, amount ${activeTotalFormatted}, & transaction timestamp`
+                    : `Mengecek tujuan BCA / QRIS, nominal ${activeTotalFormatted}, & waktu transaksi`
+                  : isEnglish
+                    ? `Must clearly show BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} / QRIS ${RAKITEN_QRIS_MERCHANT}, amount ${activeTotalFormatted}, & transaction date/time`
+                    : `Wajib terlihat tujuan BCA ${RAKITEN_BCA_ACCOUNT_DISPLAY} / QRIS ${RAKITEN_QRIS_MERCHANT}, nominal ${activeTotalFormatted}, & tanggal/waktu transaksi`}
               </p>
             </div>
           </button>
@@ -1838,12 +2216,15 @@ export function ZipInspectorPanel({
               <div className="space-y-1 min-w-0">
                 <p className="font-semibold text-rose-950">
                   {proofRejection.title}
-                  {proofRejection.detectedType ? ` (Terdeteksi: ${proofRejection.detectedType})` : ''}
+                  {proofRejection.detectedType
+                    ? ` (${isEnglish ? 'Detected' : 'Terdeteksi'}: ${proofRejection.detectedType})`
+                    : ''}
                 </p>
                 <p className="leading-relaxed text-rose-800">{proofRejection.message}</p>
                 <p className="text-rose-900 font-medium">
-                  Silakan ulangi upload dengan foto atau tangkapan layar resi transfer, QRIS, atau
-                  struk e-wallet yang sudah berhasil dibayar.
+                  {isEnglish
+                    ? 'Please re-upload a clear photo or screenshot of a completed bank transfer, QRIS, or e-wallet payment receipt.'
+                    : 'Silakan ulangi upload dengan foto atau tangkapan layar resi transfer, QRIS, atau struk e-wallet yang sudah berhasil dibayar.'}
                 </p>
               </div>
             </div>
@@ -1855,7 +2236,9 @@ export function ZipInspectorPanel({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-lg transition-colors cursor-pointer disabled:opacity-60"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Ulangi Upload Resi Pembayaran</span>
+                <span>
+                  {isEnglish ? 'Re-upload Payment Receipt' : 'Ulangi Upload Resi Pembayaran'}
+                </span>
               </button>
             </div>
           </div>
@@ -1880,10 +2263,16 @@ export function ZipInspectorPanel({
             )}
             <span>
               {driveStatus.state === 'uploading'
-                ? 'Menyimpan Berkas & Memproses Pembayaran...'
+                ? isEnglish
+                  ? 'Saving Package & Processing Payment...'
+                  : 'Menyimpan Berkas & Memproses Pembayaran...'
                 : checkoutView === 'revision'
-                  ? 'Konfirmasi & Selesaikan Pembayaran Revisi'
-                  : 'Konfirmasi Finalisasi & Selesaikan Pembayaran'}
+                  ? isEnglish
+                    ? 'Confirm & Complete Revision Payment'
+                    : 'Konfirmasi & Selesaikan Pembayaran Revisi'
+                  : isEnglish
+                    ? 'Confirm Finalization & Complete Payment'
+                    : 'Konfirmasi Finalisasi & Selesaikan Pembayaran'}
             </span>
           </button>
         ) : (
@@ -1899,18 +2288,32 @@ export function ZipInspectorPanel({
             )}
             <span>
               {checkoutView === 'revision' && isProcessingRevisionZip
-                ? 'Memeriksa File ZIP dari Admin...'
+                ? isEnglish
+                  ? 'Inspecting Admin ZIP File...'
+                  : 'Memeriksa File ZIP dari Admin...'
                 : checkoutView === 'revision' && !revisionZip
-                  ? 'Unggah File ZIP Website dari Admin (WA) Terlebih Dahulu'
+                  ? isEnglish
+                    ? 'Upload Website ZIP File from Admin (WA) First'
+                    : 'Unggah File ZIP Website dari Admin (WA) Terlebih Dahulu'
                   : checkoutView === 'domain' && !isDomainValid
-                    ? 'Isi Nama Domain yang Valid Terlebih Dahulu'
+                    ? isEnglish
+                      ? 'Enter a Valid Domain Name First'
+                      : 'Isi Nama Domain yang Valid Terlebih Dahulu'
                     : checkoutView === 'domain' && isSelectedDomainTaken
-                      ? 'Domain Sudah Terdaftar — Pilih Nama Domain Lain'
+                      ? isEnglish
+                        ? 'Domain Already Taken — Choose Another Name'
+                        : 'Domain Sudah Terdaftar — Pilih Nama Domain Lain'
                       : !isWaValid
-                        ? 'Lengkapi Nomor WhatsApp di Tab WhatsApp Terlebih Dahulu'
+                        ? isEnglish
+                          ? 'Complete Your WhatsApp Number in the WhatsApp Tab First'
+                          : 'Lengkapi Nomor WhatsApp di Tab WhatsApp Terlebih Dahulu'
                         : isProcessingProof
-                          ? 'Memeriksa Resi Pembayaran...'
-                          : 'Unggah Resi Pembayaran Terlebih Dahulu'}
+                          ? isEnglish
+                            ? 'Verifying Payment Receipt...'
+                            : 'Memeriksa Resi Pembayaran...'
+                          : isEnglish
+                            ? 'Upload Payment Receipt First'
+                            : 'Unggah Resi Pembayaran Terlebih Dahulu'}
             </span>
           </button>
         )}
@@ -1921,20 +2324,37 @@ export function ZipInspectorPanel({
             <div className="text-xs text-teal-950 space-y-1 leading-relaxed">
               <p className="font-semibold">
                 {checkoutView === 'revision'
-                  ? `Berkas revisi, bukti pembayaran JPG & catatan Excel tersimpan di Google Drive (${driveStatus.folderName})`
-                  : `Paket website, bukti transfer JPG & catatan Excel tersimpan di Google Drive (${driveStatus.folderName})`}
+                  ? isEnglish
+                    ? `Revision bundle, JPG payment proof & Excel log saved to Google Drive (${driveStatus.folderName})`
+                    : `Berkas revisi, bukti pembayaran JPG & catatan Excel tersimpan di Google Drive (${driveStatus.folderName})`
+                  : isEnglish
+                    ? `Website package, JPG payment proof & Excel log saved to Google Drive (${driveStatus.folderName})`
+                    : `Paket website, bukti transfer JPG & catatan Excel tersimpan di Google Drive (${driveStatus.folderName})`}
               </p>
               <p className="font-mono text-[11px] text-teal-900">
-                File Paket: {driveStatus.filename}
+                {isEnglish ? 'Package File:' : 'File Paket:'} {driveStatus.filename}
                 <br />
-                Bukti transfer di dalam paket: {driveStatus.proofFilename}
+                {isEnglish ? 'Payment proof inside package:' : 'Bukti transfer di dalam paket:'}{' '}
+                {driveStatus.proofFilename}
               </p>
               <p>
-                Setelah pembayaran terverifikasi,{' '}
-                {checkoutView === 'revision'
-                  ? 'permintaan revisi website Anda akan segera diproses oleh Admin melalui nomor WhatsApp terdaftar '
-                  : `aktivasi domain ${fullSelectedDomain} dan paket website Anda akan segera diproses melalui nomor WhatsApp terdaftar `}
-                <strong className="tabular-nums">{formattedWa}</strong>.
+                {isEnglish ? (
+                  <>
+                    Once payment is verified,{' '}
+                    {checkoutView === 'revision'
+                      ? 'your website revision request will be processed promptly by Admin via your registered WhatsApp '
+                      : `activation for ${fullSelectedDomain} and your website package will be processed via your registered WhatsApp `}
+                    <strong className="tabular-nums">{formattedWa}</strong>.
+                  </>
+                ) : (
+                  <>
+                    Setelah pembayaran terverifikasi,{' '}
+                    {checkoutView === 'revision'
+                      ? 'permintaan revisi website Anda akan segera diproses oleh Admin melalui nomor WhatsApp terdaftar '
+                      : `aktivasi domain ${fullSelectedDomain} dan paket website Anda akan segera diproses melalui nomor WhatsApp terdaftar `}
+                    <strong className="tabular-nums">{formattedWa}</strong>.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -1945,7 +2365,9 @@ export function ZipInspectorPanel({
             <AlertCircle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="text-xs text-amber-950 space-y-1 leading-relaxed">
               <p className="font-semibold">
-                Penyimpanan otomatis ke Google Drive ({TARGET_DRIVE_FOLDER}) belum aktif
+                {isEnglish
+                  ? `Automatic saving to Google Drive (${TARGET_DRIVE_FOLDER}) is not active yet`
+                  : `Penyimpanan otomatis ke Google Drive (${TARGET_DRIVE_FOLDER}) belum aktif`}
               </p>
               <p>{driveStatus.message}</p>
             </div>
@@ -1955,9 +2377,9 @@ export function ZipInspectorPanel({
         <p className="flex items-center gap-1.5 text-[11px] text-slate-500">
           <ShieldCheck className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
           <span>
-            Tanpa perlu login Google — file ZIP website, bukti pembayaran, dan catatan Excel admin
-            otomatis tersimpan di folder {TARGET_DRIVE_FOLDER} ({TARGET_DRIVE_EMAIL}) setelah
-            pembayaran dikonfirmasi.
+            {isEnglish
+              ? `No Google sign-in required — your website ZIP, payment proof, and Admin Excel log are automatically saved to the ${TARGET_DRIVE_FOLDER} folder (${TARGET_DRIVE_EMAIL}) upon confirmation.`
+              : `Tanpa perlu login Google — file ZIP website, bukti pembayaran, dan catatan Excel admin otomatis tersimpan di folder ${TARGET_DRIVE_FOLDER} (${TARGET_DRIVE_EMAIL}) setelah pembayaran dikonfirmasi.`}
           </span>
         </p>
       </div>
@@ -1975,23 +2397,39 @@ export function ZipInspectorPanel({
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-950 transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Kembali ke Pendaftaran Domain</span>
+            <span>
+              {isEnglish ? 'Back to Domain Registration' : 'Kembali ke Pendaftaran Domain'}
+            </span>
           </button>
-          <span className="text-xs font-semibold text-teal-800">Pembayaran Revisi Tambahan</span>
+          <span className="text-xs font-semibold text-teal-800">
+            {isEnglish ? 'Additional Revision Checkout' : 'Pembayaran Revisi Tambahan'}
+          </span>
         </div>
 
         <div>
           <p className="text-xs font-medium text-teal-800">
-            Layanan Revisi Website · Jalur {trackName}
+            {isEnglish
+              ? `Website Revision Service · ${trackName} Track`
+              : `Layanan Revisi Website · Jalur ${trackName}`}
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-            Pembayaran Revisi Website Tambahan
+            {isEnglish ? 'Additional Website Revision Checkout' : 'Pembayaran Revisi Website Tambahan'}
           </h1>
           <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-            Unggah file <strong>.zip</strong> website yang dikirimkan Admin melalui WhatsApp,
-            lengkapi catatan revisi, lalu unggah bukti pembayaran sebesar{' '}
-            <strong>{revisionFeeLabel}</strong> per perubahan (khusus jalur{' '}
-            <strong>{trackName}</strong>).
+            {isEnglish ? (
+              <>
+                Upload the website <strong>.zip</strong> file sent by Admin via WhatsApp, add your
+                revision notes, then upload payment proof of <strong>{revisionFeeLabel}</strong> per
+                change (for the <strong>{trackName}</strong> track).
+              </>
+            ) : (
+              <>
+                Unggah file <strong>.zip</strong> website yang dikirimkan Admin melalui WhatsApp,
+                lengkapi catatan revisi, lalu unggah bukti pembayaran sebesar{' '}
+                <strong>{revisionFeeLabel}</strong> per perubahan (khusus jalur{' '}
+                <strong>{trackName}</strong>).
+              </>
+            )}
           </p>
         </div>
 
@@ -1999,13 +2437,26 @@ export function ZipInspectorPanel({
         <div className="p-5 rounded-xl bg-white border border-slate-200 space-y-3.5">
           <div>
             <h2 className="text-sm font-semibold text-slate-900">
-              1. Upload File ZIP Website dari Admin (WhatsApp){' '}
+              {isEnglish
+                ? '1. Upload Website ZIP File from Admin (WhatsApp)'
+                : '1. Upload File ZIP Website dari Admin (WhatsApp)'}{' '}
               <span className="text-rose-600">*</span>
             </h2>
             <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">
-              Pilih berkas <span className="font-mono font-semibold text-slate-700">.zip</span>{' '}
-              website yang sebelumnya dikirimkan oleh Admin RakitenDW melalui WhatsApp (maks. 25
-              MB). Catatan revisi dan bukti pembayaran akan digabungkan langsung ke dalam paket ini.
+              {isEnglish ? (
+                <>
+                  Select the <span className="font-mono font-semibold text-slate-700">.zip</span>{' '}
+                  file previously delivered by RakitenDW Admin via WhatsApp (max 25 MB). Your
+                  revision notes and payment proof will be bundled directly into this package.
+                </>
+              ) : (
+                <>
+                  Pilih berkas <span className="font-mono font-semibold text-slate-700">.zip</span>{' '}
+                  website yang sebelumnya dikirimkan oleh Admin RakitenDW melalui WhatsApp (maks. 25
+                  MB). Catatan revisi dan bukti pembayaran akan digabungkan langsung ke dalam paket
+                  ini.
+                </>
+              )}
             </p>
           </div>
 
@@ -2016,7 +2467,11 @@ export function ZipInspectorPanel({
             accept=".zip,application/zip,application/x-zip-compressed"
             onChange={handleRevisionZipChange}
             className="hidden"
-            aria-label="Upload file ZIP website dari Admin WhatsApp"
+            aria-label={
+              isEnglish
+                ? 'Upload website ZIP file from Admin WhatsApp'
+                : 'Upload file ZIP website dari Admin WhatsApp'
+            }
           />
 
           {revisionZip ? (
@@ -2027,14 +2482,18 @@ export function ZipInspectorPanel({
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-teal-900">
                   <CheckCircle2 className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
-                  <span>File ZIP dari Admin siap direvisi</span>
+                  <span>
+                    {isEnglish
+                      ? 'Admin ZIP file ready for revision'
+                      : 'File ZIP dari Admin siap direvisi'}
+                  </span>
                 </div>
                 <p className="text-xs font-mono font-semibold text-slate-900 truncate">
                   {revisionZip.originalFilename}
                 </p>
                 <p className="text-[11px] text-slate-600 tabular-nums">
-                  {formatBytes(revisionZip.sizeBytes)} · {revisionZip.fileCount} berkas ·{' '}
-                  {revisionZip.extractedSummary}
+                  {formatBytes(revisionZip.sizeBytes)} · {revisionZip.fileCount}{' '}
+                  {isEnglish ? 'files' : 'berkas'} · {revisionZip.extractedSummary}
                 </p>
                 <div className="pt-1 flex flex-wrap items-center gap-2">
                   {onGoToStatements && (
@@ -2044,7 +2503,7 @@ export function ZipInspectorPanel({
                       className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer whitespace-nowrap"
                     >
                       <PencilLine className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Edit Data di Builder</span>
+                      <span>{isEnglish ? 'Edit Data in Builder' : 'Edit Data di Builder'}</span>
                     </button>
                   )}
                   <button
@@ -2054,28 +2513,28 @@ export function ZipInspectorPanel({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Ganti File ZIP</span>
+                    <span>{isEnglish ? 'Change ZIP File' : 'Ganti File ZIP'}</span>
                   </button>
                   <button
                     type="button"
-                      onClick={() => {
-                        revisionZipSeqRef.current += 1;
-                        setRevisionZip(null);
-                        setRevisionZipError(null);
-                        setVerifiedProCode(null);
-                        setProCodeInput('');
-                        setProCodeError(null);
-                        setDriveStatus({ state: 'idle' });
-                      }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:text-rose-700 hover:border-rose-200 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Hapus</span>
-                    </button>
-                  </div>
+                    onClick={() => {
+                      revisionZipSeqRef.current += 1;
+                      setRevisionZip(null);
+                      setRevisionZipError(null);
+                      setVerifiedProCode(null);
+                      setProCodeInput('');
+                      setProCodeError(null);
+                      setDriveStatus({ state: 'idle' });
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:text-rose-700 hover:border-rose-200 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>{isEnglish ? 'Remove' : 'Hapus'}</span>
+                  </button>
                 </div>
               </div>
-            ) : (
+            </div>
+          ) : (
             <button
               type="button"
               disabled={isProcessingRevisionZip}
@@ -2092,11 +2551,17 @@ export function ZipInspectorPanel({
               <div className="space-y-0.5">
                 <p className="text-xs sm:text-sm font-semibold text-slate-900">
                   {isProcessingRevisionZip
-                    ? 'Memeriksa isi file ZIP dari Admin...'
-                    : 'Pilih File ZIP Website dari Admin (WA)'}
+                    ? isEnglish
+                      ? 'Inspecting Admin ZIP file...'
+                      : 'Memeriksa isi file ZIP dari Admin...'
+                    : isEnglish
+                      ? 'Select Website ZIP File from Admin (WA)'
+                      : 'Pilih File ZIP Website dari Admin (WA)'}
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  Format .zip asli yang dikirim Admin lewat WhatsApp (maks. 25 MB)
+                  {isEnglish
+                    ? 'Original .zip sent by Admin via WhatsApp (max 25 MB)'
+                    : 'Format .zip asli yang dikirim Admin lewat WhatsApp (maks. 25 MB)'}
                 </p>
               </div>
             </button>
@@ -2113,7 +2578,7 @@ export function ZipInspectorPanel({
           )}
         </div>
 
-        {/* Special Free Revision Code Panel (Ekonomis 3 Thn 15x / Pro 1 Thn 5x / Pro 3 Thn 30x) */}
+        {/* Special Free Revision Code Panel (Ekonomis 3 Thn 5x / Pro 1 Thn 5x / Pro 3 Thn 20x) */}
         <div className="p-4 sm:p-5 rounded-xl bg-[#0B1A33] text-white border border-[#1B5DA8]/40 space-y-3">
           <div className="flex items-start gap-2.5">
             <div className="w-9 h-9 rounded-lg bg-white/10 border border-white/15 flex items-center justify-center text-[#F3D185] shrink-0 mt-0.5">
@@ -2121,14 +2586,29 @@ export function ZipInspectorPanel({
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-bold text-[#F3D185]">
-                Kode Khusus Revisi Gratis · Cek Sisa Kuota &amp; Masa Berlaku
+                {isEnglish
+                  ? 'Special Free Revision Code · Check Remaining Quota & Validity'
+                  : 'Kode Khusus Revisi Gratis · Cek Sisa Kuota & Masa Berlaku'}
               </p>
               <p className="mt-0.5 text-[11px] text-slate-300 leading-relaxed">
-                Otomatis terdeteksi dari file ZIP atau masukkan kode khusus dari{' '}
-                <strong>Invoice PDF</strong> untuk mengecek sisa revisi gratis &amp; masa berlakunya:
-                <strong> Ekonomis 3 Thn ({MAX_EKONOMIS_3Y_FREE_REVISIONS}x)</strong>,{' '}
-                <strong>Pro 1 Thn ({MAX_PROFESSIONAL_FREE_REVISIONS}x)</strong>, atau{' '}
-                <strong>Pro 3 Thn ({MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x)</strong>.
+                {isEnglish ? (
+                  <>
+                    Auto-detected from your ZIP file or enter the special code from your{' '}
+                    <strong>PDF Invoice</strong> to check remaining free revisions &amp; expiry:{' '}
+                    <strong>Economy 3-Yr ({MAX_EKONOMIS_3Y_FREE_REVISIONS}x)</strong>,{' '}
+                    <strong>Pro 1-Yr ({MAX_PROFESSIONAL_FREE_REVISIONS}x)</strong>, or{' '}
+                    <strong>Pro 3-Yr ({MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x)</strong>.
+                  </>
+                ) : (
+                  <>
+                    Otomatis terdeteksi dari file ZIP atau masukkan kode khusus dari{' '}
+                    <strong>Invoice PDF</strong> untuk mengecek sisa revisi gratis &amp; masa
+                    berlakunya:
+                    <strong> Ekonomis 3 Thn ({MAX_EKONOMIS_3Y_FREE_REVISIONS}x)</strong>,{' '}
+                    <strong>Pro 1 Thn ({MAX_PROFESSIONAL_FREE_REVISIONS}x)</strong>, atau{' '}
+                    <strong>Pro 3 Thn ({MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x)</strong>.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -2147,8 +2627,12 @@ export function ZipInspectorPanel({
                   handleVerifyManualProCode();
                 }
               }}
-              placeholder="Contoh: RDW-EKO3-AB12CD-U0-S15-E20291202-9F4A"
-              aria-label="Kode Khusus Revisi Gratis"
+              placeholder={
+                isEnglish
+                  ? 'e.g. RDW-EKO3-AB12CD-U0-S5-E20291202-9F4A'
+                  : 'Contoh: RDW-EKO3-AB12CD-U0-S5-E20291202-9F4A'
+              }
+              aria-label={isEnglish ? 'Special Free Revision Code' : 'Kode Khusus Revisi Gratis'}
               className="flex-1 min-w-0 px-3 py-2 text-xs font-mono uppercase rounded-lg bg-white/10 border border-white/20 text-white placeholder:text-slate-400 focus:outline-none focus:border-[#F3D185]"
             />
             <button
@@ -2156,7 +2640,7 @@ export function ZipInspectorPanel({
               onClick={handleVerifyManualProCode}
               className="px-4 py-2 text-xs font-semibold text-[#0B1220] bg-[#F3D185] hover:bg-[#F7DE9E] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Cek Kode
+              {isEnglish ? 'Check Code' : 'Cek Kode'}
             </button>
           </div>
 
@@ -2172,23 +2656,42 @@ export function ZipInspectorPanel({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-200">
                   <CheckCircle2 className="w-4 h-4 text-emerald-300 shrink-0" aria-hidden="true" />
-                  <span>{verifiedProCode.planLabel} Terverifikasi — GRATIS REVISI</span>
+                  <span>
+                    {isEnglish
+                      ? `${verifiedProCode.planLabelEn} Verified — FREE REVISION`
+                      : `${verifiedProCode.planLabel} Terverifikasi — GRATIS REVISI`}
+                  </span>
                 </span>
                 <span className="font-mono text-[11px] font-bold text-[#F3D185] tabular-nums">
-                  Sisa {verifiedProCode.remainingCount} / {verifiedProCode.maxCount}x
+                  {isEnglish
+                    ? `${verifiedProCode.remainingCount} / ${verifiedProCode.maxCount}x left`
+                    : `Sisa ${verifiedProCode.remainingCount} / ${verifiedProCode.maxCount}x`}
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-sky-100">
                 <span>
-                  Status Masa Berlaku:{' '}
-                  <strong className="text-emerald-200">{verifiedProCode.validitySummary}</strong>
+                  {isEnglish ? 'Validity Status:' : 'Status Masa Berlaku:'}{' '}
+                  <strong className="text-emerald-200">
+                    {isEnglish ? verifiedProCode.validitySummaryEn : verifiedProCode.validitySummary}
+                  </strong>
                 </span>
               </div>
               <p className="text-[11px] text-emerald-100/90 leading-relaxed">
-                Kode aktif <span className="font-mono font-semibold">{verifiedProCode.code}</span>{' '}
-                (terpakai {verifiedProCode.usedCount}/{verifiedProCode.maxCount}). Pembayaran tidak
-                diperlukan — setelah diproses, kode baru otomatis diperbarui &amp; dicetak pada
-                Invoice PDF di dalam file ZIP revisi Anda.
+                {isEnglish ? (
+                  <>
+                    Active code <span className="font-mono font-semibold">{verifiedProCode.code}</span>{' '}
+                    (used {verifiedProCode.usedCount}/{verifiedProCode.maxCount}). No payment
+                    needed — once submitted, your updated code is automatically generated &amp;
+                    printed on the PDF Invoice inside your revision ZIP.
+                  </>
+                ) : (
+                  <>
+                    Kode aktif <span className="font-mono font-semibold">{verifiedProCode.code}</span>{' '}
+                    (terpakai {verifiedProCode.usedCount}/{verifiedProCode.maxCount}). Pembayaran
+                    tidak diperlukan — setelah diproses, kode baru otomatis diperbarui &amp; dicetak
+                    pada Invoice PDF di dalam file ZIP revisi Anda.
+                  </>
+                )}
               </p>
             </div>
           )}
@@ -2197,17 +2700,32 @@ export function ZipInspectorPanel({
             <div className="p-3.5 rounded-lg bg-rose-500/15 border border-rose-400/40 text-xs text-rose-100 space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold text-rose-200">
-                  Masa Berlaku Kode Revisi Gratis {verifiedProCode.planLabel} Telah Berakhir
+                  {isEnglish
+                    ? `Free Revision Code Validity (${verifiedProCode.planLabelEn}) Has Expired`
+                    : `Masa Berlaku Kode Revisi Gratis ${verifiedProCode.planLabel} Telah Berakhir`}
                 </p>
                 <span className="font-mono text-[11px] font-semibold text-rose-200">
-                  Kedaluwarsa · {verifiedProCode.expiresDateFormatted}
+                  {isEnglish
+                    ? `Expired · ${verifiedProCode.expiresDateFormattedEn}`
+                    : `Kedaluwarsa · ${verifiedProCode.expiresDateFormatted}`}
                 </span>
               </div>
               <p className="text-[11px] leading-relaxed text-rose-100/90">
-                Kode <span className="font-mono">{verifiedProCode.code}</span> ({verifiedProCode.usedCount}/
-                {verifiedProCode.maxCount} terpakai) sudah melewati batas waktu masa gratisnya.
-                Revisi tetap dapat diajukan dengan tarif reguler {revisionFeeLabel} / perubahan (
-                {trackName}).
+                {isEnglish ? (
+                  <>
+                    Code <span className="font-mono">{verifiedProCode.code}</span> (
+                    {verifiedProCode.usedCount}/{verifiedProCode.maxCount} used) has passed its free
+                    validity period. You can still submit revisions at the standard rate of{' '}
+                    {revisionFeeLabel} / change ({trackName}).
+                  </>
+                ) : (
+                  <>
+                    Kode <span className="font-mono">{verifiedProCode.code}</span> (
+                    {verifiedProCode.usedCount}/{verifiedProCode.maxCount} terpakai) sudah melewati
+                    batas waktu masa gratisnya. Revisi tetap dapat diajukan dengan tarif reguler{' '}
+                    {revisionFeeLabel} / perubahan ({trackName}).
+                  </>
+                )}
               </p>
             </div>
           )}
@@ -2216,17 +2734,32 @@ export function ZipInspectorPanel({
             <div className="p-3.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs text-amber-100 space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-semibold text-amber-200">
-                  Kuota Gratis {verifiedProCode.maxCount}x Revisi {verifiedProCode.planLabel} Telah
-                  Habis ({verifiedProCode.usedCount}/{verifiedProCode.maxCount})
+                  {isEnglish
+                    ? `Free ${verifiedProCode.maxCount}x Revision Quota (${verifiedProCode.planLabelEn}) Exhausted (${verifiedProCode.usedCount}/${verifiedProCode.maxCount})`
+                    : `Kuota Gratis ${verifiedProCode.maxCount}x Revisi ${verifiedProCode.planLabel} Telah Habis (${verifiedProCode.usedCount}/${verifiedProCode.maxCount})`}
                 </p>
                 <span className="text-[11px] text-amber-200/90">
-                  Berlaku s/d {verifiedProCode.expiresDateFormatted}
+                  {isEnglish
+                    ? `Valid until ${verifiedProCode.expiresDateFormattedEn}`
+                    : `Berlaku s/d ${verifiedProCode.expiresDateFormatted}`}
                 </span>
               </div>
               <p className="text-[11px] leading-relaxed text-amber-100/90">
-                Kode <span className="font-mono">{verifiedProCode.code}</span> sudah mencapai batas
-                maksimal {verifiedProCode.maxCount}x revisi gratis. Revisi berikutnya tetap dapat
-                diajukan dengan tarif reguler {revisionFeeLabel} / perubahan ({trackName}).
+                {isEnglish ? (
+                  <>
+                    Code <span className="font-mono">{verifiedProCode.code}</span> has reached its
+                    maximum {verifiedProCode.maxCount}x free revisions. Additional revisions can
+                    still be requested at the standard rate of {revisionFeeLabel} / change (
+                    {trackName}).
+                  </>
+                ) : (
+                  <>
+                    Kode <span className="font-mono">{verifiedProCode.code}</span> sudah mencapai
+                    batas maksimal {verifiedProCode.maxCount}x revisi gratis. Revisi berikutnya
+                    tetap dapat diajukan dengan tarif reguler {revisionFeeLabel} / perubahan (
+                    {trackName}).
+                  </>
+                )}
               </p>
             </div>
           )}
@@ -2237,13 +2770,19 @@ export function ZipInspectorPanel({
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-emerald-950">
               {isFreeProRevision
-                ? `Ringkasan Revisi Gratis (${verifiedProCode?.shortLabel || 'Kuota Resmi'})`
-                : 'Ringkasan Pembayaran Revisi'}
+                ? isEnglish
+                  ? `Free Revision Summary (${verifiedProCode?.shortLabelEn || 'Official Quota'})`
+                  : `Ringkasan Revisi Gratis (${verifiedProCode?.shortLabel || 'Kuota Resmi'})`
+                : isEnglish
+                  ? 'Revision Payment Summary'
+                  : 'Ringkasan Pembayaran Revisi'}
             </h2>
             <span className="text-xs font-semibold text-emerald-800 tabular-nums">
               {isFreeProRevision
-                ? `GRATIS · Sisa ${verifiedProCode?.remainingCount ?? 0}x`
-                : `${revisionFeeLabel} / perubahan (${trackName})`}
+                ? isEnglish
+                  ? `FREE · ${verifiedProCode?.remainingCount ?? 0}x left`
+                  : `GRATIS · Sisa ${verifiedProCode?.remainingCount ?? 0}x`
+                : `${revisionFeeLabel} / ${isEnglish ? 'change' : 'perubahan'} (${trackName})`}
             </span>
           </div>
 
@@ -2253,7 +2792,7 @@ export function ZipInspectorPanel({
                 htmlFor="revision-count-select"
                 className="block text-[11px] font-medium text-emerald-950 mb-1"
               >
-                Jumlah Perubahan
+                {isEnglish ? 'Number of Changes' : 'Jumlah Perubahan'}
               </label>
               <select
                 id="revision-count-select"
@@ -2267,8 +2806,12 @@ export function ZipInspectorPanel({
                 ).map((count) => (
                   <option key={count} value={count}>
                     {isFreeProRevision
-                      ? `${count}x Perubahan (GRATIS · ${verifiedProCode?.shortLabel || 'Kuota'})`
-                      : `${count}x Perubahan (${formatRupiahExact(count * revisionUnitPrice)})`}
+                      ? isEnglish
+                        ? `${count}x Changes (FREE · ${verifiedProCode?.shortLabelEn || 'Quota'})`
+                        : `${count}x Perubahan (GRATIS · ${verifiedProCode?.shortLabel || 'Kuota'})`
+                      : isEnglish
+                        ? `${count}x Changes (${formatRupiahExact(count * revisionUnitPrice)})`
+                        : `${count}x Perubahan (${formatRupiahExact(count * revisionUnitPrice)})`}
                   </option>
                 ))}
               </select>
@@ -2278,14 +2821,14 @@ export function ZipInspectorPanel({
                 htmlFor="revision-site-name-input"
                 className="block text-[11px] font-medium text-emerald-950 mb-1"
               >
-                Nama Website / Domain
+                {isEnglish ? 'Website / Domain Name' : 'Nama Website / Domain'}
               </label>
               <input
                 id="revision-site-name-input"
                 type="text"
                 value={revisionSiteName}
                 onChange={(e) => setRevisionSiteName(e.target.value)}
-                placeholder="Contoh: senjakopi.my.id"
+                placeholder={isEnglish ? 'e.g. senjakopi.my.id' : 'Contoh: senjakopi.my.id'}
                 className="w-full px-3 py-2 text-xs font-semibold rounded-lg border border-emerald-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700"
               />
             </div>
@@ -2296,21 +2839,27 @@ export function ZipInspectorPanel({
               htmlFor="revision-notes-input"
               className="block text-[11px] font-medium text-emerald-950 mb-1"
             >
-              Catatan Perubahan yang Diinginkan
+              {isEnglish ? 'Requested Change Notes' : 'Catatan Perubahan yang Diinginkan'}
             </label>
             <textarea
               id="revision-notes-input"
               rows={2}
               value={revisionNotes}
               onChange={(e) => setRevisionNotes(e.target.value)}
-              placeholder="Contoh: Ubah foto banner utama, tambah 2 produk baru, dan perbarui jam operasional"
+              placeholder={
+                isEnglish
+                  ? 'e.g. Replace hero banner photo, add 2 new products, and update opening hours'
+                  : 'Contoh: Ubah foto banner utama, tambah 2 produk baru, dan perbarui jam operasional'
+              }
               className="w-full px-3 py-2 text-xs rounded-lg border border-emerald-300 bg-white text-slate-900 focus:outline-none focus:border-teal-700 resize-none"
             />
           </div>
 
           <dl className="space-y-1.5 text-xs text-emerald-950 pt-2 border-t border-emerald-200/90">
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-emerald-900/80">Nama Pemesan</dt>
+              <dt className="text-emerald-900/80">
+                {isEnglish ? 'Customer Name' : 'Nama Pemesan'}
+              </dt>
               <dd className="font-semibold text-right flex items-center justify-end gap-2 min-w-0">
                 <span className="truncate max-w-[180px]">{customerName || '-'}</span>
                 {onGoToStatements && (
@@ -2319,16 +2868,18 @@ export function ZipInspectorPanel({
                     onClick={onGoToStatements}
                     className="text-[11px] font-semibold text-teal-800 hover:text-teal-950 underline underline-offset-2 shrink-0 cursor-pointer"
                   >
-                    Ubah
+                    {isEnglish ? 'Edit' : 'Ubah'}
                   </button>
                 )}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-emerald-900/80">Nomor WhatsApp</dt>
+              <dt className="text-emerald-900/80">
+                {isEnglish ? 'WhatsApp Number' : 'Nomor WhatsApp'}
+              </dt>
               <dd className="font-semibold text-right flex items-center justify-end gap-2 min-w-0">
                 <span className="font-mono tabular-nums truncate max-w-[180px]">
-                  {isWaValid ? formattedWa : 'Belum diisi'}
+                  {isWaValid ? formattedWa : isEnglish ? 'Not filled' : 'Belum diisi'}
                 </span>
                 {onGoToWhatsApp && (
                   <button
@@ -2336,7 +2887,13 @@ export function ZipInspectorPanel({
                     onClick={onGoToWhatsApp}
                     className="text-[11px] font-semibold text-teal-800 hover:text-teal-950 underline underline-offset-2 shrink-0 cursor-pointer"
                   >
-                    {isWaValid ? 'Ubah' : 'Isi WA'}
+                    {isWaValid
+                      ? isEnglish
+                        ? 'Edit'
+                        : 'Ubah'
+                      : isEnglish
+                        ? 'Set WA'
+                        : 'Isi WA'}
                   </button>
                 )}
               </dd>
@@ -2344,24 +2901,39 @@ export function ZipInspectorPanel({
             <div className="flex items-center justify-between gap-2">
               <dt className="text-emerald-900/80">Website</dt>
               <dd className="font-semibold text-right truncate max-w-[220px]">
-                {effectiveRevisionWebsiteName || 'Menunggu file ZIP / nama website'}
+                {effectiveRevisionWebsiteName ||
+                  (isEnglish
+                    ? 'Waiting for ZIP file / website name'
+                    : 'Menunggu file ZIP / nama website')}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-emerald-900/80">File ZIP Sumber</dt>
+              <dt className="text-emerald-900/80">
+                {isEnglish ? 'Source ZIP File' : 'File ZIP Sumber'}
+              </dt>
               <dd className="font-mono text-[11px] text-right truncate max-w-[220px]">
-                {revisionZip ? revisionZip.originalFilename : 'Belum diunggah'}
+                {revisionZip
+                  ? revisionZip.originalFilename
+                  : isEnglish
+                    ? 'Not uploaded yet'
+                    : 'Belum diunggah'}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-emerald-900/80">Isi Website Terbaru</dt>
+              <dt className="text-emerald-900/80">
+                {isEnglish ? 'Latest Website Content' : 'Isi Website Terbaru'}
+              </dt>
               <dd className="font-semibold text-right truncate max-w-[220px]">
-                {getSiteItemSummary(site)}
-                {assetPaths.length > 0 ? ` · ${assetPaths.length} foto` : ''}
+                {getSiteItemSummary(site, lang)}
+                {assetPaths.length > 0
+                  ? ` · ${assetPaths.length} ${isEnglish ? 'photos' : 'foto'}`
+                  : ''}
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-emerald-900/80">Berkas Revisi (ke Drive)</dt>
+              <dt className="text-emerald-900/80">
+                {isEnglish ? 'Revision Bundle (to Drive)' : 'Berkas Revisi (ke Drive)'}
+              </dt>
               <dd className="font-mono text-[11px] text-right truncate max-w-[220px]">
                 {expectedFilename}
               </dd>
@@ -2369,32 +2941,45 @@ export function ZipInspectorPanel({
             {isFreeProRevision && verifiedProCode ? (
               <>
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-emerald-900/80">Kuota Setelah Revisi Ini</dt>
+                  <dt className="text-emerald-900/80">
+                    {isEnglish ? 'Quota After This Revision' : 'Kuota Setelah Revisi Ini'}
+                  </dt>
                   <dd className="font-semibold text-right tabular-nums text-emerald-900">
-                    Terpakai {Math.min(verifiedProCode.maxCount, verifiedProCode.usedCount + revisionCount)}/
-                    {verifiedProCode.maxCount} · Sisa{' '}
+                    {isEnglish ? 'Used' : 'Terpakai'}{' '}
+                    {Math.min(verifiedProCode.maxCount, verifiedProCode.usedCount + revisionCount)}/
+                    {verifiedProCode.maxCount} · {isEnglish ? 'Left' : 'Sisa'}{' '}
                     {Math.max(0, verifiedProCode.remainingCount - revisionCount)}x
                   </dd>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <dt className="text-emerald-900/80">Masa Berlaku Kode</dt>
+                  <dt className="text-emerald-900/80">
+                    {isEnglish ? 'Code Validity Period' : 'Masa Berlaku Kode'}
+                  </dt>
                   <dd className="font-semibold text-right text-emerald-900">
-                    {verifiedProCode.validitySummary}
+                    {isEnglish ? verifiedProCode.validitySummaryEn : verifiedProCode.validitySummary}
                   </dd>
                 </div>
               </>
             ) : (
               <div className="flex items-center justify-between gap-2">
-                <dt className="text-emerald-900/80">Rincian Biaya ({trackName})</dt>
+                <dt className="text-emerald-900/80">
+                  {isEnglish ? `Fee Breakdown (${trackName})` : `Rincian Biaya (${trackName})`}
+                </dt>
                 <dd className="font-medium text-right tabular-nums">
                   {revisionCount} × {revisionFeeLabel}
                 </dd>
               </div>
             )}
             <div className="pt-1.5 flex items-center justify-between gap-2">
-              <dt className="font-semibold text-emerald-950">Total Pembayaran Revisi</dt>
+              <dt className="font-semibold text-emerald-950">
+                {isEnglish ? 'Total Revision Payment' : 'Total Pembayaran Revisi'}
+              </dt>
               <dd className="text-base font-extrabold text-emerald-950 tabular-nums">
-                {isFreeProRevision ? 'Rp. 0.00 (GRATIS)' : revisionTotalFormatted}
+                {isFreeProRevision
+                  ? isEnglish
+                    ? 'Rp. 0.00 (FREE)'
+                    : 'Rp. 0.00 (GRATIS)'
+                  : revisionTotalFormatted}
               </dd>
             </div>
           </dl>
@@ -2403,8 +2988,12 @@ export function ZipInspectorPanel({
             <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-2.5 text-[11px] text-amber-950">
               <span>
                 {!isWaValid
-                  ? 'Nomor WhatsApp dari tab WhatsApp belum valid (min. 10 digit).'
-                  : 'Nomor WhatsApp masih menggunakan nomor contoh awal.'}
+                  ? isEnglish
+                    ? 'WhatsApp number from the WhatsApp tab is invalid (min. 10 digits).'
+                    : 'Nomor WhatsApp dari tab WhatsApp belum valid (min. 10 digit).'
+                  : isEnglish
+                    ? 'WhatsApp number is still using the default sample number.'
+                    : 'Nomor WhatsApp masih menggunakan nomor contoh awal.'}
               </span>
               {onGoToWhatsApp && (
                 <button
@@ -2412,7 +3001,7 @@ export function ZipInspectorPanel({
                   onClick={onGoToWhatsApp}
                   className="px-2.5 py-1 font-semibold text-amber-950 bg-white border border-amber-300 hover:bg-amber-100 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  Atur di Tab WhatsApp
+                  {isEnglish ? 'Set in WhatsApp Tab' : 'Atur di Tab WhatsApp'}
                 </button>
               )}
             </div>
@@ -2426,14 +3015,31 @@ export function ZipInspectorPanel({
               <p className="font-bold flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4 text-teal-700 shrink-0" aria-hidden="true" />
                 <span>
-                  Tanpa Pembayaran — Gunakan Kuota Gratis{' '}
-                  {verifiedProCode?.planLabel || 'Paket Resmi'}
+                  {isEnglish
+                    ? `No Payment Required — Use Free Quota (${verifiedProCode?.planLabelEn || 'Official Package'})`
+                    : `Tanpa Pembayaran — Gunakan Kuota Gratis ${verifiedProCode?.planLabel || 'Paket Resmi'}`}
                 </span>
               </p>
               <p className="leading-relaxed text-teal-900">
-                Anda tidak perlu mengunggah bukti transfer. Setelah tombol konfirmasi ditekan, file
-                ZIP revisi beserta <strong>Invoice PDF terbaru dengan kode khusus yang sudah diperbarui</strong>{' '}
-                akan otomatis tersimpan ke Google Drive Admin dan siap diberitahukan ke WhatsApp Admin.
+                {isEnglish ? (
+                  <>
+                    You do not need to upload a payment proof. Once confirmed, your revision ZIP
+                    bundle along with the{' '}
+                    <strong>updated PDF Invoice containing your refreshed special code</strong>{' '}
+                    will automatically be saved to Admin Google Drive and ready to notify Admin via
+                    WhatsApp.
+                  </>
+                ) : (
+                  <>
+                    Anda tidak perlu mengunggah bukti transfer. Setelah tombol konfirmasi ditekan,
+                    file ZIP revisi beserta{' '}
+                    <strong>
+                      Invoice PDF terbaru dengan kode khusus yang sudah diperbarui
+                    </strong>{' '}
+                    akan otomatis tersimpan ke Google Drive Admin dan siap diberitahukan ke WhatsApp
+                    Admin.
+                  </>
+                )}
               </p>
             </div>
 
@@ -2453,8 +3059,12 @@ export function ZipInspectorPanel({
                 )}
                 <span>
                   {driveStatus.state === 'uploading'
-                    ? 'Memproses Revisi & Memperbarui Kode Invoice...'
-                    : `Konfirmasi & Kirim Revisi Gratis (${verifiedProCode?.shortLabel || 'Kuota Resmi'})`}
+                    ? isEnglish
+                      ? 'Processing Revision & Updating Invoice Code...'
+                      : 'Memproses Revisi & Memperbarui Kode Invoice...'
+                    : isEnglish
+                      ? `Confirm & Submit Free Revision (${verifiedProCode?.shortLabelEn || 'Official Quota'})`
+                      : `Konfirmasi & Kirim Revisi Gratis (${verifiedProCode?.shortLabel || 'Kuota Resmi'})`}
                 </span>
               </button>
             ) : (
@@ -2466,8 +3076,12 @@ export function ZipInspectorPanel({
                 <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>
                   {!revisionZip
-                    ? 'Unggah File ZIP Website Terlebih Dahulu'
-                    : 'Lengkapi Nomor WhatsApp di Tab WhatsApp Terlebih Dahulu'}
+                    ? isEnglish
+                      ? 'Upload Website ZIP File First'
+                      : 'Unggah File ZIP Website Terlebih Dahulu'
+                    : isEnglish
+                      ? 'Complete Your WhatsApp Number in the WhatsApp Tab First'
+                      : 'Lengkapi Nomor WhatsApp di Tab WhatsApp Terlebih Dahulu'}
                 </span>
               </button>
             )}
@@ -2483,28 +3097,37 @@ export function ZipInspectorPanel({
     <div ref={panelTopRef} className="space-y-6">
       {/* Header */}
       <div>
-        <p className="text-xs font-medium text-teal-800">Finalisasi Jalur {trackName}</p>
+        <p className="text-xs font-medium text-teal-800">
+          {isEnglish ? `Finalize ${trackName} Track` : `Finalisasi Jalur ${trackName}`}
+        </p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-          Finalisasi Website &amp; Pilihan Domain
+          {isEnglish
+            ? 'Finalize Website & Domain Selection'
+            : 'Finalisasi Website & Pilihan Domain'}
         </h1>
         <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-          Pilih durasi paket hemat 1 Tahun atau 3 Tahun, cek ketersediaan nama domain di setiap
-          pilihan paket, lalu selesaikan konfirmasi pembayaran.
+          {isEnglish
+            ? 'Choose a 1-Year or 3-Year value plan, check domain name availability in each package, then complete payment confirmation.'
+            : 'Pilih durasi paket hemat 1 Tahun atau 3 Tahun, cek ketersediaan nama domain di setiap pilihan paket, lalu selesaikan konfirmasi pembayaran.'}
         </p>
       </div>
 
       {/* Step 1: Durasi Paket (1 Tahun vs 3 Tahun) */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold text-slate-900">1. Pilih Durasi Paket Hemat</h2>
+          <h2 className="text-sm font-semibold text-slate-900">
+            {isEnglish ? '1. Choose Value Plan Duration' : '1. Pilih Durasi Paket Hemat'}
+          </h2>
           <span className="text-[11px] font-medium text-teal-800">
-            Mulai dari 1 Tahun atau 3 Tahun
+            {isEnglish ? 'Available in 1-Year or 3-Year terms' : 'Mulai dari 1 Tahun atau 3 Tahun'}
           </span>
         </div>
 
         <div
           role="radiogroup"
-          aria-label="Durasi paket domain dan website"
+          aria-label={
+            isEnglish ? 'Domain and website plan duration' : 'Durasi paket domain dan website'
+          }
           className="grid grid-cols-2 gap-2.5"
         >
           <button
@@ -2519,7 +3142,9 @@ export function ZipInspectorPanel({
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-bold text-slate-900">Paket 1 Tahun</span>
+              <span className="text-sm font-bold text-slate-900">
+                {isEnglish ? '1-Year Plan' : 'Paket 1 Tahun'}
+              </span>
               <span
                 className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
                   billingCycle === '1-tahun'
@@ -2532,8 +3157,12 @@ export function ZipInspectorPanel({
             </div>
             <p className="mt-0.5 text-[11px] text-slate-600">
               {isCorporateTrack
-                ? 'Rp. 1,310,000.00 / tahun · Gratis 5x Revisi'
-                : 'Mulai Rp. 560,000.00 / tahun'}
+                ? isEnglish
+                  ? 'Rp. 1,310,000.00 / year · Free 5x Revisions'
+                  : 'Rp. 1,310,000.00 / tahun · Gratis 5x Revisi'
+                : isEnglish
+                  ? 'From Rp. 560,000.00 / year'
+                  : 'Mulai Rp. 560,000.00 / tahun'}
             </p>
           </button>
 
@@ -2549,7 +3178,9 @@ export function ZipInspectorPanel({
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-bold text-slate-900">Paket 3 Tahun</span>
+              <span className="text-sm font-bold text-slate-900">
+                {isEnglish ? '3-Year Plan' : 'Paket 3 Tahun'}
+              </span>
               <span
                 className={`w-4 h-4 rounded-full border flex items-center justify-center shrink-0 ${
                   billingCycle === '3-tahun'
@@ -2562,8 +3193,12 @@ export function ZipInspectorPanel({
             </div>
             <p className="mt-0.5 text-[11px] font-medium text-teal-800">
               {isCorporateTrack
-                ? 'Hemat Rp. 450,000.00 · Rp. 3,480,000.00 · Gratis 30x Revisi'
-                : 'Hemat s/d Rp. 450,000.00 · Gratis 15x–30x Revisi'}
+                ? isEnglish
+                  ? `Save Rp. 450,000.00 · Rp. 3,480,000.00 · Free ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x Revisions`
+                  : `Hemat Rp. 450,000.00 · Rp. 3,480,000.00 · Gratis ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x Revisi`
+                : isEnglish
+                  ? `Save up to Rp. 450,000.00 · Free ${MAX_EKONOMIS_3Y_FREE_REVISIONS}x–${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x Revisions`
+                  : `Hemat s/d Rp. 450,000.00 · Gratis ${MAX_EKONOMIS_3Y_FREE_REVISIONS}x–${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x Revisi`}
             </p>
           </button>
         </div>
@@ -2574,12 +3209,18 @@ export function ZipInspectorPanel({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold text-slate-900">
             {isCorporateTrack
-              ? '2. Paket Professional Corporate & Cek Domain'
-              : '2. Pilih Paket & Cek Ketersediaan Domain'}
+              ? isEnglish
+                ? '2. Corporate Professional Package & Domain Check'
+                : '2. Paket Professional Corporate & Cek Domain'
+              : isEnglish
+                ? '2. Choose Package & Check Domain Availability'
+                : '2. Pilih Paket & Cek Ketersediaan Domain'}
           </h2>
           {isCorporateTrack && (
             <span className="text-[11px] font-semibold text-[#0B1A33]">
-              Eksklusif Korporasi · Paket Professional
+              {isEnglish
+                ? 'Corporate Exclusive · Professional Package'
+                : 'Eksklusif Korporasi · Paket Professional'}
             </span>
           )}
         </div>
@@ -2587,12 +3228,14 @@ export function ZipInspectorPanel({
         {isCorporateTrack && (
           <div className="p-3.5 rounded-xl bg-[#0B1A33] text-white border border-[#1B5DA8]/40 text-xs leading-relaxed">
             <p className="font-semibold text-[#F3D185]">
-              Jalur Corporate — Langsung Paket Professional
+              {isEnglish
+                ? 'Corporate Track — Direct Professional Package'
+                : 'Jalur Corporate — Langsung Paket Professional'}
             </p>
             <p className="mt-0.5 text-slate-200/90">
-              Website korporasi dirancang khusus dengan standar kredibilitas tinggi, pilihan domain
-              profesional (.com, .id, .net, .co.id, .online), 2 akun email resmi domain, serta kode
-              khusus gratis 5x revisi (Paket 1 Tahun) atau 30x revisi (Paket 3 Tahun) di Invoice PDF.
+              {isEnglish
+                ? `Corporate websites are built to high-credibility standards with professional domain extensions (.com, .id, .net, .co.id, .online), 2 custom-domain emails, and an automatic PDF Invoice special code for ${MAX_PROFESSIONAL_FREE_REVISIONS} free revisions (1-Year Plan) or ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS} free revisions (3-Year Plan).`
+                : `Website korporasi dirancang khusus dengan standar kredibilitas tinggi, pilihan domain profesional (.com, .id, .net, .co.id, .online), 2 akun email resmi domain, serta kode khusus gratis ${MAX_PROFESSIONAL_FREE_REVISIONS}x revisi (Paket 1 Tahun) atau ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x revisi (Paket 3 Tahun) di Invoice PDF.`}
             </p>
           </div>
         )}
@@ -2648,14 +3291,16 @@ export function ZipInspectorPanel({
                     {formatRupiahExact(displayPrice)}
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    untuk {billingCycle === '3-tahun' ? '3 tahun aktif' : '1 tahun aktif'}
+                    {isEnglish
+                      ? `for ${billingCycle === '3-tahun' ? '3 active years' : '1 active year'}`
+                      : `untuk ${billingCycle === '3-tahun' ? '3 tahun aktif' : '1 tahun aktif'}`}
                   </p>
                   {savings > 0 && (
                     <p className="mt-0.5 text-[11px] font-semibold text-teal-800 tabular-nums">
                       <span className="line-through text-slate-400 font-normal mr-1.5">
                         {formatRupiahExact(plan.normal3Year)}
                       </span>
-                      Hemat {formatRupiahExact(savings)}
+                      {isEnglish ? 'Save' : 'Hemat'} {formatRupiahExact(savings)}
                     </p>
                   )}
                 </div>
@@ -2700,8 +3345,12 @@ export function ZipInspectorPanel({
                     <Globe className="w-3.5 h-3.5 text-teal-700" aria-hidden="true" />
                     <span>
                       {plan.id === 'ekonomis'
-                        ? 'Cek Ketersediaan Domain Paket Ekonomis (9 Ekstensi)'
-                        : 'Cek Ketersediaan Domain Paket Profesional (.com / .id / .net / .co.id / .online)'}
+                        ? isEnglish
+                          ? 'Check Economy Package Domain Availability (9 Extensions)'
+                          : 'Cek Ketersediaan Domain Paket Ekonomis (9 Ekstensi)'
+                        : isEnglish
+                          ? 'Check Professional Package Domain Availability (.com / .id / .net / .co.id / .online)'
+                          : 'Cek Ketersediaan Domain Paket Profesional (.com / .id / .net / .co.id / .online)'}
                     </span>
                   </label>
                   {currentDomainPreview && (
@@ -2729,7 +3378,15 @@ export function ZipInspectorPanel({
                           void handleCheckDomain(plan.id);
                         }
                       }}
-                      placeholder={isCorporateTrack ? 'namaperusahaan' : 'namausahaanda'}
+                      placeholder={
+                        isCorporateTrack
+                          ? isEnglish
+                            ? 'yourcompany'
+                            : 'namaperusahaan'
+                          : isEnglish
+                            ? 'yourbusiness'
+                            : 'namausahaanda'
+                      }
                       autoComplete="off"
                       spellCheck={false}
                       className="flex-1 min-w-0 px-3 py-2.5 text-sm text-slate-900 bg-white rounded-l-lg focus:outline-none font-mono"
@@ -2759,7 +3416,13 @@ export function ZipInspectorPanel({
                       <Search className="w-3.5 h-3.5" aria-hidden="true" />
                     )}
                     <span>
-                      {planDomain.check.status === 'checking' ? 'Mengecek...' : 'Cek Domain'}
+                      {planDomain.check.status === 'checking'
+                        ? isEnglish
+                          ? 'Checking...'
+                          : 'Mengecek...'
+                        : isEnglish
+                          ? 'Check Domain'
+                          : 'Cek Domain'}
                     </span>
                   </button>
                 </div>
@@ -2772,9 +3435,20 @@ export function ZipInspectorPanel({
                       aria-hidden="true"
                     />
                     <p className="leading-relaxed">
-                      Ekstensi <strong className="font-mono">.{effectiveTld}</strong> khusus untuk{' '}
-                      <strong>institusi/organisasi resmi dengan syarat dokumen</strong>. Admin akan
-                      membantu verifikasi dokumen melalui WhatsApp setelah pemesanan.
+                      {isEnglish ? (
+                        <>
+                          The <strong className="font-mono">.{effectiveTld}</strong> extension is
+                          reserved for{' '}
+                          <strong>official institutions/organizations with required documents</strong>
+                          . Admin will assist with document verification via WhatsApp after ordering.
+                        </>
+                      ) : (
+                        <>
+                          Ekstensi <strong className="font-mono">.{effectiveTld}</strong> khusus
+                          untuk <strong>institusi/organisasi resmi dengan syarat dokumen</strong>.
+                          Admin akan membantu verifikasi dokumen melalui WhatsApp setelah pemesanan.
+                        </>
+                      )}
                     </p>
                   </div>
                 )}
@@ -2788,11 +3462,15 @@ export function ZipInspectorPanel({
                     />
                     <div className="min-w-0">
                       <p className="font-semibold">
-                        <span className="font-mono">{planDomain.check.checkedDomain}</span> tersedia
-                        dan siap didaftarkan!
+                        <span className="font-mono">{planDomain.check.checkedDomain}</span>{' '}
+                        {isEnglish
+                          ? 'is available and ready to register!'
+                          : 'tersedia dan siap didaftarkan!'}
                       </p>
                       <p className="text-[11px] text-emerald-800/90 mt-0.5">
-                        Diverifikasi langsung melalui registri domain resmi.
+                        {isEnglish
+                          ? 'Verified directly through official domain registries.'
+                          : 'Diverifikasi langsung melalui registri domain resmi.'}
                       </p>
                     </div>
                   </div>
@@ -2807,11 +3485,13 @@ export function ZipInspectorPanel({
                       />
                       <div className="min-w-0">
                         <p className="font-semibold">
-                          <span className="font-mono">{planDomain.check.checkedDomain}</span> sudah
-                          terdaftar.
+                          <span className="font-mono">{planDomain.check.checkedDomain}</span>{' '}
+                          {isEnglish ? 'is already registered.' : 'sudah terdaftar.'}
                         </p>
                         <p className="text-[11px] text-rose-800 mt-0.5">
-                          Silakan ubah nama domain atau pilih alternatif berikut untuk dicek:
+                          {isEnglish
+                            ? 'Please change the domain name or try one of the alternatives below:'
+                            : 'Silakan ubah nama domain atau pilih alternatif berikut untuk dicek:'}
                         </p>
                       </div>
                     </div>
@@ -2832,7 +3512,7 @@ export function ZipInspectorPanel({
                               }
                               className="px-2.5 py-1 text-[11px] font-mono font-semibold text-rose-900 bg-white border border-rose-200 rounded-md hover:bg-rose-100 transition-colors cursor-pointer"
                             >
-                              Cek {suggestion}
+                              {isEnglish ? 'Check' : 'Cek'} {suggestion}
                             </button>
                           );
                         })}
@@ -2859,13 +3539,17 @@ export function ZipInspectorPanel({
       {/* Ringkasan Finalisasi Pendaftaran Domain */}
       <div className="p-4 sm:p-5 rounded-xl bg-emerald-50/75 border border-emerald-200 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-emerald-950">Ringkasan Pendaftaran Domain</h2>
+          <h2 className="text-sm font-bold text-emerald-950">
+            {isEnglish ? 'Domain Registration Summary' : 'Ringkasan Pendaftaran Domain'}
+          </h2>
           <span className="text-xs font-semibold text-emerald-800">{activeDurationLabel}</span>
         </div>
 
         <dl className="space-y-1.5 text-xs text-emerald-950">
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-emerald-900/80">Nama Pemesan</dt>
+            <dt className="text-emerald-900/80">
+              {isEnglish ? 'Customer Name' : 'Nama Pemesan'}
+            </dt>
             <dd className="font-semibold text-right flex items-center justify-end gap-2 min-w-0">
               <span className="truncate max-w-[180px]">{customerName || '-'}</span>
               {onGoToStatements && (
@@ -2874,16 +3558,18 @@ export function ZipInspectorPanel({
                   onClick={onGoToStatements}
                   className="text-[11px] font-semibold text-teal-800 hover:text-teal-950 underline underline-offset-2 shrink-0 cursor-pointer"
                 >
-                  Ubah
+                  {isEnglish ? 'Edit' : 'Ubah'}
                 </button>
               )}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-emerald-900/80">Nomor WhatsApp</dt>
+            <dt className="text-emerald-900/80">
+              {isEnglish ? 'WhatsApp Number' : 'Nomor WhatsApp'}
+            </dt>
             <dd className="font-semibold text-right flex items-center justify-end gap-2 min-w-0">
               <span className="font-mono tabular-nums truncate max-w-[180px]">
-                {isWaValid ? formattedWa : 'Belum diisi'}
+                {isWaValid ? formattedWa : isEnglish ? 'Not filled' : 'Belum diisi'}
               </span>
               {onGoToWhatsApp && (
                 <button
@@ -2891,30 +3577,41 @@ export function ZipInspectorPanel({
                   onClick={onGoToWhatsApp}
                   className="text-[11px] font-semibold text-teal-800 hover:text-teal-950 underline underline-offset-2 shrink-0 cursor-pointer"
                 >
-                  {isWaValid ? 'Ubah' : 'Isi WA'}
+                  {isWaValid ? (isEnglish ? 'Edit' : 'Ubah') : isEnglish ? 'Set WA' : 'Isi WA'}
                 </button>
               )}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-emerald-900/80">Paket Dipilih</dt>
+            <dt className="text-emerald-900/80">
+              {isEnglish ? 'Selected Package' : 'Paket Dipilih'}
+            </dt>
             <dd className="font-semibold text-right">{activePlanObj.name}</dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-emerald-900/80">Nama Domain</dt>
+            <dt className="text-emerald-900/80">
+              {isEnglish ? 'Domain Name' : 'Nama Domain'}
+            </dt>
             <dd className="font-mono font-semibold text-right">
-              {fullSelectedDomain || 'Belum valid (isi min. 3 karakter)'}
+              {fullSelectedDomain ||
+                (isEnglish
+                  ? 'Not valid yet (min. 3 characters)'
+                  : 'Belum valid (isi min. 3 karakter)')}
             </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-emerald-900/80">Kuota Revisi Paket</dt>
+            <dt className="text-emerald-900/80">
+              {isEnglish ? 'Package Revision Quota' : 'Kuota Revisi Paket'}
+            </dt>
             <dd className="font-medium text-right">{activePlanObj.revisionSummary}</dd>
           </div>
           {activePlanObj.id === 'professional' && (
             <div className="flex items-center justify-between gap-2">
-              <dt className="text-emerald-900/80">Akun Email Domain</dt>
+              <dt className="text-emerald-900/80">
+                {isEnglish ? 'Domain Email Accounts' : 'Akun Email Domain'}
+              </dt>
               <dd className="font-medium text-right">
-                2 akun email (mis.{' '}
+                {isEnglish ? '2 email accounts (e.g. ' : '2 akun email (mis. '}
                 <span className="font-mono">
                   xxx@{fullSelectedDomain || 'rakitendw.com'}
                 </span>
@@ -2923,20 +3620,26 @@ export function ZipInspectorPanel({
             </div>
           )}
           <div className="flex items-center justify-between gap-2">
-            <dt className="text-emerald-900/80">Berkas Website</dt>
+            <dt className="text-emerald-900/80">
+              {isEnglish ? 'Website Bundle' : 'Berkas Website'}
+            </dt>
             <dd className="font-mono text-[11px] text-right truncate max-w-[220px]">
               {expectedFilename}
             </dd>
           </div>
           <div className="pt-2 border-t border-emerald-200/90 flex items-center justify-between gap-2">
-            <dt className="font-semibold text-emerald-950">Total Pembayaran</dt>
+            <dt className="font-semibold text-emerald-950">
+              {isEnglish ? 'Total Payment' : 'Total Pembayaran'}
+            </dt>
             <dd className="text-base font-extrabold text-emerald-950 tabular-nums">
               {activeDomainPriceFormatted}
             </dd>
           </div>
           {activeSavingsAmount > 0 && (
             <p className="text-[11px] text-emerald-800 text-right tabular-nums">
-              Sudah termasuk hemat paket 3 tahun sebesar {formatRupiahExact(activeSavingsAmount)}.
+              {isEnglish
+                ? `Includes 3-year plan savings of ${formatRupiahExact(activeSavingsAmount)}.`
+                : `Sudah termasuk hemat paket 3 tahun sebesar ${formatRupiahExact(activeSavingsAmount)}.`}
             </p>
           )}
         </dl>
@@ -2945,8 +3648,12 @@ export function ZipInspectorPanel({
           <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-between gap-2.5 text-[11px] text-amber-950">
             <span>
               {!isWaValid
-                ? 'Nomor WhatsApp dari tab WhatsApp belum valid (min. 10 digit).'
-                : 'Nomor WhatsApp masih menggunakan nomor contoh awal.'}
+                ? isEnglish
+                  ? 'WhatsApp number from the WhatsApp tab is invalid (min. 10 digits).'
+                  : 'Nomor WhatsApp dari tab WhatsApp belum valid (min. 10 digit).'
+                : isEnglish
+                  ? 'WhatsApp number is still using the default sample number.'
+                  : 'Nomor WhatsApp masih menggunakan nomor contoh awal.'}
             </span>
             {onGoToWhatsApp && (
               <button
@@ -2954,7 +3661,7 @@ export function ZipInspectorPanel({
                 onClick={onGoToWhatsApp}
                 className="px-2.5 py-1 font-semibold text-amber-950 bg-white border border-amber-300 hover:bg-amber-100 rounded-md whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Atur di Tab WhatsApp
+                {isEnglish ? 'Set in WhatsApp Tab' : 'Atur di Tab WhatsApp'}
               </button>
             )}
           </div>
@@ -2973,21 +3680,43 @@ export function ZipInspectorPanel({
             </div>
             <div>
               <h2 className="text-sm font-semibold text-slate-900">
-                Pilihan Revisi Website Tambahan
+                {isEnglish
+                  ? 'Additional Website Revision Option'
+                  : 'Pilihan Revisi Website Tambahan'}
               </h2>
               <p className="mt-0.5 text-xs text-slate-600 leading-relaxed">
-                <strong>Paket Ekonomis 1 Tahun</strong> tidak termasuk revisi gratis, sedangkan{' '}
-                <strong>Paket Ekonomis 3 Tahun</strong> mendapat{' '}
-                <strong>gratis revisi 15x selama 3 tahun</strong>. Untuk{' '}
-                <strong>Paket Professional</strong> mendapat{' '}
-                <strong>gratis revisi 5x (1 Tahun)</strong> atau{' '}
-                <strong>30x (3 Tahun)</strong> + <strong>2 akun email resmi domain</strong> (misal:{' '}
-                <span className="font-mono text-slate-800">xxx@rakitendw.com</span>), lengkap
-                dengan Kode Khusus di Invoice PDF untuk cek sisa kuota &amp; masa berlaku otomatis.
-                Di luar kuota gratis, tarif per perubahan adalah{' '}
-                <strong>Rp. 30,000.00 (UMKM)</strong>,{' '}
-                <strong>Rp. 50,000.00 (Personal)</strong>, dan{' '}
-                <strong>Rp. 100,000.00 (Corporate)</strong>.
+                {isEnglish ? (
+                  <>
+                    <strong>1-Year Economy Package</strong> does not include free revisions, while{' '}
+                    <strong>3-Year Economy Package</strong> includes{' '}
+                    <strong>{MAX_EKONOMIS_3Y_FREE_REVISIONS} free revisions over 3 years</strong>. The{' '}
+                    <strong>Professional Package</strong> includes{' '}
+                    <strong>{MAX_PROFESSIONAL_FREE_REVISIONS} free revisions (1 Year)</strong> or{' '}
+                    <strong>{MAX_PROFESSIONAL_3Y_FREE_REVISIONS} free revisions (3 Years)</strong> +{' '}
+                    <strong>2 official custom-domain email accounts</strong> (e.g.{' '}
+                    <span className="font-mono text-slate-800">xxx@rakitendw.com</span>), complete
+                    with a Special Code on your PDF Invoice to track remaining quota &amp; validity
+                    automatically. Beyond free quotas, rates per change are{' '}
+                    <strong>Rp. 30,000.00 (SME)</strong>, <strong>Rp. 50,000.00 (Personal)</strong>,
+                    and <strong>Rp. 100,000.00 (Corporate)</strong>.
+                  </>
+                ) : (
+                  <>
+                    <strong>Paket Ekonomis 1 Tahun</strong> tidak termasuk revisi gratis, sedangkan{' '}
+                    <strong>Paket Ekonomis 3 Tahun</strong> mendapat{' '}
+                    <strong>gratis revisi {MAX_EKONOMIS_3Y_FREE_REVISIONS}x selama 3 tahun</strong>. Untuk{' '}
+                    <strong>Paket Professional</strong> mendapat{' '}
+                    <strong>gratis revisi {MAX_PROFESSIONAL_FREE_REVISIONS}x (1 Tahun)</strong> atau{' '}
+                    <strong>{MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x (3 Tahun)</strong> +{' '}
+                    <strong>2 akun email resmi domain</strong>{' '}
+                    (misal: <span className="font-mono text-slate-800">xxx@rakitendw.com</span>),
+                    lengkap dengan Kode Khusus di Invoice PDF untuk cek sisa kuota &amp; masa
+                    berlaku otomatis. Di luar kuota gratis, tarif per perubahan adalah{' '}
+                    <strong>Rp. 30,000.00 (UMKM)</strong>,{' '}
+                    <strong>Rp. 50,000.00 (Personal)</strong>, dan{' '}
+                    <strong>Rp. 100,000.00 (Corporate)</strong>.
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -2995,11 +3724,15 @@ export function ZipInspectorPanel({
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/80">
             <div>
               <p className="text-[11px] text-slate-500">
-                Biaya per perubahan · Jalur {trackName}
+                {isEnglish
+                  ? `Fee per change · ${trackName} Track`
+                  : `Biaya per perubahan · Jalur ${trackName}`}
               </p>
               <p className="text-base font-bold text-slate-950 tabular-nums">
                 {revisionFeeLabel}{' '}
-                <span className="text-xs font-normal text-slate-600">/ perubahan</span>
+                <span className="text-xs font-normal text-slate-600">
+                  / {isEnglish ? 'change' : 'perubahan'}
+                </span>
               </p>
             </div>
 
@@ -3009,7 +3742,11 @@ export function ZipInspectorPanel({
               className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap cursor-pointer"
             >
               <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Revisi Tambahan &amp; Pembayaran</span>
+              <span>
+                {isEnglish
+                  ? 'Additional Revisions & Payment'
+                  : 'Revisi Tambahan & Pembayaran'}
+              </span>
             </button>
           </div>
         </div>
@@ -3027,11 +3764,13 @@ export function ZipInspectorPanel({
             <FolderArchive className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
             <div className="min-w-0">
               <p className="text-xs font-semibold text-slate-800">
-                Pratinjau Struktur Berkas Website (Hanya Baca)
+                {isEnglish
+                  ? 'Website File Structure Preview (Read-Only)'
+                  : 'Pratinjau Struktur Berkas Website (Hanya Baca)'}
               </p>
               <p className="text-[11px] text-slate-500 tabular-nums truncate">
-                {textFiles.length} berkas kode · {assetPaths.length} gambar ·{' '}
-                {formatBytes(totalTextBytes)}
+                {textFiles.length} {isEnglish ? 'code files' : 'berkas kode'} · {assetPaths.length}{' '}
+                {isEnglish ? 'images' : 'gambar'} · {formatBytes(totalTextBytes)}
               </p>
             </div>
           </div>
@@ -3080,7 +3819,7 @@ export function ZipInspectorPanel({
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 text-slate-600">
                     <Lock className="w-3 h-3" aria-hidden="true" />
-                    <span>Hanya pratinjau</span>
+                    <span>{isEnglish ? 'Preview only' : 'Hanya pratinjau'}</span>
                   </span>
                 </div>
               </div>
@@ -3093,7 +3832,9 @@ export function ZipInspectorPanel({
             {assetPaths.length > 0 && (
               <div className="space-y-2">
                 <h3 className="text-xs font-semibold text-slate-700">
-                  Berkas gambar yang ikut dikemas otomatis di folder assets/
+                  {isEnglish
+                    ? 'Image assets automatically bundled inside the assets/ folder'
+                    : 'Berkas gambar yang ikut dikemas otomatis di folder assets/'}
                 </h3>
                 <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
                   {assetPaths.map((assetPath) => (

@@ -59,7 +59,10 @@ export function PaymentThankYouScreen({
     if (!summary.retryDrivePayload || isRetryingDrive) return;
     setIsRetryingDrive(true);
     try {
-      const uploadRes = await uploadZipToDriveClient(summary.retryDrivePayload);
+      const uploadRes = await uploadZipToDriveClient(
+        summary.retryDrivePayload,
+        isEnglish ? 'en' : 'id'
+      );
       setDriveState({
         uploaded: uploadRes.ok,
         filename: uploadRes.filename,
@@ -186,7 +189,11 @@ export function PaymentThankYouScreen({
 
         {/* Rich Multi-Toned Appreciation & Support Folio */}
         <section
-          aria-label="Ringkasan konfirmasi dan notifikasi admin"
+          aria-label={
+            isEnglish
+              ? 'Order confirmation summary and admin notification'
+              : 'Ringkasan konfirmasi dan notifikasi admin'
+          }
           className="mt-8 w-full rounded-3xl overflow-hidden bg-white/88 backdrop-blur-md border border-[#1B5DA8]/15 shadow-[0_32px_80px_-42px_rgba(11,26,51,0.34)]"
         >
           <div className="h-1 w-full brand-accent-bar" aria-hidden="true" />
@@ -196,15 +203,19 @@ export function PaymentThankYouScreen({
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/80">
               <div className="space-y-0.5 text-left">
                 <p className="text-xs font-semibold text-[#1B5DA8]">
-                  Ringkasan Konfirmasi Pesanan ·{' '}
+                  {isEnglish ? 'Order Confirmation Summary' : 'Ringkasan Konfirmasi Pesanan'} ·{' '}
                   <span className="text-emerald-800">
                     {summary.isFreeProfessionalRevision
-                      ? `Gratis · Kuota ${summary.professionalRevisionPlanLabel || 'Revisi Resmi'}`
-                      : 'Pembayaran Terkonfirmasi'}
+                      ? isEnglish
+                        ? `Free · ${summary.professionalRevisionPlanLabel || 'Official Revision'} Quota`
+                        : `Gratis · Kuota ${summary.professionalRevisionPlanLabel || 'Revisi Resmi'}`
+                      : isEnglish
+                        ? 'Payment Confirmed'
+                        : 'Pembayaran Terkonfirmasi'}
                   </span>
                 </p>
                 <p className="text-[11px] font-mono text-slate-500 tabular-nums">
-                  No. Invoice: {summary.invoiceData.invoiceNumber}
+                  {isEnglish ? 'Invoice No.:' : 'No. Invoice:'} {summary.invoiceData.invoiceNumber}
                 </p>
               </div>
 
@@ -213,18 +224,18 @@ export function PaymentThankYouScreen({
                 <button
                   type="button"
                   onClick={handlePrintInvoice}
-                  title="Cetak Invoice"
+                  title={isEnglish ? 'Print Invoice' : 'Cetak Invoice'}
                   aria-label="Print Invoice PDF"
                   className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-[#0B1B34] bg-slate-100 hover:bg-slate-200/85 border border-slate-200/90 rounded-xl transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-[#1B5DA8]"
                 >
                   <Printer className="w-4 h-4 text-[#1B5DA8] shrink-0" aria-hidden="true" />
-                  <span>Print Invoice</span>
+                  <span>{isEnglish ? 'Print Invoice' : 'Cetak Invoice'}</span>
                 </button>
                 <button
                   type="button"
                   disabled={isDownloadingPdf}
                   onClick={() => void handleDownloadInvoicePdf()}
-                  title="Unduh Invoice dalam format PDF"
+                  title={isEnglish ? 'Download Invoice as PDF' : 'Unduh Invoice dalam format PDF'}
                   aria-label="Download Invoice PDF"
                   className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] text-xs font-semibold text-white bg-[#1B5DA8] hover:bg-[#154A8A] disabled:opacity-70 rounded-xl transition-colors cursor-pointer whitespace-nowrap shadow-[0_8px_18px_-10px_rgba(27,93,168,0.75)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1B5DA8]"
                 >
@@ -233,48 +244,60 @@ export function PaymentThankYouScreen({
                   ) : (
                     <FileDown className="w-4 h-4 shrink-0" aria-hidden="true" />
                   )}
-                  <span>Download PDF</span>
+                  <span>{isEnglish ? 'Download PDF' : 'Unduh PDF'}</span>
                 </button>
               </div>
             </div>
 
             <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-left">
               <div className="space-y-0.5">
-                <dt className="text-[11px] font-medium text-slate-500">Kategori &amp; Paket</dt>
+                <dt className="text-[11px] font-medium text-slate-500">
+                  {isEnglish ? 'Category & Plan' : 'Kategori & Paket'}
+                </dt>
                 <dd className="text-xs sm:text-sm font-bold text-[#0B1B34]">
                   {summary.trackName} · {summary.planSummary}
                 </dd>
               </div>
               <div className="space-y-0.5">
                 <dt className="text-[11px] font-medium text-slate-500">
-                  {summary.domain ? 'Domain Pilihan' : 'Nama Website'}
+                  {summary.domain
+                    ? isEnglish
+                      ? 'Selected Domain'
+                      : 'Domain Pilihan'
+                    : isEnglish
+                      ? 'Website Name'
+                      : 'Nama Website'}
                 </dt>
                 <dd className="text-xs sm:text-sm font-bold text-[#0B1B34] font-mono truncate">
                   {summary.domain || summary.siteTitle}
                 </dd>
               </div>
               <div className="space-y-0.5 sm:text-right">
-                <dt className="text-[11px] font-medium text-slate-500">Total Pembayaran</dt>
+                <dt className="text-[11px] font-medium text-slate-500">
+                  {isEnglish ? 'Total Payment' : 'Total Pembayaran'}
+                </dt>
                 <dd className="text-sm sm:text-base font-extrabold text-[#1B5DA8] font-mono tabular-nums">
                   {summary.totalFormatted}
                 </dd>
               </div>
             </dl>
 
-            {/* Special Revision Code Card (Ekonomis 3 Thn 15x / Pro 1 Thn 5x / Pro 3 Thn 30x) */}
+            {/* Special Revision Code Card (Ekonomis 3 Thn 5x / Pro 1 Thn 5x / Pro 3 Thn 20x) */}
             {summary.professionalRevisionCode && (
               <div className="p-4 sm:p-5 rounded-2xl bg-[#0B1B34] border border-amber-400/55 text-white text-left space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-300">
                     <KeyRound className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>
-                      Kode Khusus Revisi ·{' '}
-                      {summary.professionalRevisionPlanLabel || 'Paket Professional'}
+                      {isEnglish ? 'Special Revision Code' : 'Kode Khusus Revisi'} ·{' '}
+                      {summary.professionalRevisionPlanLabel ||
+                        (isEnglish ? 'Professional Plan' : 'Paket Professional')}
                     </span>
                   </p>
                   <span className="text-[11px] font-semibold text-amber-200 tabular-nums">
-                    Sisa Kuota: {summary.professionalRevisionRemaining ?? 0} /{' '}
-                    {summary.professionalRevisionMax ?? 5}x Gratis
+                    {isEnglish ? 'Remaining Quota:' : 'Sisa Kuota:'}{' '}
+                    {summary.professionalRevisionRemaining ?? 0} /{' '}
+                    {summary.professionalRevisionMax ?? 5}x {isEnglish ? 'Free' : 'Gratis'}
                   </span>
                 </div>
 
@@ -290,12 +313,12 @@ export function PaymentThankYouScreen({
                     {copiedProCode ? (
                       <>
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Tersalin</span>
+                        <span>{isEnglish ? 'Copied' : 'Tersalin'}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                        <span>Salin Kode</span>
+                        <span>{isEnglish ? 'Copy Code' : 'Salin Kode'}</span>
                       </>
                     )}
                   </button>
@@ -303,16 +326,23 @@ export function PaymentThankYouScreen({
 
                 {summary.professionalRevisionValiditySummary && (
                   <p className="text-[11px] font-semibold text-sky-200">
-                    Masa Berlaku: {summary.professionalRevisionValiditySummary}
+                    {isEnglish ? 'Validity Period:' : 'Masa Berlaku:'}{' '}
+                    {summary.professionalRevisionValiditySummary}
                   </p>
                 )}
 
                 <p className="text-xs text-slate-300 leading-relaxed">
                   {summary.professionalRevisionIsExpired
-                    ? `Masa berlaku kode revisi gratis ${summary.professionalRevisionPlanLabel || ''} telah berakhir. Revisi selanjutnya mengikuti tarif reguler.`
+                    ? isEnglish
+                      ? `The free revision code validity period for ${summary.professionalRevisionPlanLabel || 'your plan'} has expired. Subsequent revisions follow regular rates.`
+                      : `Masa berlaku kode revisi gratis ${summary.professionalRevisionPlanLabel || ''} telah berakhir. Revisi selanjutnya mengikuti tarif reguler.`
                     : (summary.professionalRevisionRemaining ?? 0) > 0
-                      ? 'Kode ini otomatis tercetak pada Invoice PDF di dalam file ZIP Anda dan menyimpan sisa kuota serta masa berlakunya. Saat mengajukan revisi berikutnya, cukup unggah file ZIP atau masukkan kode ini agar builder langsung menampilkan sisa kuota & status masa berlakunya.'
-                      : `Seluruh kuota ${summary.professionalRevisionMax ?? 5}x revisi gratis ${summary.professionalRevisionPlanLabel || ''} telah digunakan. Revisi selanjutnya mengikuti tarif reguler.`}
+                      ? isEnglish
+                        ? 'This code is automatically printed on the PDF Invoice inside your ZIP file and tracks your remaining quota and validity period. When submitting your next revision, simply upload the ZIP file or enter this code so the builder displays your remaining quota and validity status.'
+                        : 'Kode ini otomatis tercetak pada Invoice PDF di dalam file ZIP Anda dan menyimpan sisa kuota serta masa berlakunya. Saat mengajukan revisi berikutnya, cukup unggah file ZIP atau masukkan kode ini agar builder langsung menampilkan sisa kuota & status masa berlakunya.'
+                      : isEnglish
+                        ? `All ${summary.professionalRevisionMax ?? 5}x free revisions for ${summary.professionalRevisionPlanLabel || 'your plan'} have been used. Subsequent revisions follow regular rates.`
+                        : `Seluruh kuota ${summary.professionalRevisionMax ?? 5}x revisi gratis ${summary.professionalRevisionPlanLabel || ''} telah digunakan. Revisi selanjutnya mengikuti tarif reguler.`}
                 </p>
               </div>
             )}
@@ -322,19 +352,36 @@ export function PaymentThankYouScreen({
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="space-y-1 min-w-0">
                   <p className="text-xs font-bold text-emerald-950 uppercase tracking-wide">
-                    Notifikasi ke WhatsApp Admin RakitenDW
+                    {isEnglish
+                      ? 'Notify RakitenDW Admin via WhatsApp'
+                      : 'Notifikasi ke WhatsApp Admin RakitenDW'}
                   </p>
                   <p className="text-xs text-emerald-900 leading-relaxed">
-                    Kirim notifikasi otomatis dari WhatsApp terdaftar Anda (
-                    <strong className="font-mono tabular-nums">{summary.formattedWa || '-'}</strong>)
-                    ke Admin (<strong className="font-mono">+62 812-3044-7408</strong>) agar pesanan
-                    &amp; berkas Anda segera diverifikasi.
+                    {isEnglish ? (
+                      <>
+                        Send an automatic notification from your registered WhatsApp (
+                        <strong className="font-mono tabular-nums">
+                          {summary.formattedWa || '-'}
+                        </strong>
+                        ) to Admin (<strong className="font-mono">+62 812-3044-7408</strong>) so
+                        your order &amp; files are verified right away.
+                      </>
+                    ) : (
+                      <>
+                        Kirim notifikasi otomatis dari WhatsApp terdaftar Anda (
+                        <strong className="font-mono tabular-nums">
+                          {summary.formattedWa || '-'}
+                        </strong>
+                        ) ke Admin (<strong className="font-mono">+62 812-3044-7408</strong>) agar
+                        pesanan &amp; berkas Anda segera diverifikasi.
+                      </>
+                    )}
                   </p>
                 </div>
                 {waNotifOpened && (
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-emerald-900 bg-emerald-100 border border-emerald-300 rounded-lg shrink-0">
                     <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Notifikasi Dibuka</span>
+                    <span>{isEnglish ? 'Notification Opened' : 'Notifikasi Dibuka'}</span>
                   </span>
                 )}
               </div>
@@ -350,8 +397,12 @@ export function PaymentThankYouScreen({
                   <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
                   <span>
                     {waNotifOpened
-                      ? 'Kirim Ulang Notifikasi ke WA Admin'
-                      : 'Kirim Notifikasi ke WA Admin'}
+                      ? isEnglish
+                        ? 'Resend Notification to Admin WA'
+                        : 'Kirim Ulang Notifikasi ke WA Admin'
+                      : isEnglish
+                        ? 'Send Notification to Admin WA'
+                        : 'Kirim Notifikasi ke WA Admin'}
                   </span>
                 </a>
 
@@ -360,7 +411,15 @@ export function PaymentThankYouScreen({
                   onClick={() => setShowNotifPreview((prev) => !prev)}
                   className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold text-emerald-900 bg-white border border-emerald-300/90 hover:bg-emerald-100/70 rounded-xl transition-colors cursor-pointer"
                 >
-                  <span>{showNotifPreview ? 'Sembunyikan Isi Pesan' : 'Lihat Isi Notifikasi'}</span>
+                  <span>
+                    {showNotifPreview
+                      ? isEnglish
+                        ? 'Hide Message Preview'
+                        : 'Sembunyikan Isi Pesan'
+                      : isEnglish
+                        ? 'View Notification Text'
+                        : 'Lihat Isi Notifikasi'}
+                  </span>
                   {showNotifPreview ? (
                     <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
                   ) : (
@@ -380,12 +439,22 @@ export function PaymentThankYouScreen({
               summary.invoiceFilename ||
               (driveState.uploaded && driveState.filename)) && (
               <div className="pt-3.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[11px] font-mono text-slate-600">
-                {summary.receiptNumber && <span>No. Resi: {summary.receiptNumber}</span>}
+                {summary.receiptNumber && (
+                  <span>
+                    {isEnglish ? 'Receipt No.:' : 'No. Resi:'} {summary.receiptNumber}
+                  </span>
+                )}
                 {driveState.uploaded && driveState.filename ? (
                   <span className="text-emerald-800">
-                    Berkas tersimpan otomatis di sistem tim ({driveState.folder}):{' '}
+                    {isEnglish
+                      ? `Files saved automatically to team system (${driveState.folder}): `
+                      : `Berkas tersimpan otomatis di sistem tim (${driveState.folder}): `}
                     {driveState.filename}
-                    {summary.invoiceFilename ? ` (termasuk ${summary.invoiceFilename})` : ''}
+                    {summary.invoiceFilename
+                      ? isEnglish
+                        ? ` (includes ${summary.invoiceFilename})`
+                        : ` (termasuk ${summary.invoiceFilename})`
+                      : ''}
                     {driveState.excelUpdated && driveState.excelFilename
                       ? ` · ${driveState.excelFilename}`
                       : ''}
@@ -402,7 +471,9 @@ export function PaymentThankYouScreen({
                 className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-left text-xs text-amber-950 leading-relaxed"
               >
                 <p className="font-semibold">
-                  Berkas pesanan tersimpan, namun catatan Excel perlu izin Apps Script:
+                  {isEnglish
+                    ? 'Order files saved, but Excel log requires Apps Script permission:'
+                    : 'Berkas pesanan tersimpan, namun catatan Excel perlu izin Apps Script:'}
                 </p>
                 <p className="mt-0.5 text-amber-900">{driveState.spreadsheetError}</p>
               </div>
@@ -415,7 +486,9 @@ export function PaymentThankYouScreen({
               >
                 <div>
                   <p className="font-semibold text-amber-950">
-                    Berkas pesanan belum masuk ke Google Drive ({driveState.folder}):
+                    {isEnglish
+                      ? `Order files not yet uploaded to Google Drive (${driveState.folder}):`
+                      : `Berkas pesanan belum masuk ke Google Drive (${driveState.folder}):`}
                   </p>
                   <p className="mt-1 text-amber-900">{driveState.error}</p>
                 </div>
@@ -433,7 +506,13 @@ export function PaymentThankYouScreen({
                         <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                       )}
                       <span>
-                        {isRetryingDrive ? 'Mengirim Ulang...' : 'Kirim Ulang ke Google Drive'}
+                        {isRetryingDrive
+                          ? isEnglish
+                            ? 'Resending...'
+                            : 'Mengirim Ulang...'
+                          : isEnglish
+                            ? 'Resend to Google Drive'
+                            : 'Kirim Ulang ke Google Drive'}
                       </span>
                     </button>
                   </div>

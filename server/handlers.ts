@@ -58,28 +58,37 @@ export const zipUpload = multer({
 });
 
 export async function handleParsePdf(req: Request, res: Response): Promise<void> {
+  const language: 'id' | 'en' = req.body?.language === 'en' ? 'en' : 'id';
   try {
     const file = req.file;
     if (!file || !file.buffer) {
-      res.status(400).json({ error: 'Silakan pilih file PDF terlebih dahulu.' });
+      res.status(400).json({
+        error:
+          language === 'en'
+            ? 'Please choose a PDF file first.'
+            : 'Silakan pilih file PDF terlebih dahulu.',
+      });
       return;
     }
     const track = normalizeTrack(req.body?.track);
-    const data = await parsePdfBufferWithGemini(file.buffer, track);
+    const data = await parsePdfBufferWithGemini(file.buffer, track, language);
     res.json(data);
   } catch (err) {
     const status = err instanceof GeminiApiError ? err.statusCode : 500;
     const message =
       err instanceof Error
         ? err.message
-        : 'Gagal memproses dokumen PDF dengan AI. Silakan coba lagi.';
+        : language === 'en'
+          ? 'Failed to process the PDF document with AI. Please try again.'
+          : 'Gagal memproses dokumen PDF dengan AI. Silakan coba lagi.';
     res.status(status).json({ error: message });
   }
 }
 
 export async function handlePolishCopy(req: Request, res: Response): Promise<void> {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const language: 'id' | 'en' = body.language === 'en' ? 'en' : 'id';
   try {
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
     const result = await polishCopyServerWithGemini({
       track: normalizeTrack(body.track),
       name: typeof body.name === 'string' ? body.name : '',
@@ -88,6 +97,7 @@ export async function handlePolishCopy(req: Request, res: Response): Promise<voi
       shortDescription: typeof body.shortDescription === 'string' ? body.shortDescription : '',
       story: typeof body.story === 'string' ? body.story : '',
       highlights: Array.isArray(body.highlights) ? body.highlights : [],
+      language,
     });
     res.json(result);
   } catch (err) {
@@ -95,19 +105,27 @@ export async function handlePolishCopy(req: Request, res: Response): Promise<voi
     const message =
       err instanceof Error
         ? err.message
-        : 'Gagal menyempurnakan kalimat saat ini. Silakan coba lagi.';
+        : language === 'en'
+          ? 'Failed to polish copy right now. Please try again.'
+          : 'Gagal menyempurnakan kalimat saat ini. Silakan coba lagi.';
     res.status(status).json({ error: message });
   }
 }
 
 export async function handleVerifyReceipt(req: Request, res: Response): Promise<void> {
+  const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
+  const language: 'id' | 'en' = body.language === 'en' ? 'en' : 'id';
   try {
     const file = req.file;
     if (!file || !file.buffer) {
-      res.status(400).json({ error: 'Silakan pilih gambar bukti pembayaran terlebih dahulu.' });
+      res.status(400).json({
+        error:
+          language === 'en'
+            ? 'Please choose a payment receipt image first.'
+            : 'Silakan pilih gambar bukti pembayaran terlebih dahulu.',
+      });
       return;
     }
-    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : {};
     const parsedAmount = Number(body.expectedAmount);
     const expectedAmount =
       Number.isFinite(parsedAmount) && parsedAmount > 0 ? Math.round(parsedAmount) : undefined;
@@ -124,6 +142,7 @@ export async function handleVerifyReceipt(req: Request, res: Response): Promise<
       expectedPlanLabel,
       clientTimestampIso,
       clientTzOffsetMinutes,
+      language,
     });
     res.json(result);
   } catch (err) {
@@ -131,20 +150,22 @@ export async function handleVerifyReceipt(req: Request, res: Response): Promise<
     const message =
       err instanceof Error
         ? err.message
-        : 'Gagal memeriksa gambar bukti pembayaran saat ini. Silakan coba lagi.';
+        : language === 'en'
+          ? 'Failed to verify the payment receipt image right now. Please try again.'
+          : 'Gagal memeriksa gambar bukti pembayaran saat ini. Silakan coba lagi.';
     res.status(status).json({ error: message });
   }
 }
 
 export async function handleRakitenChat(req: Request, res: Response): Promise<void> {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const language: 'id' | 'en' = body.language === 'en' ? 'en' : 'id';
   try {
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
     const messages = Array.isArray(body.messages) ? body.messages : [];
     const activeTrack =
       typeof body.activeTrack === 'string' && VALID_TRACKS.has(body.activeTrack as WebsiteTrack)
         ? (body.activeTrack as WebsiteTrack)
         : null;
-    const language: 'id' | 'en' = body.language === 'en' ? 'en' : 'id';
     const result = await chatWithRakitenAssistantWithGemini(messages, activeTrack, language);
     res.json(result);
   } catch (err) {
@@ -152,7 +173,9 @@ export async function handleRakitenChat(req: Request, res: Response): Promise<vo
     const message =
       err instanceof Error
         ? err.message
-        : 'Asisten RakitenDW sedang sibuk. Silakan coba beberapa saat lagi.';
+        : language === 'en'
+          ? 'Radha is busy right now. Please try again shortly.'
+          : 'Asisten RakitenDW sedang sibuk. Silakan coba beberapa saat lagi.';
     res.status(status).json({ error: message });
   }
 }
@@ -296,35 +319,41 @@ export async function handleDetectLocale(req: Request, res: Response): Promise<v
 }
 
 export async function handleInspectInspiration(req: Request, res: Response): Promise<void> {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const language: 'id' | 'en' = body.language === 'en' ? 'en' : 'id';
   try {
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
     const rawUrl = typeof body.url === 'string' ? body.url : '';
     const track = normalizeTrack(body.track);
-    const result = await analyzeWebsiteInspirationWithGemini(rawUrl, track);
+    const result = await analyzeWebsiteInspirationWithGemini(rawUrl, track, language);
     res.json(result);
   } catch (err) {
     const status = err instanceof GeminiApiError ? err.statusCode : 500;
     const message =
       err instanceof Error
         ? err.message
-        : 'Gagal menganalisis gaya website inspirasi. Pastikan alamat website valid dan coba lagi.';
+        : language === 'en'
+          ? 'Failed to analyze the inspiration website style. Make sure the URL is valid and try again.'
+          : 'Gagal menganalisis gaya website inspirasi. Pastikan alamat website valid dan coba lagi.';
     res.status(status).json({ error: message });
   }
 }
 
 export async function handleImportLinkedIn(req: Request, res: Response): Promise<void> {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const language: 'id' | 'en' = body.language === 'en' ? 'en' : 'id';
   try {
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
     const rawUrl = typeof body.url === 'string' ? body.url : '';
     const profileText = typeof body.profileText === 'string' ? body.profileText : '';
-    const result = await importLinkedInProfileWithGemini(rawUrl, profileText);
+    const result = await importLinkedInProfileWithGemini(rawUrl, profileText, language);
     res.json(result);
   } catch (err) {
     const status = err instanceof GeminiApiError ? err.statusCode : 500;
     const message =
       err instanceof Error
         ? err.message
-        : 'Gagal mengambil data profil LinkedIn. Pastikan link LinkedIn benar lalu coba lagi.';
+        : language === 'en'
+          ? 'Failed to import LinkedIn profile data. Make sure the LinkedIn URL is valid and try again.'
+          : 'Gagal mengambil data profil LinkedIn. Pastikan link LinkedIn benar lalu coba lagi.';
     res.status(status).json({ error: message });
   }
 }

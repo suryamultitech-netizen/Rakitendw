@@ -27,6 +27,7 @@ export interface InvoiceData {
   professionalRevisionValiditySummary?: string;
   professionalRevisionIsExpired?: boolean;
   isFreeProfessionalRevision?: boolean;
+  language?: 'id' | 'en';
 }
 
 export function generateInvoiceNumber(date = new Date()): string {
@@ -47,10 +48,11 @@ export function buildInvoiceFilenameFromZip(zipFilename: string): string {
   return `Invoice-${clean || 'RakitenDW'}.pdf`;
 }
 
-function formatInvoiceDateId(iso: string): string {
+function formatInvoiceDate(iso: string, lang: 'id' | 'en' = 'id'): string {
+  const locale = lang === 'en' ? 'en-US' : 'id-ID';
   const parsed = new Date(iso);
   if (Number.isNaN(parsed.getTime())) {
-    return new Date().toLocaleString('id-ID', {
+    return new Date().toLocaleString(locale, {
       day: '2-digit',
       month: 'long',
       year: 'numeric',
@@ -58,7 +60,7 @@ function formatInvoiceDateId(iso: string): string {
       minute: '2-digit',
     });
   }
-  return parsed.toLocaleString('id-ID', {
+  return parsed.toLocaleString(locale, {
     day: '2-digit',
     month: 'long',
     year: 'numeric',
@@ -117,11 +119,13 @@ export async function generateInvoicePdfBlob(
       : 'RakitenDW Invoice',
   });
 
+  const isEn = data.language === 'en';
+  const lang: 'id' | 'en' = isEn ? 'en' : 'id';
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
   const marginX = 18;
   const contentWidth = pageWidth - marginX * 2;
-  const issuedDateText = formatInvoiceDateId(data.issuedAtIso);
+  const issuedDateText = formatInvoiceDate(data.issuedAtIso, lang);
 
   // Top dual brand accent bar (Cobalt -> Flame Orange)
   doc.setFillColor(27, 93, 168);
@@ -147,7 +151,13 @@ export async function generateInvoicePdfBlob(
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
-  doc.text('Layanan Pembuatan Website, Hosting & Domain Profesional', headerLeftX, 26.8);
+  doc.text(
+    isEn
+      ? 'Professional Website Creation, Hosting & Domain Services'
+      : 'Layanan Pembuatan Website, Hosting & Domain Profesional',
+    headerLeftX,
+    26.8
+  );
   doc.text('WhatsApp: +62 812-3044-7408  |  RakitenDW.web.id', headerLeftX, 31.2);
 
   // Header Invoice Title & Paid Stamp (Right)
@@ -160,7 +170,9 @@ export async function generateInvoicePdfBlob(
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
   doc.text(data.invoiceNumber, pageWidth - marginX, 25.8, { align: 'right' });
-  doc.text(`Tanggal: ${issuedDateText}`, pageWidth - marginX, 30.2, { align: 'right' });
+  doc.text(`${isEn ? 'Date' : 'Tanggal'}: ${issuedDateText}`, pageWidth - marginX, 30.2, {
+    align: 'right',
+  });
 
   // Verified Paid Stamp
   const badgeW = 46;
@@ -177,10 +189,18 @@ export async function generateInvoicePdfBlob(
   const freeRevisionStampLabel = data.professionalRevisionPlanLabel
     ?.toLowerCase()
     .includes('ekonomis')
-    ? 'GRATIS · KUOTA EKO 3T'
-    : 'GRATIS · KUOTA PRO';
+    ? isEn
+      ? 'FREE · ECO 3Y QUOTA'
+      : 'GRATIS · KUOTA EKO 3T'
+    : isEn
+      ? 'FREE · PRO QUOTA'
+      : 'GRATIS · KUOTA PRO';
   doc.text(
-    data.isFreeProfessionalRevision ? freeRevisionStampLabel : 'LUNAS · TERVERIFIKASI',
+    data.isFreeProfessionalRevision
+      ? freeRevisionStampLabel
+      : isEn
+        ? 'PAID · VERIFIED'
+        : 'LUNAS · TERVERIFIKASI',
     badgeX + badgeW / 2,
     badgeY + 4.7,
     { align: 'center' }
@@ -202,13 +222,13 @@ export async function generateInvoicePdfBlob(
   doc.roundedRect(marginX, infoY, colW, 38, 2.5, 2.5, 'FD');
   doc.roundedRect(marginX + colW + colGap, infoY, colW, 38, 2.5, 2.5, 'FD');
 
-  // Left box: Ditagihkan Kepada
+  // Left box: Billed To
   let ly = infoY + 6.5;
   const lx = marginX + 4.5;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(27, 93, 168);
-  doc.text('DITAGIHKAN KEPADA', lx, ly);
+  doc.text(isEn ? 'BILLED TO' : 'DITAGIHKAN KEPADA', lx, ly);
 
   ly += 6;
   doc.setFont('helvetica', 'bold');
@@ -230,33 +250,36 @@ export async function generateInvoicePdfBlob(
   );
 
   ly += 5;
-  doc.text(`Kategori  : ${data.trackName}`, lx, ly);
+  doc.text(`${isEn ? 'Category ' : 'Kategori '} : ${data.trackName}`, lx, ly);
 
-  // Right box: Informasi Pembayaran
+  // Right box: Payment Details
   let ry = infoY + 6.5;
   const rx = marginX + colW + colGap + 4.5;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8);
   doc.setTextColor(27, 93, 168);
-  doc.text('DETAIL PEMBAYARAN', rx, ry);
+  doc.text(isEn ? 'PAYMENT DETAILS' : 'DETAIL PEMBAYARAN', rx, ry);
 
   ry += 6;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
   doc.setTextColor(51, 65, 85);
-  const methodLines = doc.splitTextToSize(`Metode : ${data.paymentMethod || '-'}`, colW - 9);
+  const methodLines = doc.splitTextToSize(
+    `${isEn ? 'Method' : 'Metode'} : ${data.paymentMethod || '-'}`,
+    colW - 9
+  );
   doc.text(methodLines.slice(0, 2), rx, ry);
   ry += methodLines.length > 1 ? 9.5 : 5.5;
 
   doc.text(
-    `No. Resi : ${doc.splitTextToSize(data.receiptNumber || '-', colW - 24)[0] || '-'}`,
+    `${isEn ? 'Receipt ' : 'No. Resi'} : ${doc.splitTextToSize(data.receiptNumber || '-', colW - 24)[0] || '-'}`,
     rx,
     ry
   );
 
   ry += 5.2;
   doc.text(
-    `Paket ZIP : ${doc.splitTextToSize(data.zipFilename || '-', colW - 24)[0] || '-'}`,
+    `${isEn ? 'ZIP File ' : 'Paket ZIP'} : ${doc.splitTextToSize(data.zipFilename || '-', colW - 24)[0] || '-'}`,
     rx,
     ry
   );
@@ -266,7 +289,6 @@ export async function generateInvoicePdfBlob(
   const colDescW = contentWidth * 0.5;
   const colQtyW = contentWidth * 0.16;
   const colUnitW = contentWidth * 0.17;
-  const colSubW = contentWidth * 0.17;
 
   // Table header
   doc.setFillColor(11, 27, 52);
@@ -274,17 +296,23 @@ export async function generateInvoicePdfBlob(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(8.5);
   doc.setTextColor(255, 255, 255);
-  doc.text('Deskripsi Layanan', marginX + 4, tableY + 6.2);
-  doc.text('Durasi / Qty', marginX + colDescW + 2, tableY + 6.2);
-  doc.text('Harga', marginX + colDescW + colQtyW + colUnitW - 2, tableY + 6.2, { align: 'right' });
+  doc.text(isEn ? 'Service Description' : 'Deskripsi Layanan', marginX + 4, tableY + 6.2);
+  doc.text(isEn ? 'Duration / Qty' : 'Durasi / Qty', marginX + colDescW + 2, tableY + 6.2);
+  doc.text(isEn ? 'Price' : 'Harga', marginX + colDescW + colQtyW + colUnitW - 2, tableY + 6.2, {
+    align: 'right',
+  });
   doc.text('Subtotal', marginX + contentWidth - 4, tableY + 6.2, { align: 'right' });
 
   tableY += 9.5;
   const descLines = doc.splitTextToSize(data.itemDescription, colDescW - 8);
   const subDetail =
     data.checkoutType === 'domain'
-      ? `Domain: ${data.domain || '-'} · Termasuk hosting, domain & file ZIP lengkap`
-      : `Layanan revisi website · Berkas sumber & revisi tersimpan dalam paket ZIP`;
+      ? isEn
+        ? `Domain: ${data.domain || '-'} · Includes hosting, domain & complete ZIP package`
+        : `Domain: ${data.domain || '-'} · Termasuk hosting, domain & file ZIP lengkap`
+      : isEn
+        ? `Website revision service · Source & updated files packaged inside ZIP`
+        : `Layanan revisi website · Berkas sumber & revisi tersimpan dalam paket ZIP`;
   const subLines = doc.splitTextToSize(subDetail, colDescW - 8);
   const rowHeight = Math.max(18, descLines.length * 4.5 + subLines.length * 4 + 9);
 
@@ -337,24 +365,33 @@ export async function generateInvoicePdfBlob(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(10);
   doc.setTextColor(27, 93, 168);
-  doc.text('TOTAL DIBAYAR', totalBoxX + 4.5, tableY + 17);
+  doc.text(isEn ? 'TOTAL PAID' : 'TOTAL DIBAYAR', totalBoxX + 4.5, tableY + 17);
   doc.text(data.totalFormatted, totalBoxX + totalBoxW - 4.5, tableY + 17, { align: 'right' });
 
   let cursorY = tableY + 28;
 
-  // Dedicated Special Revision Code Box (Paket Ekonomis 3 Thn 15x / Pro 1 Thn 5x / Pro 3 Thn 30x)
+  // Dedicated Special Revision Code Box (Paket Ekonomis 3 Thn 5x / Pro 1 Thn 5x / Pro 3 Thn 20x)
   if (data.professionalRevisionCode) {
     const maxRev = data.professionalRevisionMax ?? 5;
     const usedRev = data.professionalRevisionUsed ?? 0;
     const remRev = data.professionalRevisionRemaining ?? Math.max(0, maxRev - usedRev);
-    const planLabelText = data.professionalRevisionPlanLabel || 'Paket Professional';
-    const expiresLabelText = data.professionalRevisionExpiresLabel || 'Selama kuota tersedia';
+    const planLabelText =
+      data.professionalRevisionPlanLabel || (isEn ? 'Professional Plan' : 'Paket Professional');
+    const expiresLabelText =
+      data.professionalRevisionExpiresLabel ||
+      (isEn ? 'While quota remains active' : 'Selama kuota tersedia');
     const isExpiredFlag = Boolean(data.professionalRevisionIsExpired);
-    const proStatusText = isExpiredFlag
-      ? `Masa berlaku kode revisi gratis ${planLabelText} telah berakhir pada ${expiresLabelText} (terpakai ${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${data.trackName}.`
-      : remRev > 0
-        ? `Sisa Kuota Revisi Gratis: ${remRev} dari ${maxRev} kali (terpakai ${usedRev}/${maxRev}) · Berlaku s/d ${expiresLabelText}. Unggah file ZIP ini atau masukkan kode di atas pada menu Revisi Website untuk mengecek sisa masa gratis & revisi tanpa pembayaran.`
-        : `Kuota revisi gratis ${planLabelText} telah habis terpakai (${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${data.trackName}.`;
+    const proStatusText = isEn
+      ? isExpiredFlag
+        ? `The free revision code for ${planLabelText} expired on ${expiresLabelText} (used ${usedRev}/${maxRev}). Subsequent revisions use standard ${data.trackName} rates.`
+        : remRev > 0
+          ? `Remaining Free Revision Quota: ${remRev} of ${maxRev} revisions (used ${usedRev}/${maxRev}) · Valid until ${expiresLabelText}. Upload this ZIP or enter the code above in the Website Revision menu to submit free revisions.`
+          : `All free revision quota for ${planLabelText} has been used (${usedRev}/${maxRev}). Subsequent revisions use standard ${data.trackName} rates.`
+      : isExpiredFlag
+        ? `Masa berlaku kode revisi gratis ${planLabelText} telah berakhir pada ${expiresLabelText} (terpakai ${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${data.trackName}.`
+        : remRev > 0
+          ? `Sisa Kuota Revisi Gratis: ${remRev} dari ${maxRev} kali (terpakai ${usedRev}/${maxRev}) · Berlaku s/d ${expiresLabelText}. Unggah file ZIP ini atau masukkan kode di atas pada menu Revisi Website untuk mengecek sisa masa gratis & revisi tanpa pembayaran.`
+          : `Kuota revisi gratis ${planLabelText} telah habis terpakai (${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${data.trackName}.`;
     const proDescLines = doc.splitTextToSize(proStatusText, contentWidth - 10);
     const proBoxH = Math.max(30, 19 + proDescLines.length * 4.2);
 
@@ -367,7 +404,9 @@ export async function generateInvoicePdfBlob(
     doc.setFontSize(7.8);
     doc.setTextColor(231, 194, 120);
     doc.text(
-      `KODE KHUSUS REVISI ${planLabelText.toUpperCase()} (MAKS. ${maxRev}X GRATIS)`,
+      isEn
+        ? `SPECIAL REVISION CODE — ${planLabelText.toUpperCase()} (MAX ${maxRev}X FREE)`
+        : `KODE KHUSUS REVISI ${planLabelText.toUpperCase()} (MAKS. ${maxRev}X GRATIS)`,
       marginX + 5,
       cursorY + 6.5
     );
@@ -396,7 +435,7 @@ export async function generateInvoicePdfBlob(
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(8.2);
     doc.setTextColor(146, 64, 14);
-    doc.text('Catatan Revisi Pelanggan:', marginX + 5, cursorY + 6);
+    doc.text(isEn ? 'Customer Revision Notes:' : 'Catatan Revisi Pelanggan:', marginX + 5, cursorY + 6);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(8.2);
@@ -415,13 +454,20 @@ export async function generateInvoicePdfBlob(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(9.2);
   doc.setTextColor(11, 27, 52);
-  doc.text('Terima kasih telah mempercayai RakitenDW.web.id', marginX + 5, gratitudeY + 7);
+  doc.text(
+    isEn
+      ? 'Thank you for trusting RakitenDW.web.id'
+      : 'Terima kasih telah mempercayai RakitenDW.web.id',
+    marginX + 5,
+    gratitudeY + 7
+  );
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8);
   doc.setTextColor(51, 65, 85);
-  const thanksBody =
-    'Invoice ini diterbitkan secara elektronik sebagai bukti konfirmasi resmi yang sah dan ikut tersimpan di dalam file ZIP pesanan Anda. Jika ada pertanyaan, hubungi tim kami melalui WhatsApp +62 812-3044-7408.';
+  const thanksBody = isEn
+    ? 'This invoice is issued electronically as valid official confirmation and is automatically bundled inside your order ZIP file. For any inquiries, contact our team via WhatsApp at +62 812-3044-7408.'
+    : 'Invoice ini diterbitkan secara elektronik sebagai bukti konfirmasi resmi yang sah dan ikut tersimpan di dalam file ZIP pesanan Anda. Jika ada pertanyaan, hubungi tim kami melalui WhatsApp +62 812-3044-7408.';
   doc.text(doc.splitTextToSize(thanksBody, contentWidth - 10), marginX + 5, gratitudeY + 12.5);
 
   // Footer
@@ -431,7 +477,9 @@ export async function generateInvoicePdfBlob(
   doc.setFontSize(7.8);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    `RakitenDW.web.id · Invoice Resmi ${data.invoiceNumber} · Dicetak/diunduh secara elektronik`,
+    isEn
+      ? `RakitenDW.web.id · Official Invoice ${data.invoiceNumber} · Generated electronically`
+      : `RakitenDW.web.id · Invoice Resmi ${data.invoiceNumber} · Dicetak/diunduh secara elektronik`,
     pageWidth / 2,
     pageHeight - 12,
     { align: 'center' }
@@ -464,27 +512,46 @@ function escapeHtml(text: string): string {
 }
 
 export function printInvoiceDocument(data: InvoiceData): void {
-  const issuedDateText = formatInvoiceDateId(data.issuedAtIso);
+  const isEn = data.language === 'en';
+  const lang: 'id' | 'en' = isEn ? 'en' : 'id';
+  const issuedDateText = formatInvoiceDate(data.issuedAtIso, lang);
   const subDetail =
     data.checkoutType === 'domain'
-      ? `Domain: ${data.domain || '-'} · Termasuk hosting, domain & file ZIP lengkap`
-      : `Layanan revisi website · Berkas sumber & revisi tersimpan dalam paket ZIP`;
+      ? isEn
+        ? `Domain: ${data.domain || '-'} · Includes hosting, domain & complete ZIP package`
+        : `Domain: ${data.domain || '-'} · Termasuk hosting, domain & file ZIP lengkap`
+      : isEn
+        ? `Website revision service · Source & updated files packaged inside ZIP`
+        : `Layanan revisi website · Berkas sumber & revisi tersimpan dalam paket ZIP`;
 
   const proCodeBlock = data.professionalRevisionCode
     ? (() => {
         const maxRev = data.professionalRevisionMax ?? 5;
         const usedRev = data.professionalRevisionUsed ?? 0;
         const remRev = data.professionalRevisionRemaining ?? Math.max(0, maxRev - usedRev);
-        const planLabelText = data.professionalRevisionPlanLabel || 'Paket Professional';
-        const expiresLabelText = data.professionalRevisionExpiresLabel || 'Selama kuota tersedia';
+        const planLabelText =
+          data.professionalRevisionPlanLabel || (isEn ? 'Professional Plan' : 'Paket Professional');
+        const expiresLabelText =
+          data.professionalRevisionExpiresLabel ||
+          (isEn ? 'While quota remains active' : 'Selama kuota tersedia');
         const isExpiredFlag = Boolean(data.professionalRevisionIsExpired);
-        const note = isExpiredFlag
-          ? `Masa berlaku kode revisi gratis ${escapeHtml(planLabelText)} telah berakhir pada <strong>${escapeHtml(expiresLabelText)}</strong> (terpakai ${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${escapeHtml(data.trackName)}.`
-          : remRev > 0
-            ? `Sisa Kuota Revisi Gratis: <strong>${remRev} dari ${maxRev} kali</strong> (terpakai ${usedRev}/${maxRev}) · Berlaku s/d <strong>${escapeHtml(expiresLabelText)}</strong>. Unggah file ZIP atau masukkan kode khusus ini saat revisi untuk mengecek sisa masa gratis &amp; revisi tanpa pembayaran.`
-            : `Kuota revisi gratis ${escapeHtml(planLabelText)} telah habis terpakai (${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${escapeHtml(data.trackName)}.`;
+        const note = isEn
+          ? isExpiredFlag
+            ? `The free revision code for ${escapeHtml(planLabelText)} expired on <strong>${escapeHtml(expiresLabelText)}</strong> (used ${usedRev}/${maxRev}). Subsequent revisions use standard ${escapeHtml(data.trackName)} rates.`
+            : remRev > 0
+              ? `Remaining Free Revision Quota: <strong>${remRev} of ${maxRev} revisions</strong> (used ${usedRev}/${maxRev}) · Valid until <strong>${escapeHtml(expiresLabelText)}</strong>. Upload this ZIP or enter the special code when revising to check remaining free quota &amp; submit free revisions.`
+              : `All free revision quota for ${escapeHtml(planLabelText)} has been used (${usedRev}/${maxRev}). Subsequent revisions use standard ${escapeHtml(data.trackName)} rates.`
+          : isExpiredFlag
+            ? `Masa berlaku kode revisi gratis ${escapeHtml(planLabelText)} telah berakhir pada <strong>${escapeHtml(expiresLabelText)}</strong> (terpakai ${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${escapeHtml(data.trackName)}.`
+            : remRev > 0
+              ? `Sisa Kuota Revisi Gratis: <strong>${remRev} dari ${maxRev} kali</strong> (terpakai ${usedRev}/${maxRev}) · Berlaku s/d <strong>${escapeHtml(expiresLabelText)}</strong>. Unggah file ZIP atau masukkan kode khusus ini saat revisi untuk mengecek sisa masa gratis &amp; revisi tanpa pembayaran.`
+              : `Kuota revisi gratis ${escapeHtml(planLabelText)} telah habis terpakai (${usedRev}/${maxRev}). Revisi berikutnya menggunakan tarif reguler kategori ${escapeHtml(data.trackName)}.`;
         return `<div class="pro-code-box">
-          <div class="pro-code-label">KODE KHUSUS REVISI ${escapeHtml(planLabelText.toUpperCase())} (MAKS. ${maxRev}X GRATIS)</div>
+          <div class="pro-code-label">${
+            isEn
+              ? `SPECIAL REVISION CODE — ${escapeHtml(planLabelText.toUpperCase())} (MAX ${maxRev}X FREE)`
+              : `KODE KHUSUS REVISI ${escapeHtml(planLabelText.toUpperCase())} (MAKS. ${maxRev}X GRATIS)`
+          }</div>
           <div class="pro-code-val">${escapeHtml(data.professionalRevisionCode)}</div>
           <div class="pro-code-desc">${note}</div>
         </div>`;
@@ -494,13 +561,13 @@ export function printInvoiceDocument(data: InvoiceData): void {
   const revisionBlock =
     data.checkoutType === 'revision' && data.revisionNotes?.trim()
       ? `<div class="notes-box">
-          <div class="notes-title">Catatan Revisi Pelanggan</div>
+          <div class="notes-title">${isEn ? 'Customer Revision Notes' : 'Catatan Revisi Pelanggan'}</div>
           <div class="notes-body">${escapeHtml(data.revisionNotes.trim())}</div>
         </div>`
       : '';
 
   const html = `<!DOCTYPE html>
-<html lang="id">
+<html lang="${lang}">
 <head>
   <meta charset="UTF-8" />
   <title>Invoice ${escapeHtml(data.invoiceNumber)} - RakitenDW.web.id</title>
@@ -735,7 +802,11 @@ export function printInvoiceDocument(data: InvoiceData): void {
       <div>
         <div class="brand-title">Rakiten<span>DW.web.id</span></div>
         <div class="brand-sub">
-          Layanan Pembuatan Website, Hosting &amp; Domain Profesional<br />
+          ${
+            isEn
+              ? 'Professional Website Creation, Hosting &amp; Domain Services'
+              : 'Layanan Pembuatan Website, Hosting &amp; Domain Profesional'
+          }<br />
           WhatsApp: +62 812-3044-7408 · RakitenDW.web.id
         </div>
       </div>
@@ -743,39 +814,45 @@ export function printInvoiceDocument(data: InvoiceData): void {
     <div class="inv-meta">
       <div class="inv-title">INVOICE</div>
       <div class="inv-num">${escapeHtml(data.invoiceNumber)}</div>
-      <div class="inv-date">Tanggal: ${escapeHtml(issuedDateText)}</div>
+      <div class="inv-date">${isEn ? 'Date' : 'Tanggal'}: ${escapeHtml(issuedDateText)}</div>
       <div class="paid-stamp">${
         data.isFreeProfessionalRevision
           ? data.professionalRevisionPlanLabel?.toLowerCase().includes('ekonomis')
-            ? 'GRATIS · KUOTA EKO 3T'
-            : 'GRATIS · KUOTA PRO'
-          : 'LUNAS · TERVERIFIKASI'
+            ? isEn
+              ? 'FREE · ECO 3Y QUOTA'
+              : 'GRATIS · KUOTA EKO 3T'
+            : isEn
+              ? 'FREE · PRO QUOTA'
+              : 'GRATIS · KUOTA PRO'
+          : isEn
+            ? 'PAID · VERIFIED'
+            : 'LUNAS · TERVERIFIKASI'
       }</div>
     </div>
   </div>
 
   <div class="grid-2">
     <div class="info-box">
-      <div class="box-label">DITAGIHKAN KEPADA</div>
+      <div class="box-label">${isEn ? 'BILLED TO' : 'DITAGIHKAN KEPADA'}</div>
       <div class="customer-name">${escapeHtml(data.customerName || '-')}</div>
       <div class="meta-row"><strong>WhatsApp:</strong> ${escapeHtml(data.customerWaFormatted || '-')}</div>
       <div class="meta-row"><strong>Website:</strong> ${escapeHtml(data.domain || data.siteTitle || '-')}</div>
-      <div class="meta-row"><strong>Kategori:</strong> ${escapeHtml(data.trackName)}</div>
+      <div class="meta-row"><strong>${isEn ? 'Category' : 'Kategori'}:</strong> ${escapeHtml(data.trackName)}</div>
     </div>
     <div class="info-box">
-      <div class="box-label">DETAIL PEMBAYARAN</div>
-      <div class="meta-row"><strong>Metode:</strong> ${escapeHtml(data.paymentMethod || '-')}</div>
-      <div class="meta-row"><strong>No. Resi:</strong> ${escapeHtml(data.receiptNumber || '-')}</div>
-      <div class="meta-row"><strong>Berkas ZIP:</strong> ${escapeHtml(data.zipFilename || '-')}</div>
+      <div class="box-label">${isEn ? 'PAYMENT DETAILS' : 'DETAIL PEMBAYARAN'}</div>
+      <div class="meta-row"><strong>${isEn ? 'Method' : 'Metode'}:</strong> ${escapeHtml(data.paymentMethod || '-')}</div>
+      <div class="meta-row"><strong>${isEn ? 'Receipt No.' : 'No. Resi'}:</strong> ${escapeHtml(data.receiptNumber || '-')}</div>
+      <div class="meta-row"><strong>${isEn ? 'ZIP File' : 'Berkas ZIP'}:</strong> ${escapeHtml(data.zipFilename || '-')}</div>
     </div>
   </div>
 
   <table>
     <thead>
       <tr>
-        <th style="width: 50%">Deskripsi Layanan</th>
-        <th style="width: 16%">Durasi / Qty</th>
-        <th class="num" style="width: 17%">Harga</th>
+        <th style="width: 50%">${isEn ? 'Service Description' : 'Deskripsi Layanan'}</th>
+        <th style="width: 16%">${isEn ? 'Duration / Qty' : 'Durasi / Qty'}</th>
+        <th class="num" style="width: 17%">${isEn ? 'Price' : 'Harga'}</th>
         <th class="num" style="width: 17%">Subtotal</th>
       </tr>
     </thead>
@@ -799,7 +876,7 @@ export function printInvoiceDocument(data: InvoiceData): void {
         <span>${escapeHtml(data.totalFormatted)}</span>
       </div>
       <div class="totals-row grand">
-        <span>TOTAL DIBAYAR</span>
+        <span>${isEn ? 'TOTAL PAID' : 'TOTAL DIBAYAR'}</span>
         <span>${escapeHtml(data.totalFormatted)}</span>
       </div>
     </div>
@@ -809,16 +886,26 @@ export function printInvoiceDocument(data: InvoiceData): void {
   ${revisionBlock}
 
   <div class="thanks-box">
-    <div class="thanks-title">Terima kasih telah mempercayai RakitenDW.web.id</div>
+    <div class="thanks-title">${
+      isEn
+        ? 'Thank you for trusting RakitenDW.web.id'
+        : 'Terima kasih telah mempercayai RakitenDW.web.id'
+    }</div>
     <div class="thanks-body">
-      Invoice ini diterbitkan secara elektronik sebagai bukti konfirmasi pembayaran yang sah dan ikut
-      dikemas otomatis di dalam file ZIP pesanan Anda. Jika ada pertanyaan, hubungi tim kami melalui
-      WhatsApp +62 812-3044-7408.
+      ${
+        isEn
+          ? 'This invoice is issued electronically as valid payment confirmation and is automatically bundled inside your order ZIP file. If you have any questions, contact our team via WhatsApp at +62 812-3044-7408.'
+          : 'Invoice ini diterbitkan secara elektronik sebagai bukti konfirmasi pembayaran yang sah dan ikut dikemas otomatis di dalam file ZIP pesanan Anda. Jika ada pertanyaan, hubungi tim kami melalui WhatsApp +62 812-3044-7408.'
+      }
     </div>
   </div>
 
   <div class="footer">
-    RakitenDW.web.id · Invoice Resmi ${escapeHtml(data.invoiceNumber)} · Dokumen Elektronik Sah
+    ${
+      isEn
+        ? `RakitenDW.web.id · Official Invoice ${escapeHtml(data.invoiceNumber)} · Valid Electronic Document`
+        : `RakitenDW.web.id · Invoice Resmi ${escapeHtml(data.invoiceNumber)} · Dokumen Elektronik Sah`
+    }
   </div>
 </body>
 </html>`;

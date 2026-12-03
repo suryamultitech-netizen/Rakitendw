@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronDown, FileCheck2 } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import type { DomainTldOption } from '../lib/domainChecker';
 
 interface DomainExtensionDropdownProps {
@@ -17,6 +18,7 @@ export function DomainExtensionDropdown({
   onFocus,
   onChange,
 }: DomainExtensionDropdownProps) {
+  const { isEnglish } = useLanguage();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -73,11 +75,13 @@ export function DomainExtensionDropdown({
             {opt.requiresDocument && (
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-900 bg-amber-100/90 border border-amber-300/70 px-1.5 py-0.5 rounded">
                 <FileCheck2 className="w-3 h-3 shrink-0 text-amber-800" aria-hidden="true" />
-                <span>Syarat dokumen</span>
+                <span>{isEnglish ? 'Document required' : 'Syarat dokumen'}</span>
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-600 leading-snug">{opt.description}</p>
+          <p className="text-xs text-slate-600 leading-snug">
+            {isEnglish ? opt.descriptionEn : opt.description}
+          </p>
         </div>
 
         <span
@@ -98,7 +102,7 @@ export function DomainExtensionDropdown({
         type="button"
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={`Pilih ekstensi domain ${planName}`}
+        aria-label={isEnglish ? `Choose domain extension for ${planName}` : `Pilih ekstensi domain ${planName}`}
         onFocus={onFocus}
         onClick={() => {
           onFocus?.();
@@ -120,21 +124,23 @@ export function DomainExtensionDropdown({
       {open && (
         <div
           role="listbox"
-          aria-label={`Daftar ekstensi domain ${planName}`}
+          aria-label={isEnglish ? `${planName} domain extension list` : `Daftar ekstensi domain ${planName}`}
           className="absolute right-0 top-full mt-2 z-40 w-[min(350px,calc(100vw-3rem))] rounded-xl bg-white border border-slate-200 shadow-[0_22px_48px_-14px_rgba(11,18,32,0.32)] overflow-hidden"
         >
           <div className="px-3.5 py-2.5 bg-[#0B1A33] text-white flex items-center justify-between gap-2">
             <span className="text-xs font-bold tracking-wide">
-              Pilih Ekstensi Domain · {planName}
+              {isEnglish ? 'Select Domain Extension' : 'Pilih Ekstensi Domain'} · {planName}
             </span>
-            <span className="text-[11px] font-mono text-sky-200">{options.length} pilihan</span>
+            <span className="text-[11px] font-mono text-sky-200">
+              {options.length} {isEnglish ? 'options' : 'pilihan'}
+            </span>
           </div>
 
           <div className="max-h-[340px] overflow-y-auto p-2 space-y-2.5">
             {umumOptions.length > 0 && (
               <div className="space-y-1">
                 <p className="px-2.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Ekstensi Umum ({umumOptions.length})
+                  {isEnglish ? 'General Extensions' : 'Ekstensi Umum'} ({umumOptions.length})
                 </p>
                 <div className="space-y-1">{umumOptions.map(renderOptionButton)}</div>
               </div>
@@ -143,7 +149,9 @@ export function DomainExtensionDropdown({
             {institusiOptions.length > 0 && (
               <div className="space-y-1 pt-2 border-t border-slate-200">
                 <p className="px-2.5 pt-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-800">
-                  Khusus Institusi / Organisasi Resmi (Syarat Dokumen)
+                  {isEnglish
+                    ? 'Official Institutions / Organizations (Document Required)'
+                    : 'Khusus Institusi / Organisasi Resmi (Syarat Dokumen)'}
                 </p>
                 <div className="space-y-1">{institusiOptions.map(renderOptionButton)}</div>
               </div>
@@ -152,7 +160,7 @@ export function DomainExtensionDropdown({
             {profesionalOptions.length > 0 && (
               <div className="space-y-1">
                 <p className="px-2.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                  Ekstensi Profesional ({profesionalOptions.length})
+                  {isEnglish ? 'Professional Extensions' : 'Ekstensi Profesional'} ({profesionalOptions.length})
                 </p>
                 <div className="space-y-1">{profesionalOptions.map(renderOptionButton)}</div>
               </div>

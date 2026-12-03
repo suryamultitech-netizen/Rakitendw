@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext';
 import type { AnySiteData, OrderMode } from '../types/site';
 import {
   formatWhatsAppDisplay,
@@ -13,6 +14,7 @@ interface WhatsAppSettingsPanelProps {
 }
 
 export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelProps) {
+  const { isEnglish } = useLanguage();
   const [topicsText, setTopicsText] = useState(() => {
     if (site.track === 'corporate') return site.whatsapp.inquiryTopics.join(', ');
     if (site.track === 'personal') return site.whatsapp.collaborationTypes.join(', ');
@@ -45,17 +47,29 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
 
   const heading =
     site.track === 'corporate'
-      ? 'Koneksi WhatsApp Bisnis & Penawaran'
+      ? isEnglish
+        ? 'Business & Proposal WhatsApp Connection'
+        : 'Koneksi WhatsApp Bisnis & Penawaran'
       : site.track === 'personal'
-        ? 'Koneksi WhatsApp Kolaborasi'
-        : 'Koneksi Pemesanan WhatsApp UMKM';
+        ? isEnglish
+          ? 'Collaboration WhatsApp Connection'
+          : 'Koneksi WhatsApp Kolaborasi'
+        : isEnglish
+          ? 'SME Order WhatsApp Connection'
+          : 'Koneksi Pemesanan WhatsApp UMKM';
 
   const subtitle =
     site.track === 'corporate'
-      ? 'Setiap permintaan konsultasi atau proposal dari formulir website korporat akan langsung masuk rapi ke WhatsApp tim bisnis Anda.'
+      ? isEnglish
+        ? 'Every consultation or proposal request from your corporate website form goes neatly straight to your business team’s WhatsApp.'
+        : 'Setiap permintaan konsultasi atau proposal dari formulir website korporat akan langsung masuk rapi ke WhatsApp tim bisnis Anda.'
       : site.track === 'personal'
-        ? 'Pengunjung yang ingin mengundang bicara, berdiskusi proyek, atau berkolaborasi langsung terhubung ke WhatsApp Anda.'
-        : 'Saat pelanggan menekan tombol pesan di website hasil unduhan, rincian keranjang belanja langsung terkirim rapi ke WhatsApp usaha Anda.';
+        ? isEnglish
+          ? 'Visitors looking to invite you to speak, discuss a project, or collaborate connect directly to your WhatsApp.'
+          : 'Pengunjung yang ingin mengundang bicara, berdiskusi proyek, atau berkolaborasi langsung terhubung ke WhatsApp Anda.'
+        : isEnglish
+          ? 'When customers click order on your downloaded website, their cart summary is sent cleanly to your business WhatsApp.'
+          : 'Saat pelanggan menekan tombol pesan di website hasil unduhan, rincian keranjang belanja langsung terkirim rapi ke WhatsApp usaha Anda.';
 
   const variableHint =
     site.track === 'corporate'
@@ -86,22 +100,28 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
       {/* Phone Number */}
       <section className="space-y-2.5">
         <label htmlFor="wa-phone" className="block text-sm font-semibold text-slate-900">
-          Nomor WhatsApp tujuan kami adalah...
+          {isEnglish ? 'Our destination WhatsApp number is...' : 'Nomor WhatsApp tujuan kami adalah...'}
         </label>
         <input
           id="wa-phone"
           type="tel"
           value={site.whatsapp.phoneNumber}
           onChange={(e) => updateCommonWa({ phoneNumber: e.target.value })}
-          placeholder="Contoh: 081234567890 atau 6281234567890"
+          placeholder={
+            isEnglish
+              ? 'Example: 081234567890 or 6281234567890'
+              : 'Contoh: 081234567890 atau 6281234567890'
+          }
           className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-teal-700/20 focus:border-teal-700"
         />
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-slate-500">
-            Tautan aktif: <span className="font-mono text-slate-700">wa.me/{normalizedPhone || '...'}</span>
+            {isEnglish ? 'Active link:' : 'Tautan aktif:'}{' '}
+            <span className="font-mono text-slate-700">wa.me/{normalizedPhone || '...'}</span>
           </span>
           <span className="text-slate-600 font-medium tabular-nums">
-            Tampil di web: {formatWhatsAppDisplay(site.whatsapp.phoneNumber)}
+            {isEnglish ? 'Displayed on site:' : 'Tampil di web:'}{' '}
+            {formatWhatsAppDisplay(site.whatsapp.phoneNumber)}
           </span>
         </div>
 
@@ -109,8 +129,9 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
           <div className="flex items-start gap-2 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>
-              Masukkan nomor WhatsApp aktif minimal 10 digit (misal 081234567890). Awalan 0 otomatis
-              diubah menjadi kode Indonesia (62).
+              {isEnglish
+                ? 'Enter an active WhatsApp number of at least 10 digits (e.g., 081234567890). A leading 0 is automatically converted to Indonesia’s country code (62).'
+                : 'Masukkan nomor WhatsApp aktif minimal 10 digit (misal 081234567890). Awalan 0 otomatis diubah menjadi kode Indonesia (62).'}
             </span>
           </div>
         )}
@@ -121,20 +142,30 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
         <>
           <section className="pt-5 border-t border-slate-200 space-y-3">
             <span className="block text-sm font-semibold text-slate-900">
-              Cara pelanggan memesan di website UMKM
+              {isEnglish
+                ? 'How customers place orders on your SME website'
+                : 'Cara pelanggan memesan di website UMKM'}
             </span>
             <div className="grid sm:grid-cols-2 gap-3">
               {(
                 [
                   {
                     id: 'cart-and-quick' as OrderMode,
-                    title: 'Keranjang Belanja + Pesan Langsung',
-                    desc: 'Pembeli bisa memilih banyak produk sekaligus, menghitung total otomatis, lalu kirim ke WhatsApp.',
+                    title: isEnglish
+                      ? 'Shopping Cart + Direct Order'
+                      : 'Keranjang Belanja + Pesan Langsung',
+                    desc: isEnglish
+                      ? 'Buyers can pick multiple products, calculate the total automatically, and send via WhatsApp.'
+                      : 'Pembeli bisa memilih banyak produk sekaligus, menghitung total otomatis, lalu kirim ke WhatsApp.',
                   },
                   {
                     id: 'quick-only' as OrderMode,
-                    title: 'Pesan Langsung 1 Klik per Produk',
-                    desc: 'Cocok untuk jasa atau produk satuan — klik produk langsung membuka chat WhatsApp.',
+                    title: isEnglish
+                      ? '1-Click Direct Order per Product'
+                      : 'Pesan Langsung 1 Klik per Produk',
+                    desc: isEnglish
+                      ? 'Ideal for services or single items — clicking a product opens WhatsApp chat immediately.'
+                      : 'Cocok untuk jasa atau produk satuan — klik produk langsung membuka chat WhatsApp.',
                   },
                 ] as const
               ).map((option) => {
@@ -163,14 +194,23 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
           {site.whatsapp.orderMode === 'cart-and-quick' && (
             <section className="pt-5 border-t border-slate-200 space-y-4">
               <span className="block text-sm font-semibold text-slate-900">
-                Data pembeli di keranjang belanja
+                {isEnglish ? 'Buyer fields in the shopping cart' : 'Data pembeli di keranjang belanja'}
               </span>
               <div className="grid sm:grid-cols-3 gap-2.5">
                 {(
                   [
-                    { key: 'includeCustomerName' as const, label: 'Nama Pemesan' },
-                    { key: 'includeDeliveryAddress' as const, label: 'Alamat / Pengambilan' },
-                    { key: 'includeNotes' as const, label: 'Catatan Tambahan' },
+                    {
+                      key: 'includeCustomerName' as const,
+                      label: isEnglish ? 'Customer Name' : 'Nama Pemesan',
+                    },
+                    {
+                      key: 'includeDeliveryAddress' as const,
+                      label: isEnglish ? 'Address / Pickup' : 'Alamat / Pengambilan',
+                    },
+                    {
+                      key: 'includeNotes' as const,
+                      label: isEnglish ? 'Extra Notes' : 'Catatan Tambahan',
+                    },
                   ] as const
                 ).map((field) => (
                   <label
@@ -204,7 +244,9 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
       {site.track === 'corporate' && (
         <section className="pt-5 border-t border-slate-200 space-y-2">
           <label htmlFor="corp-topics" className="block text-sm font-semibold text-slate-900">
-            Pilihan topik layanan di formulir permintaan penawaran (pisahkan dengan koma)
+            {isEnglish
+              ? 'Service topic options in the proposal inquiry form (comma-separated)'
+              : 'Pilihan topik layanan di formulir permintaan penawaran (pisahkan dengan koma)'}
           </label>
           <input
             id="corp-topics"
@@ -223,7 +265,11 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
                 },
               });
             }}
-            placeholder="Perencanaan Struktur, Pengawasan Konstruksi, Permintaan Company Profile"
+            placeholder={
+              isEnglish
+                ? 'Structural Planning, Construction Supervision, Company Profile Request'
+                : 'Perencanaan Struktur, Pengawasan Konstruksi, Permintaan Company Profile'
+            }
             className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
           />
         </section>
@@ -232,7 +278,9 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
       {site.track === 'personal' && (
         <section className="pt-5 border-t border-slate-200 space-y-2">
           <label htmlFor="pers-topics" className="block text-sm font-semibold text-slate-900">
-            Pilihan bentuk kerja sama di formulir kontak (pisahkan dengan koma)
+            {isEnglish
+              ? 'Collaboration options in the contact form (comma-separated)'
+              : 'Pilihan bentuk kerja sama di formulir kontak (pisahkan dengan koma)'}
           </label>
           <input
             id="pers-topics"
@@ -251,7 +299,11 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
                 },
               });
             }}
-            placeholder="Konsultasi Proyek, Undangan Pembicara, Kolaborasi Konten"
+            placeholder={
+              isEnglish
+                ? 'Project Consultation, Speaking Invitation, Content Collaboration'
+                : 'Konsultasi Proyek, Undangan Pembicara, Kolaborasi Konten'
+            }
             className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
           />
         </section>
@@ -261,7 +313,7 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
       <section className="pt-5 border-t border-slate-200 space-y-4">
         <div className="space-y-1.5">
           <label htmlFor="wa-greeting" className="block text-sm font-semibold text-slate-900">
-            Kalimat pembuka pesan WhatsApp
+            {isEnglish ? 'WhatsApp opening greeting message' : 'Kalimat pembuka pesan WhatsApp'}
           </label>
           <input
             id="wa-greeting"
@@ -271,14 +323,25 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
             className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:border-teal-700"
           />
           <p className="text-xs text-slate-500">
-            Gunakan <code className="font-mono text-slate-700">{variableHint}</code> agar nama
-            terisi otomatis.
+            {isEnglish ? (
+              <>
+                Use <code className="font-mono text-slate-700">{variableHint}</code> to insert the
+                name automatically.
+              </>
+            ) : (
+              <>
+                Gunakan <code className="font-mono text-slate-700">{variableHint}</code> agar nama
+                terisi otomatis.
+              </>
+            )}
           </p>
         </div>
 
         <div className="space-y-1.5">
           <label htmlFor="wa-float-label" className="block text-sm font-semibold text-slate-900">
-            Label tombol mengambang di pojok kanan bawah
+            {isEnglish
+              ? 'Floating button label in the bottom-right corner'
+              : 'Label tombol mengambang di pojok kanan bawah'}
           </label>
           <input
             id="wa-float-label"
@@ -290,9 +353,19 @@ export function WhatsAppSettingsPanel({ site, onChange }: WhatsAppSettingsPanelP
         </div>
 
         <p className="pt-2 text-xs text-slate-500 leading-relaxed">
-          Seluruh tombol pemesanan, keranjang, formulir kontak, QRIS, salin rekening, dan pengiriman
-          pesan WhatsApp dapat langsung diuji di panel <strong className="text-slate-800">Contoh Hasil</strong>{' '}
-          di sebelah kanan.
+          {isEnglish ? (
+            <>
+              All order buttons, cart, contact form, QRIS, copy account, and WhatsApp message flows
+              can be tested live in the <strong className="text-slate-800">Live Preview</strong>{' '}
+              panel on the right.
+            </>
+          ) : (
+            <>
+              Seluruh tombol pemesanan, keranjang, formulir kontak, QRIS, salin rekening, dan
+              pengiriman pesan WhatsApp dapat langsung diuji di panel{' '}
+              <strong className="text-slate-800">Contoh Hasil</strong> di sebelah kanan.
+            </>
+          )}
         </p>
       </section>
     </div>

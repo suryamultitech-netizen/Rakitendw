@@ -183,6 +183,7 @@ export const UMKM_PRESETS: SitePreset<UmkmSiteData>[] = [
     id: 'senja-kopi',
     label: 'Senja Kopi & Roti',
     category: 'Kedai Kopi & Bakery',
+    categoryEn: 'Coffee Shop & Bakery',
     data: {
       track: 'umkm',
       businessName: 'Senja Kopi & Roti',
@@ -310,6 +311,7 @@ export const UMKM_PRESETS: SitePreset<UmkmSiteData>[] = [
     id: 'soga-wastra',
     label: 'Soga Wastra Batik',
     category: 'Butik Batik & Kriya',
+    categoryEn: 'Batik Boutique & Craft',
     data: {
       track: 'umkm',
       businessName: 'Soga Wastra Batik',
@@ -416,6 +418,7 @@ export const UMKM_PRESETS: SitePreset<UmkmSiteData>[] = [
     id: 'dapur-rasa',
     label: 'Dapur Rasa Nusantara',
     category: 'Katering & Nasi Kotak',
+    categoryEn: 'Catering & Meal Boxes',
     data: {
       track: 'umkm',
       businessName: 'Dapur Rasa Nusantara',
@@ -520,6 +523,7 @@ export const UMKM_PRESETS: SitePreset<UmkmSiteData>[] = [
     id: 'ayu-botanika',
     label: 'Ayu Botanika Skincare',
     category: 'Skincare & Herbal Alami',
+    categoryEn: 'Skincare & Natural Herbal',
     data: {
       track: 'umkm',
       businessName: 'Ayu Botanika Skincare',
@@ -566,6 +570,7 @@ export const UMKM_PRESETS: SitePreset<UmkmSiteData>[] = [
     id: 'dapur-kinanti',
     label: 'Dapur Manis Kinanti',
     category: 'Kue Tart & Hampers',
+    categoryEn: 'Custom Cakes & Hampers',
     data: {
       track: 'umkm',
       businessName: 'Dapur Manis Kinanti',
@@ -612,6 +617,7 @@ export const UMKM_PRESETS: SitePreset<UmkmSiteData>[] = [
     id: 'bersih-kilat',
     label: 'Bersih Kilat Studio',
     category: 'Laundry & Cuci Sepatu',
+    categoryEn: 'Laundry & Shoe Care',
     data: {
       track: 'umkm',
       businessName: 'Bersih Kilat Studio',
@@ -658,6 +664,7 @@ export const UMKM_PRESETS: SitePreset<UmkmSiteData>[] = [
     id: 'cukur-rapi',
     label: 'Cukur Rapi Klasik',
     category: 'Barbershop & Grooming',
+    categoryEn: 'Barbershop & Grooming',
     data: {
       track: 'umkm',
       businessName: 'Cukur Rapi Klasik',
@@ -704,6 +711,7 @@ export const UMKM_PRESETS: SitePreset<UmkmSiteData>[] = [
     id: 'taman-kirana',
     label: 'Taman Bunga Kirana',
     category: 'Florist & Buket Bunga',
+    categoryEn: 'Florist & Flower Bouquets',
     data: {
       track: 'umkm',
       businessName: 'Taman Bunga Kirana',
@@ -750,6 +758,7 @@ export const UMKM_PRESETS: SitePreset<UmkmSiteData>[] = [
     id: 'sejuk-teknik',
     label: 'Sejuk Teknik Mandiri',
     category: 'Jasa Servis AC & Elektronik',
+    categoryEn: 'AC & Electronics Repair',
     data: {
       track: 'umkm',
       businessName: 'Sejuk Teknik Mandiri',
@@ -796,6 +805,7 @@ export const UMKM_PRESETS: SitePreset<UmkmSiteData>[] = [
     id: 'sagara-kulit',
     label: 'Sagara Kulit Garut',
     category: 'Kriya Kulit & Tas Handmade',
+    categoryEn: 'Leather Craft & Handmade Bags',
     data: {
       track: 'umkm',
       businessName: 'Sagara Kulit Garut',
@@ -845,6 +855,7 @@ export const CORPORATE_PRESETS: SitePreset<CorporateSiteData>[] = [
     id: 'nava-struktur',
     label: 'PT Nava Struktur Nusantara',
     category: 'Konsultan Teknik & Bangunan',
+    categoryEn: 'Engineering & Construction Consultant',
     data: {
       track: 'corporate',
       companyName: 'PT Nava Struktur Nusantara',
@@ -947,6 +958,7 @@ export const CORPORATE_PRESETS: SitePreset<CorporateSiteData>[] = [
     id: 'arka-advisory',
     label: 'Arka Digital Advisory',
     category: 'Agensi & Konsultan B2B',
+    categoryEn: 'B2B Growth & Advisory Agency',
     data: {
       track: 'corporate',
       companyName: 'Arka Digital Advisory',
@@ -1041,6 +1053,7 @@ export const CORPORATE_PRESETS: SitePreset<CorporateSiteData>[] = [
     id: 'lintas-kargo',
     label: 'PT Lintas Kargo Nusantara',
     category: 'Logistik & Ekspedisi Kargo',
+    categoryEn: 'Logistics & Cargo Freight',
     data: {
       track: 'corporate',
       companyName: 'PT Lintas Kargo Nusantara',
@@ -1086,6 +1099,7 @@ export const CORPORATE_PRESETS: SitePreset<CorporateSiteData>[] = [
     id: 'karsa-sistem',
     label: 'PT Karsa Sistem Digital',
     category: 'Software House & IT',
+    categoryEn: 'Software House & IT Solutions',
     data: {
       track: 'corporate',
       companyName: 'PT Karsa Sistem Digital',
@@ -1131,6 +1145,7 @@ export const CORPORATE_PRESETS: SitePreset<CorporateSiteData>[] = [
     id: 'prima-kemasan',
     label: 'PT Prima Kemasan Mandiri',
     category: 'Manufaktur & Kemasan',
+    categoryEn: 'Manufacturing & Packaging',
     data: {
       track: 'corporate',
       companyName: 'PT Prima Kemasan Mandiri',
@@ -1176,6 +1191,7 @@ export const CORPORATE_PRESETS: SitePreset<CorporateSiteData>[] = [
     id: 'wijaya-law',
     label: 'Wijaya & Rekan Law Firm',
     category: 'Kantor Hukum & Legal',
+    categoryEn: 'Corporate Law Firm & Legal',
     data: {
       track: 'corporate',
       companyName: 'Wijaya & Rekan Law Firm',
@@ -1221,6 +1237,7 @@ export const CORPORATE_PRESETS: SitePreset<CorporateSiteData>[] = [
     id: 'pratama-pajak',
     label: 'Konsultan Pajak Pratama',
     category: 'Pajak & Akuntansi',
+    categoryEn: 'Tax & Accounting Advisory',
     data: {
       track: 'corporate',
       companyName: 'Konsultan Pajak & Akuntansi Pratama',
@@ -1266,6 +1283,7 @@ export const CORPORATE_PRESETS: SitePreset<CorporateSiteData>[] = [
     id: 'medika-utama',
     label: 'Klinik Medika Utama',
     category: 'Klinik & MCU Korporasi',
+    categoryEn: 'Clinic & Corporate Health Check',
     data: {
       track: 'corporate',
       companyName: 'Klinik & Lab Medika Utama',
@@ -1311,6 +1329,7 @@ export const CORPORATE_PRESETS: SitePreset<CorporateSiteData>[] = [
     id: 'ruang-karya',
     label: 'Studio Ruang Karya Arsitek',
     category: 'Arsitektur & Interior',
+    categoryEn: 'Architecture & Interior Studio',
     data: {
       track: 'corporate',
       companyName: 'Studio Ruang Karya Arsitek',
@@ -1356,6 +1375,7 @@ export const CORPORATE_PRESETS: SitePreset<CorporateSiteData>[] = [
     id: 'panggung-kreasi',
     label: 'PT Panggung Kreasi Nusantara',
     category: 'Event Organizer & MICE',
+    categoryEn: 'Event Organizer & MICE',
     data: {
       track: 'corporate',
       companyName: 'PT Panggung Kreasi Nusantara',
@@ -1404,6 +1424,7 @@ export const PERSONAL_PRESETS: SitePreset<PersonalSiteData>[] = [
     id: 'raka-mahendra',
     label: 'Raka Mahendra (Product Designer)',
     category: 'Desainer Produk & Konsultan',
+    categoryEn: 'Product Designer & Consultant',
     data: {
       track: 'personal',
       fullName: 'Raka Mahendra',
@@ -1519,6 +1540,7 @@ export const PERSONAL_PRESETS: SitePreset<PersonalSiteData>[] = [
     id: 'nadia-kusuma',
     label: 'Nadia Kusuma (Brand Strategist)',
     category: 'Konsultan Merek & Penulis',
+    categoryEn: 'Brand Strategist & Author',
     data: {
       track: 'personal',
       fullName: 'Nadia Kusuma',
@@ -1615,6 +1637,7 @@ export const PERSONAL_PRESETS: SitePreset<PersonalSiteData>[] = [
     id: 'dimas-prakoso',
     label: 'Dimas Prakoso (Software Engineer)',
     category: 'Software Engineer & Tech Lead',
+    categoryEn: 'Software Engineer & Tech Lead',
     data: {
       track: 'personal',
       fullName: 'Dimas Prakoso',
@@ -1657,6 +1680,7 @@ export const PERSONAL_PRESETS: SitePreset<PersonalSiteData>[] = [
     id: 'bagas-wijaya',
     label: 'Ar. Bagas Wijaya (Arsitek)',
     category: 'Arsitek & Desainer Interior',
+    categoryEn: 'Architect & Interior Designer',
     data: {
       track: 'personal',
       fullName: 'Ar. Bagas Wijaya, IAI',
@@ -1699,6 +1723,7 @@ export const PERSONAL_PRESETS: SitePreset<PersonalSiteData>[] = [
     id: 'reno-aditya',
     label: 'Reno Aditya (Fotografer Komersial)',
     category: 'Fotografer & Videografer',
+    categoryEn: 'Commercial Photographer & Videographer',
     data: {
       track: 'personal',
       fullName: 'Reno Aditya',
@@ -1741,6 +1766,7 @@ export const PERSONAL_PRESETS: SitePreset<PersonalSiteData>[] = [
     id: 'clarissa-putri',
     label: 'dr. Clarissa Putri (Dokter & Edukator)',
     category: 'Dokter & Edukator Kesehatan',
+    categoryEn: 'Physician & Health Educator',
     data: {
       track: 'personal',
       fullName: 'dr. Clarissa Putri, M.Gizi',
@@ -1783,6 +1809,7 @@ export const PERSONAL_PRESETS: SitePreset<PersonalSiteData>[] = [
     id: 'hendra-saputra',
     label: 'Hendra Saputra, CFP (Financial Planner)',
     category: 'Konsultan Keuangan',
+    categoryEn: 'Certified Financial Planner',
     data: {
       track: 'personal',
       fullName: 'Hendra Saputra, CFP',
@@ -1825,6 +1852,7 @@ export const PERSONAL_PRESETS: SitePreset<PersonalSiteData>[] = [
     id: 'tania-larasati',
     label: 'Tania Larasati (Corporate Trainer)',
     category: 'Pembicara & Trainer',
+    categoryEn: 'Keynote Speaker & Corporate Trainer',
     data: {
       track: 'personal',
       fullName: 'Tania Larasati',
@@ -1867,6 +1895,7 @@ export const PERSONAL_PRESETS: SitePreset<PersonalSiteData>[] = [
     id: 'fajar-ramadhan',
     label: 'Fajar Ramadhan, S.H. (Advokat)',
     category: 'Advokat & Konsultan Bisnis',
+    categoryEn: 'Corporate Lawyer & Business Counsel',
     data: {
       track: 'personal',
       fullName: 'Fajar Ramadhan, S.H., M.H.',
@@ -1909,6 +1938,7 @@ export const PERSONAL_PRESETS: SitePreset<PersonalSiteData>[] = [
     id: 'salsa-nabila',
     label: 'Salsa Nabila (Content Creator)',
     category: 'Content Creator & Marketer',
+    categoryEn: 'Content Creator & Digital Marketer',
     data: {
       track: 'personal',
       fullName: 'Salsa Nabila',

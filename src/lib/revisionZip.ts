@@ -1573,22 +1573,34 @@ interface ArchiveInspectionPayload {
 async function resolveWorkingArchive(
   JSZipLib: typeof JSZip,
   outerArchive: JSZip,
-  originalFilename: string
+  originalFilename: string,
+  lang: 'id' | 'en' = 'id'
 ): Promise<ArchiveInspectionPayload> {
+  const en = lang === 'en';
   const outerEntries = Object.values(outerArchive.files).filter(
     (entry) => !entry.dir && !isJunkZipEntry(entry.name)
   );
   if (outerEntries.length === 0) {
-    throw new Error('File ZIP tidak berisi berkas website apa pun.');
+    throw new Error(
+      en
+        ? 'The ZIP file does not contain any website files.'
+        : 'File ZIP tidak berisi berkas website apa pun.'
+    );
   }
   if (outerEntries.length > MAX_ZIP_ENTRIES) {
-    throw new Error('Jumlah berkas di dalam ZIP terlalu banyak untuk diproses.');
+    throw new Error(
+      en
+        ? 'Too many files inside the ZIP archive to process.'
+        : 'Jumlah berkas di dalam ZIP terlalu banyak untuk diproses.'
+    );
   }
 
   for (const entry of outerEntries) {
     if (!isSafeRelativeZipPath(entry.name)) {
       throw new Error(
-        'Struktur path di dalam file ZIP tidak valid. Gunakan file ZIP asli dari Admin.'
+        en
+          ? 'Invalid path structure inside the ZIP file. Please use the original ZIP file from Admin.'
+          : 'Struktur path di dalam file ZIP tidak valid. Gunakan file ZIP asli dari Admin.'
       );
     }
   }
@@ -1619,7 +1631,11 @@ async function resolveWorkingArchive(
       if (innerEntries.length > 0 && innerEntries.length <= MAX_ZIP_ENTRIES) {
         for (const entry of innerEntries) {
           if (!isSafeRelativeZipPath(entry.name)) {
-            throw new Error('Struktur path di dalam arsip ZIP bersarang tidak valid.');
+            throw new Error(
+              en
+                ? 'Invalid path structure inside the nested ZIP archive.'
+                : 'Struktur path di dalam arsip ZIP bersarang tidak valid.'
+            );
           }
         }
         return { archive: innerArchive, entries: innerEntries, sourceName: innerZipEntry.name };
@@ -1632,9 +1648,17 @@ async function resolveWorkingArchive(
   return { archive: outerArchive, entries: outerEntries, sourceName: originalFilename };
 }
 
-export async function inspectRevisionZipFile(file: File): Promise<InspectedRevisionZip> {
+export async function inspectRevisionZipFile(
+  file: File,
+  lang: 'id' | 'en' = 'id'
+): Promise<InspectedRevisionZip> {
+  const en = lang === 'en';
   if (!file || file.size < 22) {
-    throw new Error('File ZIP kosong atau rusak. Pilih file ZIP website yang dikirimkan Admin via WA.');
+    throw new Error(
+      en
+        ? 'The ZIP file is empty or corrupted. Please choose the website ZIP file sent by Admin via WA.'
+        : 'File ZIP kosong atau rusak. Pilih file ZIP website yang dikirimkan Admin via WA.'
+    );
   }
 
   const lowerName = file.name.toLowerCase();
@@ -1644,11 +1668,19 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
     file.type === 'application/x-zip-compressed' ||
     file.type === 'multipart/x-zip';
   if (!isZipType) {
-    throw new Error('Format berkas harus berupa file .zip yang dikirimkan Admin lewat WhatsApp.');
+    throw new Error(
+      en
+        ? 'File must be a .zip archive sent by Admin via WhatsApp.'
+        : 'Format berkas harus berupa file .zip yang dikirimkan Admin lewat WhatsApp.'
+    );
   }
 
   if (file.size > MAX_REVISION_ZIP_BYTES) {
-    throw new Error('Ukuran file ZIP melebihi batas maksimal 25 MB.');
+    throw new Error(
+      en
+        ? 'ZIP file size exceeds the 25 MB maximum limit.'
+        : 'Ukuran file ZIP melebihi batas maksimal 25 MB.'
+    );
   }
 
   const head = new Uint8Array(await file.slice(0, 4).arrayBuffer());
@@ -1658,7 +1690,9 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
     ((head[2] === 0x03 && head[3] === 0x04) || (head[2] === 0x05 && head[3] === 0x06));
   if (!validSignature) {
     throw new Error(
-      'Berkas yang dipilih bukan arsip ZIP yang valid. Pastikan Anda mengunggah file .zip asli dari Admin.'
+      en
+        ? 'The selected file is not a valid ZIP archive. Please upload the original .zip file from Admin.'
+        : 'Berkas yang dipilih bukan arsip ZIP yang valid. Pastikan Anda mengunggah file .zip asli dari Admin.'
     );
   }
 
@@ -1667,13 +1701,18 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
   try {
     outerArchive = await JSZip.loadAsync(file);
   } catch {
-    throw new Error('File ZIP tidak dapat dibuka (mungkin rusak atau terkunci kata sandi).');
+    throw new Error(
+      en
+        ? 'Unable to open the ZIP file (it may be corrupted or password-protected).'
+        : 'File ZIP tidak dapat dibuka (mungkin rusak atau terkunci kata sandi).'
+    );
   }
 
   const { archive, entries, sourceName } = await resolveWorkingArchive(
     JSZip,
     outerArchive,
-    file.name
+    file.name,
+    lang
   );
 
   let indexEntryName: string | null = null;
@@ -1720,7 +1759,9 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
   const chosenHtmlEntry = indexEntryName || fallbackHtmlEntryName;
   if (!dataJsonEntryName && !chosenHtmlEntry) {
     throw new Error(
-      'File ZIP ini tidak berisi berkas website (index.html) atau data RakitenDW yang bisa dimuat ke builder. Pastikan Anda mengunggah file ZIP website asli dari Admin.'
+      en
+        ? 'This ZIP file does not contain website files (index.html) or RakitenDW data that can be loaded into the builder. Please upload the original website ZIP from Admin.'
+        : 'File ZIP ini tidak berisi berkas website (index.html) atau data RakitenDW yang bisa dimuat ke builder. Pastikan Anda mengunggah file ZIP website asli dari Admin.'
     );
   }
 
@@ -1880,7 +1921,9 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
 
   if (!extractedSite) {
     throw new Error(
-      'Data website di dalam file ZIP tidak dapat dibaca. Pastikan Anda mengunggah file ZIP hasil RakitenDW yang utuh.'
+      en
+        ? 'Website data inside the ZIP file could not be read. Please upload a complete ZIP archive generated by RakitenDW.'
+        : 'Data website di dalam file ZIP tidak dapat dibaca. Pastikan Anda mengunggah file ZIP hasil RakitenDW yang utuh.'
     );
   }
 
@@ -1897,10 +1940,12 @@ export async function inspectRevisionZipFile(file: File): Promise<InspectedRevis
     detectedWaDigits = siteWaNorm;
   }
 
-  const itemSummary = getSiteItemSummary(extractedSite);
+  const itemSummary = getSiteItemSummary(extractedSite, lang);
   const totalLoadedImages = Math.max(countLoadedImagesInSite(extractedSite), uniqueImageCount);
   const extractedSummary =
-    totalLoadedImages > 0 ? `${itemSummary} · ${totalLoadedImages} foto dimuat` : itemSummary;
+    totalLoadedImages > 0
+      ? `${itemSummary} · ${totalLoadedImages} ${en ? 'photos loaded' : 'foto dimuat'}`
+      : itemSummary;
 
   return {
     file,
@@ -1943,6 +1988,7 @@ export interface BuildRevisionZipOptions {
   invoicePdf?: { blob: Blob; filename: string };
   professionalRevision?: ProfessionalRevisionZipMeta;
   overrideFilename?: string;
+  lang?: 'id' | 'en';
 }
 
 export async function buildRevisionSubmissionZip(
@@ -1960,40 +2006,76 @@ export async function buildRevisionSubmissionZip(
     ? filename.replace(/\.zip$/i, '.jpg')
     : 'GRATIS-KUOTA-REVISI';
 
-  const notesContent = [
-    '=== PERMINTAAN REVISI WEBSITE — RakitenDW.web.id ===',
-    `Waktu Pengajuan   : ${new Date().toLocaleString('id-ID')}`,
-    `Nama Pemesan      : ${options.customerName || '-'}`,
-    `No. WhatsApp      : +${options.waDigits || '-'}`,
-    `Nama Website      : ${options.websiteName || '-'}`,
-    `Kategori Jalur    : ${options.trackName}`,
-    `Jumlah Perubahan  : ${options.revisionCount}x Perubahan`,
-    `Total Pembayaran  : ${options.totalFormatted}`,
-    `Metode Pembayaran : ${options.paymentMethod}`,
-    `Nomor Resi        : ${options.receiptNumber || '-'}`,
-    ...(options.professionalRevision
-      ? [
-          `Kode Khusus Revisi: ${options.professionalRevision.code}`,
-          `Paket Kuota       : ${
-            options.professionalRevision.plan === 'ekonomis'
-              ? `Paket Ekonomis (${options.professionalRevision.durationYears ?? 3} Tahun)`
-              : `Paket Professional (${options.professionalRevision.durationYears ?? 1} Tahun)`
-          }`,
-          `Kuota Terpakai    : ${options.professionalRevision.usedCount} / ${options.professionalRevision.maxCount} (Sisa ${Math.max(0, options.professionalRevision.maxCount - options.professionalRevision.usedCount)}x)`,
-          ...(options.professionalRevision.expiresAtIso
-            ? [`Masa Berlaku s/d  : ${options.professionalRevision.expiresAtIso.slice(0, 10)}`]
-            : []),
-        ]
-      : []),
-    `File ZIP Sumber   : ${sourceZipFile.name}`,
-    `Bukti Pembayaran  : ${proofFilename}`,
-    ...(options.invoicePdf ? [`File Invoice PDF  : ${options.invoicePdf.filename}`] : []),
-    '',
-    'Catatan Perubahan yang Diminta:',
-    options.revisionNotes.trim() ||
-      '(Perubahan sudah diterapkan langsung pada berkas website hasil builder di dalam paket ZIP ini)',
-    '',
-  ].join('\n');
+  const isEn = options.lang === 'en';
+  const notesContent = isEn
+    ? [
+        '=== WEBSITE REVISION REQUEST — RakitenDW.web.id ===',
+        `Submitted At      : ${new Date().toLocaleString('en-US')}`,
+        `Customer Name     : ${options.customerName || '-'}`,
+        `WhatsApp Number   : +${options.waDigits || '-'}`,
+        `Website Name      : ${options.websiteName || '-'}`,
+        `Category Track    : ${options.trackName}`,
+        `Revision Count    : ${options.revisionCount}x Changes`,
+        `Total Payment     : ${options.totalFormatted}`,
+        `Payment Method    : ${options.paymentMethod}`,
+        `Receipt Number    : ${options.receiptNumber || '-'}`,
+        ...(options.professionalRevision
+          ? [
+              `Special Rev. Code : ${options.professionalRevision.code}`,
+              `Quota Package     : ${
+                options.professionalRevision.plan === 'ekonomis'
+                  ? `Ekonomis Plan (${options.professionalRevision.durationYears ?? 3} Years)`
+                  : `Professional Plan (${options.professionalRevision.durationYears ?? 1} Year${(options.professionalRevision.durationYears ?? 1) > 1 ? 's' : ''})`
+              }`,
+              `Quota Used        : ${options.professionalRevision.usedCount} / ${options.professionalRevision.maxCount} (${Math.max(0, options.professionalRevision.maxCount - options.professionalRevision.usedCount)}x remaining)`,
+              ...(options.professionalRevision.expiresAtIso
+                ? [`Valid Until       : ${options.professionalRevision.expiresAtIso.slice(0, 10)}`]
+                : []),
+            ]
+          : []),
+        `Source ZIP File   : ${sourceZipFile.name}`,
+        `Payment Proof     : ${proofFilename}`,
+        ...(options.invoicePdf ? [`Invoice PDF File  : ${options.invoicePdf.filename}`] : []),
+        '',
+        'Requested Revision Notes:',
+        options.revisionNotes.trim() ||
+          '(Changes have already been applied directly to the generated website files inside this ZIP package)',
+        '',
+      ].join('\n')
+    : [
+        '=== PERMINTAAN REVISI WEBSITE — RakitenDW.web.id ===',
+        `Waktu Pengajuan   : ${new Date().toLocaleString('id-ID')}`,
+        `Nama Pemesan      : ${options.customerName || '-'}`,
+        `No. WhatsApp      : +${options.waDigits || '-'}`,
+        `Nama Website      : ${options.websiteName || '-'}`,
+        `Kategori Jalur    : ${options.trackName}`,
+        `Jumlah Perubahan  : ${options.revisionCount}x Perubahan`,
+        `Total Pembayaran  : ${options.totalFormatted}`,
+        `Metode Pembayaran : ${options.paymentMethod}`,
+        `Nomor Resi        : ${options.receiptNumber || '-'}`,
+        ...(options.professionalRevision
+          ? [
+              `Kode Khusus Revisi: ${options.professionalRevision.code}`,
+              `Paket Kuota       : ${
+                options.professionalRevision.plan === 'ekonomis'
+                  ? `Paket Ekonomis (${options.professionalRevision.durationYears ?? 3} Tahun)`
+                  : `Paket Professional (${options.professionalRevision.durationYears ?? 1} Tahun)`
+              }`,
+              `Kuota Terpakai    : ${options.professionalRevision.usedCount} / ${options.professionalRevision.maxCount} (Sisa ${Math.max(0, options.professionalRevision.maxCount - options.professionalRevision.usedCount)}x)`,
+              ...(options.professionalRevision.expiresAtIso
+                ? [`Masa Berlaku s/d  : ${options.professionalRevision.expiresAtIso.slice(0, 10)}`]
+                : []),
+            ]
+          : []),
+        `File ZIP Sumber   : ${sourceZipFile.name}`,
+        `Bukti Pembayaran  : ${proofFilename}`,
+        ...(options.invoicePdf ? [`File Invoice PDF  : ${options.invoicePdf.filename}`] : []),
+        '',
+        'Catatan Perubahan yang Diminta:',
+        options.revisionNotes.trim() ||
+          '(Perubahan sudah diterapkan langsung pada berkas website hasil builder di dalam paket ZIP ini)',
+        '',
+      ].join('\n');
 
   const result = await exportSiteToZip(
     options.site,
@@ -2005,6 +2087,7 @@ export async function buildRevisionSubmissionZip(
       overrideFilename: filename,
       extraTextFiles: [{ name: 'CATATAN-REVISI.txt', content: notesContent }],
       professionalRevision: options.professionalRevision,
+      lang: options.lang,
     }
   );
 

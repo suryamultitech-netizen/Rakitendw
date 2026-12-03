@@ -1,6 +1,6 @@
 export const MAX_PROFESSIONAL_FREE_REVISIONS = 5;
-export const MAX_EKONOMIS_3Y_FREE_REVISIONS = 15;
-export const MAX_PROFESSIONAL_3Y_FREE_REVISIONS = 30;
+export const MAX_EKONOMIS_3Y_FREE_REVISIONS = 5;
+export const MAX_PROFESSIONAL_3Y_FREE_REVISIONS = 20;
 
 export type RevisionQuotaTier = 'pro-1y' | 'eko-3y' | 'pro-3y';
 export type RevisionPlanId = 'ekonomis' | 'professional';
@@ -13,7 +13,9 @@ interface TierConfig {
   durationYears: RevisionDurationYears;
   maxCount: number;
   planLabel: string;
+  planLabelEn: string;
   shortLabel: string;
+  shortLabelEn: string;
 }
 
 const TIER_CONFIGS: Record<RevisionQuotaTier, TierConfig> = {
@@ -24,7 +26,9 @@ const TIER_CONFIGS: Record<RevisionQuotaTier, TierConfig> = {
     durationYears: 1,
     maxCount: MAX_PROFESSIONAL_FREE_REVISIONS,
     planLabel: 'Paket Professional (1 Tahun)',
+    planLabelEn: 'Professional Package (1 Year)',
     shortLabel: 'Pro 1 Tahun',
+    shortLabelEn: 'Pro 1 Year',
   },
   'eko-3y': {
     tier: 'eko-3y',
@@ -33,7 +37,9 @@ const TIER_CONFIGS: Record<RevisionQuotaTier, TierConfig> = {
     durationYears: 3,
     maxCount: MAX_EKONOMIS_3Y_FREE_REVISIONS,
     planLabel: 'Paket Ekonomis (3 Tahun)',
+    planLabelEn: 'Economy Package (3 Years)',
     shortLabel: 'Ekonomis 3 Tahun',
+    shortLabelEn: 'Economy 3 Years',
   },
   'pro-3y': {
     tier: 'pro-3y',
@@ -42,7 +48,9 @@ const TIER_CONFIGS: Record<RevisionQuotaTier, TierConfig> = {
     durationYears: 3,
     maxCount: MAX_PROFESSIONAL_3Y_FREE_REVISIONS,
     planLabel: 'Paket Professional (3 Tahun)',
+    planLabelEn: 'Professional Package (3 Years)',
     shortLabel: 'Pro 3 Tahun',
+    shortLabelEn: 'Pro 3 Years',
   },
 };
 
@@ -60,7 +68,7 @@ const LOCAL_USAGE_STORAGE_KEY = 'rakitendw_pro_revision_usage_v1';
 const V1_CODE_PATTERN = /\bRDW-PRO-([A-Z0-9]{6})-R([0-5])-([0-5])X-([A-F0-9]{4})\b/g;
 const V1_EXACT_REGEX = /^RDW-PRO-([A-Z0-9]{6})-R([0-5])-([0-5])X-([A-F0-9]{4})$/;
 
-// V2 (PRO1=5x/1thn, EKO3=15x/3thn, PRO3=30x/3thn, dengan tanggal berlaku E{YYYYMMDD})
+// V2 (PRO1=5x/1thn, EKO3=5x/3thn, PRO3=20x/3thn, dengan tanggal berlaku E{YYYYMMDD})
 const V2_CODE_PATTERN =
   /\bRDW-(PRO1|PRO3|EKO3)-([A-Z0-9]{6})-U(\d{1,2})-S(\d{1,2})-E(\d{8})-([A-F0-9]{4})\b/g;
 const V2_EXACT_REGEX =
@@ -81,13 +89,30 @@ const MONTHS_ID = [
   'Desember',
 ];
 
+const MONTHS_EN = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
 export interface ProfessionalRevisionCodeInfo {
   code: string;
   tier: RevisionQuotaTier;
   planId: RevisionPlanId;
   durationYears: RevisionDurationYears;
   planLabel: string;
+  planLabelEn: string;
   shortLabel: string;
+  shortLabelEn: string;
   seriesId: string;
   usedCount: number;
   remainingCount: number;
@@ -95,8 +120,10 @@ export interface ProfessionalRevisionCodeInfo {
   expiresYmd: string | null;
   expiresAtIso: string | null;
   expiresDateFormatted: string;
+  expiresDateFormattedEn: string;
   daysRemaining: number | null;
   validitySummary: string;
+  validitySummaryEn: string;
   isExpired: boolean;
   isExhausted: boolean;
   isEligible: boolean;
@@ -234,6 +261,14 @@ function formatYmdIndonesian(ymd: string): string {
   return `${String(day).padStart(2, '0')} ${monthName} ${year}`;
 }
 
+function formatYmdEnglish(ymd: string): string {
+  const year = Number.parseInt(ymd.slice(0, 4), 10);
+  const month = Number.parseInt(ymd.slice(4, 6), 10);
+  const day = Number.parseInt(ymd.slice(6, 8), 10);
+  const monthName = MONTHS_EN[month - 1] ?? String(month).padStart(2, '0');
+  return `${monthName} ${String(day).padStart(2, '0')}, ${year}`;
+}
+
 function formatRemainingDurationId(daysRemaining: number): string {
   if (daysRemaining <= 0) return '0 hari';
   const formattedDays = daysRemaining.toLocaleString('id-ID');
@@ -251,23 +286,47 @@ function formatRemainingDurationId(daysRemaining: number): string {
   return `${formattedDays} hari lagi`;
 }
 
+function formatRemainingDurationEn(daysRemaining: number): string {
+  if (daysRemaining <= 0) return '0 days';
+  const formattedDays = daysRemaining.toLocaleString('en-US');
+  if (daysRemaining >= 365) {
+    const years = Math.floor(daysRemaining / 365);
+    const months = Math.floor((daysRemaining % 365) / 30);
+    const yrLabel = years === 1 ? 'year' : 'years';
+    const moLabel = months === 1 ? 'month' : 'months';
+    return months > 0
+      ? `~${years} ${yrLabel} ${months} ${moLabel} (${formattedDays} days left)`
+      : `~${years} ${yrLabel} (${formattedDays} days left)`;
+  }
+  if (daysRemaining >= 30) {
+    const months = Math.floor(daysRemaining / 30);
+    const moLabel = months === 1 ? 'month' : 'months';
+    return `~${months} ${moLabel} (${formattedDays} days left)`;
+  }
+  return `${formattedDays} ${daysRemaining === 1 ? 'day' : 'days'} left`;
+}
+
 function evaluateExpiry(
   expiresYmd: string | null,
   now = new Date()
 ): {
   expiresAtIso: string | null;
   expiresDateFormatted: string;
+  expiresDateFormattedEn: string;
   daysRemaining: number | null;
   isExpired: boolean;
   validitySummary: string;
+  validitySummaryEn: string;
 } {
   if (!expiresYmd || !isValidYmd(expiresYmd)) {
     return {
       expiresAtIso: null,
       expiresDateFormatted: 'Selama kuota tersedia',
+      expiresDateFormattedEn: 'While quota remains',
       daysRemaining: null,
       isExpired: false,
       validitySummary: 'Masih berlaku selama sisa kuota revisi tersedia',
+      validitySummaryEn: 'Valid while remaining revision quota is available',
     };
   }
 
@@ -277,14 +336,17 @@ function evaluateExpiry(
   const endOfExpiryDay = new Date(year, month - 1, day, 23, 59, 59, 999);
   const diffMs = endOfExpiryDay.getTime() - now.getTime();
   const formattedDate = formatYmdIndonesian(expiresYmd);
+  const formattedDateEn = formatYmdEnglish(expiresYmd);
 
   if (diffMs < 0) {
     return {
       expiresAtIso: endOfExpiryDay.toISOString(),
       expiresDateFormatted: formattedDate,
+      expiresDateFormattedEn: formattedDateEn,
       daysRemaining: 0,
       isExpired: true,
       validitySummary: `Masa berlaku berakhir pada ${formattedDate}`,
+      validitySummaryEn: `Validity expired on ${formattedDateEn}`,
     };
   }
 
@@ -292,9 +354,11 @@ function evaluateExpiry(
   return {
     expiresAtIso: endOfExpiryDay.toISOString(),
     expiresDateFormatted: formattedDate,
+    expiresDateFormattedEn: formattedDateEn,
     daysRemaining,
     isExpired: false,
     validitySummary: `Masih berlaku s/d ${formattedDate} (${formatRemainingDurationId(daysRemaining)})`,
+    validitySummaryEn: `Valid until ${formattedDateEn} (${formatRemainingDurationEn(daysRemaining)})`,
   };
 }
 
@@ -341,7 +405,9 @@ export function buildRevisionCode(
     planId: cfg.planId,
     durationYears: cfg.durationYears,
     planLabel: cfg.planLabel,
+    planLabelEn: cfg.planLabelEn,
     shortLabel: cfg.shortLabel,
+    shortLabelEn: cfg.shortLabelEn,
     seriesId: cleanSeries,
     usedCount: clampedUsed,
     remainingCount,
@@ -349,8 +415,10 @@ export function buildRevisionCode(
     expiresYmd: normalizedExpiresYmd,
     expiresAtIso: expiry.expiresAtIso,
     expiresDateFormatted: expiry.expiresDateFormatted,
+    expiresDateFormattedEn: expiry.expiresDateFormattedEn,
     daysRemaining: expiry.daysRemaining,
     validitySummary: expiry.validitySummary,
+    validitySummaryEn: expiry.validitySummaryEn,
     isExpired: expiry.isExpired,
     isExhausted,
     isEligible: !expiry.isExpired && !isExhausted,

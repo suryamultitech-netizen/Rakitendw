@@ -250,6 +250,7 @@ export interface SitePreset<T extends AnySiteData = AnySiteData> {
   id: string;
   label: string;
   category: string;
+  categoryEn?: string;
   data: T;
 }
 

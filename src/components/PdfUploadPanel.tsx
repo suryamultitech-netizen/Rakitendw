@@ -36,7 +36,7 @@ export function PdfUploadPanel({
   onGoToStatements,
   onGoToWhatsApp,
 }: PdfUploadPanelProps) {
-  const { isEnglish } = useLanguage();
+  const { lang, isEnglish } = useLanguage();
   const inputRef = useRef<HTMLInputElement>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isParsing, setIsParsing] = useState(false);
@@ -60,18 +60,26 @@ export function PdfUploadPanel({
       file.type === 'application/pdf' ||
       file.type === 'application/x-pdf';
     if (!isPdfFile) {
-      setError(`File harus berformat PDF (.pdf). Unggah ${trackMeta.pdfExamples} Anda.`);
+      setError(
+        isEnglish
+          ? `File must be in PDF format (.pdf). Upload your PDF document for ${trackMeta.name}.`
+          : `File harus berformat PDF (.pdf). Unggah ${trackMeta.pdfExamples} Anda.`
+      );
       return;
     }
 
     if (file.size > 12 * 1024 * 1024) {
-      setError('Ukuran file melebihi 12 MB. Kompres file PDF Anda terlebih dahulu lalu coba lagi.');
+      setError(
+        isEnglish
+          ? 'File size exceeds 12 MB. Please compress your PDF file first and try again.'
+          : 'Ukuran file melebihi 12 MB. Kompres file PDF Anda terlebih dahulu lalu coba lagi.'
+      );
       return;
     }
 
     setIsParsing(true);
     try {
-      const d = (await parsePdfWithGemini(file, currentSite.track)) as Record<string, any>;
+      const d = (await parsePdfWithGemini(file, currentSite.track, lang)) as Record<string, any>;
       const extractedWa = normalizeWhatsAppNumber(String(d.whatsappNumber ?? ''));
       const theme = resolveTheme(d.recommendedTheme, currentSite.theme);
       let nextSite: AnySiteData;
@@ -139,7 +147,9 @@ export function PdfUploadPanel({
                 : currentSite.whatsapp.inquiryTopics,
           },
         };
-        detailStat = `${services.length} layanan · ${caseStudies.length} studi kasus terdeteksi`;
+        detailStat = isEnglish
+          ? `${services.length} services · ${caseStudies.length} case studies detected`
+          : `${services.length} layanan · ${caseStudies.length} studi kasus terdeteksi`;
       } else if (currentSite.track === 'personal') {
         const focusAreas = Array.isArray(d.focusAreas)
           ? d.focusAreas
@@ -161,7 +171,7 @@ export function PdfUploadPanel({
               .map((w: any, i: number) => ({
                 id: `pdf-pw-${Date.now()}-${i}`,
                 title: String(w.title ?? '').trim(),
-                category: String(w.category ?? 'Karya').trim(),
+                category: String(w.category ?? (isEnglish ? 'Work' : 'Karya')).trim(),
                 year: String(w.year ?? '').trim(),
                 role: String(w.role ?? '').trim(),
                 summary: String(w.summary ?? '').trim(),
@@ -202,7 +212,9 @@ export function PdfUploadPanel({
             phoneNumber: extractedWa || currentSite.whatsapp.phoneNumber,
           },
         };
-        detailStat = `${works.length} karya · ${experiences.length} pengalaman terdeteksi`;
+        detailStat = isEnglish
+          ? `${works.length} works · ${experiences.length} experiences detected`
+          : `${works.length} karya · ${experiences.length} pengalaman terdeteksi`;
       } else {
         const highlights = Array.isArray(d.highlights)
           ? d.highlights
@@ -222,7 +234,7 @@ export function PdfUploadPanel({
               .map((p: any, idx: number) => ({
                 id: `pdf-p-${Date.now()}-${idx}`,
                 name: String(p.name ?? '').trim(),
-                category: String(p.category ?? 'Produk').trim(),
+                category: String(p.category ?? (isEnglish ? 'Product' : 'Produk')).trim(),
                 price: Number.isFinite(Number(p.price))
                   ? Math.max(0, Math.round(Number(p.price)))
                   : 0,
@@ -251,7 +263,9 @@ export function PdfUploadPanel({
             phoneNumber: extractedWa || currentSite.whatsapp.phoneNumber,
           },
         };
-        detailStat = `${products.length} produk terdeteksi`;
+        detailStat = isEnglish
+          ? `${products.length} products detected`
+          : `${products.length} produk terdeteksi`;
       }
 
       onApplyExtractedSite(nextSite);
@@ -260,13 +274,21 @@ export function PdfUploadPanel({
         fileSize: file.size,
         summary:
           String(d.extractionSummary || '').trim() ||
-          `Konten jalur ${trackMeta.name} berhasil disusun otomatis dari dokumen PDF.`,
+          (isEnglish
+            ? `${trackMeta.name} track content was automatically extracted from the PDF document.`
+            : `Konten jalur ${trackMeta.name} berhasil disusun otomatis dari dokumen PDF.`),
         title: getSiteTitle(nextSite),
         detailStat,
         hasWhatsapp: Boolean(extractedWa),
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Terjadi kendala saat mengekstrak file PDF.');
+      setError(
+        err instanceof Error
+          ? err.message
+          : isEnglish
+            ? 'An error occurred while extracting the PDF file.'
+            : 'Terjadi kendala saat mengekstrak file PDF.'
+      );
     } finally {
       setIsParsing(false);
       if (inputRef.current) inputRef.current.value = '';
@@ -287,25 +309,46 @@ export function PdfUploadPanel({
 
   const extractionChecklist =
     currentSite.track === 'corporate'
-      ? [
-          ['01. Profil & Kredibilitas', 'Nama perusahaan, sektor industri, tahun berdiri, sertifikasi, dan ringkasan metodologi.'],
-          ['02. Metrik & Studi Kasus', 'Angka pencapaian terukur serta daftar proyek klien beserta dampaknya.'],
-          ['03. Layanan Bernomor', 'Kapabilitas inti perusahaan lengkap dengan ruang lingkup dan keluaran proyek.'],
-          ['04. Kontak Bisnis', 'WhatsApp Bisnis, email resmi, alamat kantor pusat, dan jam kerja.'],
-        ]
-      : currentSite.track === 'personal'
+      ? isEnglish
         ? [
-            ['01. Identitas & Bio', 'Nama lengkap, peran profesional, domisili, headline personal, dan ringkasan bio.'],
-            ['02. Fokus & Keahlian', 'Tiga fokus utama kolaborasi serta daftar keterampilan inti Anda.'],
-            ['03. Karya & Riwayat Karier', 'Proyek terpilih beserta tahun/dampak serta lini masa pengalaman kerja.'],
-            ['04. Kontak & Jejaring', 'Nomor WhatsApp kolaborasi, email, LinkedIn, dan media sosial.'],
+            ['01. Profile & Credibility', 'Company name, industry sector, founding year, certifications, and methodology overview.'],
+            ['02. Metrics & Case Studies', 'Measurable achievement numbers and client project list with outcomes.'],
+            ['03. Numbered Services', 'Core corporate capabilities complete with project scope and deliverables.'],
+            ['04. Business Contact', 'Business WhatsApp, official email, headquarters address, and working hours.'],
           ]
         : [
-            ['01. Identitas & Cerita Usaha', 'Nama merek, bidang UMKM, kalimat utama, keunggulan, dan cerita usaha.'],
-            ['02. Katalog Produk & Harga', 'Nama menu/produk, kategori filter, harga Rupiah, satuan, dan deskripsi.'],
-            ['03. Lokasi & Jam Buka', 'Alamat toko, jam operasional, dan akun Instagram usaha.'],
-            ['04. WhatsApp Pemesanan', 'Nomor WhatsApp otomatis diformat ke kode negara 62 untuk tombol order.'],
-          ];
+            ['01. Profil & Kredibilitas', 'Nama perusahaan, sektor industri, tahun berdiri, sertifikasi, dan ringkasan metodologi.'],
+            ['02. Metrik & Studi Kasus', 'Angka pencapaian terukur serta daftar proyek klien beserta dampaknya.'],
+            ['03. Layanan Bernomor', 'Kapabilitas inti perusahaan lengkap dengan ruang lingkup dan keluaran proyek.'],
+            ['04. Kontak Bisnis', 'WhatsApp Bisnis, email resmi, alamat kantor pusat, dan jam kerja.'],
+          ]
+      : currentSite.track === 'personal'
+        ? isEnglish
+          ? [
+              ['01. Identity & Bio', 'Full name, professional role, location, personal headline, and bio summary.'],
+              ['02. Focus & Skills', 'Three main collaboration focus areas and your core skills list.'],
+              ['03. Works & Career History', 'Selected projects with year/impact plus work experience timeline.'],
+              ['04. Contact & Networks', 'Collaboration WhatsApp number, email, LinkedIn, and social media.'],
+            ]
+          : [
+              ['01. Identitas & Bio', 'Nama lengkap, peran profesional, domisili, headline personal, dan ringkasan bio.'],
+              ['02. Fokus & Keahlian', 'Tiga fokus utama kolaborasi serta daftar keterampilan inti Anda.'],
+              ['03. Karya & Riwayat Karier', 'Proyek terpilih beserta tahun/dampak serta lini masa pengalaman kerja.'],
+              ['04. Kontak & Jejaring', 'Nomor WhatsApp kolaborasi, email, LinkedIn, dan media sosial.'],
+            ]
+        : isEnglish
+          ? [
+              ['01. Brand Identity & Story', 'Brand name, SME category, headline, highlights, and business story.'],
+              ['02. Product Catalog & Pricing', 'Menu/product names, filter categories, prices, units, and descriptions.'],
+              ['03. Location & Hours', 'Store address, operating hours, and business Instagram handle.'],
+              ['04. WhatsApp Ordering', 'WhatsApp number automatically formatted to country code 62 for order buttons.'],
+            ]
+          : [
+              ['01. Identitas & Cerita Usaha', 'Nama merek, bidang UMKM, kalimat utama, keunggulan, dan cerita usaha.'],
+              ['02. Katalog Produk & Harga', 'Nama menu/produk, kategori filter, harga Rupiah, satuan, dan deskripsi.'],
+              ['03. Lokasi & Jam Buka', 'Alamat toko, jam operasional, dan akun Instagram usaha.'],
+              ['04. WhatsApp Pemesanan', 'Nomor WhatsApp otomatis diformat ke kode negara 62 untuk tombol order.'],
+            ];
 
   return (
     <div className="space-y-6">
@@ -367,7 +410,11 @@ export function PdfUploadPanel({
           accept="application/pdf,.pdf"
           onChange={handleFileChange}
           className="hidden"
-          aria-label={`Pilih file PDF untuk jalur ${trackMeta.name}`}
+          aria-label={
+            isEnglish
+              ? `Select PDF file for ${trackMeta.name} track`
+              : `Pilih file PDF untuk jalur ${trackMeta.name}`
+          }
         />
 
         <div className="mx-auto w-12 h-12 rounded-xl bg-slate-100 flex items-center justify-center text-slate-700">
@@ -431,7 +478,9 @@ export function PdfUploadPanel({
         >
           <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <p className="font-semibold">Gagal Memproses PDF</p>
+            <p className="font-semibold">
+              {isEnglish ? 'Failed to Process PDF' : 'Gagal Memproses PDF'}
+            </p>
             <p className="mt-0.5 text-red-700">{error}</p>
           </div>
         </div>
@@ -443,7 +492,7 @@ export function PdfUploadPanel({
             <CheckCircle2 className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-slate-900">
-                Ekstraksi Selesai — {lastResult.title}
+                {isEnglish ? 'Extraction Complete' : 'Ekstraksi Selesai'} — {lastResult.title}
               </p>
               <p className="mt-0.5 text-xs text-slate-500 tabular-nums">
                 {lastResult.fileName} · {formatBytes(lastResult.fileSize)} · {lastResult.detailStat}
@@ -454,8 +503,9 @@ export function PdfUploadPanel({
 
           {!lastResult.hasWhatsapp && (
             <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3.5 py-2.5">
-              Nomor WhatsApp belum ditemukan di dalam PDF. Silakan atur nomor WhatsApp tujuan agar
-              seluruh tombol interaksi terhubung langsung.
+              {isEnglish
+                ? 'No WhatsApp number was found in the PDF. Please set your destination WhatsApp number so all action buttons connect directly.'
+                : 'Nomor WhatsApp belum ditemukan di dalam PDF. Silakan atur nomor WhatsApp tujuan agar seluruh tombol interaksi terhubung langsung.'}
             </p>
           )}
 
@@ -465,7 +515,11 @@ export function PdfUploadPanel({
               onClick={onGoToStatements}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-slate-900 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer"
             >
-              <span>Tinjau Kuesioner {trackMeta.name}</span>
+              <span>
+                {isEnglish
+                  ? `Review ${trackMeta.name} Questionnaire`
+                  : `Tinjau Kuesioner ${trackMeta.name}`}
+              </span>
               <ArrowRight className="w-4 h-4" aria-hidden="true" />
             </button>
             <button
@@ -473,7 +527,7 @@ export function PdfUploadPanel({
               onClick={onGoToWhatsApp}
               className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
             >
-              <span>Atur WhatsApp</span>
+              <span>{isEnglish ? 'Configure WhatsApp' : 'Atur WhatsApp'}</span>
             </button>
           </div>
         </div>
@@ -481,7 +535,9 @@ export function PdfUploadPanel({
 
       <div className="pt-4 border-t border-slate-200 space-y-3">
         <h3 className="text-sm font-semibold text-slate-900">
-          Informasi yang diekstrak khusus untuk jalur {trackMeta.name}
+          {isEnglish
+            ? `Information extracted for the ${trackMeta.name} track`
+            : `Informasi yang diekstrak khusus untuk jalur ${trackMeta.name}`}
         </h3>
         <div className="grid sm:grid-cols-2 gap-4 text-sm text-slate-600">
           {extractionChecklist.map(([title, desc]) => (

@@ -115,14 +115,19 @@ export function getSiteTitle(site: AnySiteData): string {
   return site.businessName || 'Website UMKM';
 }
 
-export function getSiteItemSummary(site: AnySiteData): string {
+export function getSiteItemSummary(site: AnySiteData, lang: 'id' | 'en' = 'id'): string {
+  const en = lang === 'en';
   if (site.track === 'corporate') {
-    return `${site.services.length} layanan · ${site.caseStudies.length} studi kasus`;
+    return en
+      ? `${site.services.length} services · ${site.caseStudies.length} case studies`
+      : `${site.services.length} layanan · ${site.caseStudies.length} studi kasus`;
   }
   if (site.track === 'personal') {
-    return `${site.works.length} karya · ${site.experiences.length} pengalaman`;
+    return en
+      ? `${site.works.length} works · ${site.experiences.length} experiences`
+      : `${site.works.length} karya · ${site.experiences.length} pengalaman`;
   }
-  return `${site.products.length} produk`;
+  return en ? `${site.products.length} products` : `${site.products.length} produk`;
 }
 
 export function buildSampleWhatsAppMessage(site: AnySiteData): string {
@@ -2915,13 +2920,18 @@ function generateUmkmIndexHtml(
     heroImageHref?: string;
     logoImageHref?: string;
     qrisImageHref?: string;
+    lang?: 'id' | 'en';
   }
 ): string {
+  const en = options.lang === 'en';
   const t = resolveEffectiveThemeTokens(site);
   const bodyClass = buildBodyClassAttr(site);
-  const title = escapeHtml(site.businessName || 'Website UMKM');
-  const category = escapeHtml(site.businessCategory || 'UMKM Lokal');
-  const tagline = escapeHtml(site.tagline || 'Produk berkualitas, pesan praktis lewat WhatsApp');
+  const title = escapeHtml(site.businessName || (en ? 'SME Website' : 'Website UMKM'));
+  const category = escapeHtml(site.businessCategory || (en ? 'Local Business' : 'UMKM Lokal'));
+  const tagline = escapeHtml(
+    site.tagline ||
+      (en ? 'Quality products, easy ordering via WhatsApp' : 'Produk berkualitas, pesan praktis lewat WhatsApp')
+  );
   const shortDesc = escapeHtml(site.shortDescription || '');
   const story = escapeHtml(site.story || '');
   const address = escapeHtml(site.address || '');
@@ -2933,12 +2943,13 @@ function generateUmkmIndexHtml(
   const heroHref = sanitizeUrl(options.heroImageHref ?? site.heroImage ?? '', true);
   const logoHref = sanitizeUrl(options.logoImageHref ?? site.logoImage ?? '', true);
   const qrisHref = sanitizeUrl(options.qrisImageHref ?? site.paymentInfo?.qrisImage ?? '', true);
-  const qrisLabel = escapeHtml(site.paymentInfo?.qrisLabel?.trim() || `QRIS ${site.businessName || 'Toko'}`);
+  const qrisLabel = escapeHtml(
+    site.paymentInfo?.qrisLabel?.trim() || `QRIS ${site.businessName || (en ? 'Store' : 'Toko')}`
+  );
   const validBankAccounts = (site.paymentInfo?.bankAccounts || []).filter(
     (acc) => acc.bankName.trim() && acc.accountNumber.trim()
   );
   const paymentNote = escapeHtml(site.paymentInfo?.paymentNote?.trim() || '');
-  const hasPaymentSection = Boolean(qrisHref) || validBankAccounts.length > 0;
   const showCart = site.whatsapp.orderMode !== 'quick-only';
 
   const highlightsHtml = (site.highlights || [])
@@ -2960,33 +2971,33 @@ function generateUmkmIndexHtml(
                   <div>
                     <div class="bank-name">${escapeHtml(acc.bankName)}</div>
                     <div class="bank-number">${escapeHtml(acc.accountNumber)}</div>
-                    ${acc.accountHolder.trim() ? `<div class="bank-holder">a.n. ${escapeHtml(acc.accountHolder)}</div>` : ''}
+                    ${acc.accountHolder.trim() ? `<div class="bank-holder">${en ? 'Account name:' : 'a.n.'} ${escapeHtml(acc.accountHolder)}</div>` : ''}
                   </div>
                   <button
                     type="button"
                     class="copy-btn"
                     data-copy-account="${escapeHtml(acc.accountNumber)}"
-                    data-copy-label="No. ${escapeHtml(acc.bankName)}"
-                  >Salin No. Rek</button>
+                    data-copy-label="${en ? 'Acc.' : 'No.'} ${escapeHtml(acc.bankName)}"
+                  >${en ? 'Copy Acc. No.' : 'Salin No. Rek'}</button>
                 </div>`
     )
     .join('');
 
   const paymentSectionHtml = `
-      <section id="pembayaran" class="section" aria-label="Informasi pembayaran">
+      <section id="pembayaran" class="section" aria-label="${en ? 'Payment information' : 'Informasi pembayaran'}">
         <div class="container">
           <div class="section-header">
             <div>
-              <p class="eyebrow">Transaksi Resmi</p>
-              <h1 class="section-title">Metode Pembayaran</h1>
-              <p class="section-subtitle">Gunakan QRIS atau rekening resmi di bawah ini untuk menyelesaikan pembayaran pesanan Anda.</p>
+              <p class="eyebrow">${en ? 'Official Transaction' : 'Transaksi Resmi'}</p>
+              <h1 class="section-title">${en ? 'Payment Methods' : 'Metode Pembayaran'}</h1>
+              <p class="section-subtitle">${en ? 'Use the QRIS or official bank account below to complete your order payment.' : 'Gunakan QRIS atau rekening resmi di bawah ini untuk menyelesaikan pembayaran pesanan Anda.'}</p>
             </div>
           </div>
           <div class="payment-grid">
             <div class="payment-card">
               <div>
-                <h2 class="payment-card-title">Bayar Praktis via QRIS</h2>
-                <p class="payment-card-sub">Dukung semua aplikasi mobile banking &amp; dompet digital (GoPay, OVO, DANA, ShopeePay, dll.).</p>
+                <h2 class="payment-card-title">${en ? 'Pay Easily via QRIS' : 'Bayar Praktis via QRIS'}</h2>
+                <p class="payment-card-sub">${en ? 'Supports all mobile banking & digital wallet apps (GoPay, OVO, DANA, ShopeePay, etc.).' : 'Dukung semua aplikasi mobile banking &amp; dompet digital (GoPay, OVO, DANA, ShopeePay, dll.).'}</p>
               </div>
               ${
                 qrisHref
@@ -2995,27 +3006,27 @@ function generateUmkmIndexHtml(
                 <span class="qris-label">${qrisLabel}</span>
               </div>
               <div>
-                <a href="${escapeHtml(qrisHref)}" download="qris-${slugifyFilename(site.businessName || 'toko')}.png" class="btn btn-secondary btn-sm">Simpan Gambar QRIS</a>
+                <a href="${escapeHtml(qrisHref)}" download="qris-${slugifyFilename(site.businessName || 'toko')}.png" class="btn btn-secondary btn-sm">${en ? 'Save QRIS Image' : 'Simpan Gambar QRIS'}</a>
               </div>`
-                  : `<div class="payment-note" style="margin-top:0">Gambar QRIS belum diunggah. Unggah gambar QRIS pada tab <strong>04. Pembayaran</strong> untuk menampilkannya di sini.</div>`
+                  : `<div class="payment-note" style="margin-top:0">${en ? 'No QRIS image uploaded yet. Upload your QRIS image in tab <strong>04. Payment</strong> to display it here.' : 'Gambar QRIS belum diunggah. Unggah gambar QRIS pada tab <strong>04. Pembayaran</strong> untuk menampilkannya di sini.'}</div>`
               }
             </div>
             <div class="payment-card">
               <div>
-                <h2 class="payment-card-title">Transfer Bank &amp; E-Wallet</h2>
-                <p class="payment-card-sub">Klik tombol salin untuk menyalin nomor rekening tujuan dengan akurat.</p>
+                <h2 class="payment-card-title">${en ? 'Bank Transfer &amp; E-Wallet' : 'Transfer Bank &amp; E-Wallet'}</h2>
+                <p class="payment-card-sub">${en ? 'Click the copy button to copy the destination account number accurately.' : 'Klik tombol salin untuk menyalin nomor rekening tujuan dengan akurat.'}</p>
               </div>
               ${
                 validBankAccounts.length > 0
                   ? `<div class="bank-list">${bankItemsHtml}</div>`
-                  : `<div class="payment-note" style="margin-top:0">Belum ada rekening bank atau e-wallet yang diisi. Tambahkan rekening pada tab <strong>04. Pembayaran</strong>.</div>`
+                  : `<div class="payment-note" style="margin-top:0">${en ? 'No bank account or e-wallet added yet. Add accounts in tab <strong>04. Payment</strong>.' : 'Belum ada rekening bank atau e-wallet yang diisi. Tambahkan rekening pada tab <strong>04. Pembayaran</strong>.'}</div>`
               }
             </div>
           </div>
           ${paymentNote ? `<div class="payment-note">${paymentNote}</div>` : ''}
           <div class="page-footer-cta">
-            ${showCart ? '<button type="button" class="btn btn-primary" data-open-cart>Buka Keranjang Pesanan</button>' : ''}
-            <button type="button" class="btn btn-wa" data-wa-general>Konfirmasi Pembayaran via WhatsApp</button>
+            ${showCart ? `<button type="button" class="btn btn-primary" data-open-cart>${en ? 'Open Order Cart' : 'Buka Keranjang Pesanan'}</button>` : ''}
+            <button type="button" class="btn btn-wa" data-wa-general>${en ? 'Confirm Payment via WhatsApp' : 'Konfirmasi Pembayaran via WhatsApp'}</button>
           </div>
         </div>
       </section>`;
@@ -3034,7 +3045,7 @@ function generateUmkmIndexHtml(
   const year = new Date().getFullYear();
 
   return `<!doctype html>
-<html lang="id">
+<html lang="${en ? 'en' : 'id'}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -3052,24 +3063,24 @@ function generateUmkmIndexHtml(
           ${logoHref ? `<img src="${escapeHtml(logoHref)}" alt="Logo ${title}" class="brand-logo" referrerpolicy="no-referrer" />` : ''}
           <span>${title}</span>
         </a>
-        <nav class="site-nav" aria-label="Navigasi utama">
-          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">Beranda</a>
-          <a href="#katalog" data-go-page="katalog" data-nav-page="katalog">Katalog</a>
-          <a href="#pembayaran" data-go-page="pembayaran" data-nav-page="pembayaran">Pembayaran</a>
-          <a href="#tentang" data-go-page="tentang" data-nav-page="tentang">Tentang &amp; Kontak</a>
+        <nav class="site-nav" aria-label="${en ? 'Main navigation' : 'Navigasi utama'}">
+          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">${en ? 'Home' : 'Beranda'}</a>
+          <a href="#katalog" data-go-page="katalog" data-nav-page="katalog">${en ? 'Catalog' : 'Katalog'}</a>
+          <a href="#pembayaran" data-go-page="pembayaran" data-nav-page="pembayaran">${en ? 'Payment' : 'Pembayaran'}</a>
+          <a href="#tentang" data-go-page="tentang" data-nav-page="tentang">${en ? 'About &amp; Contact' : 'Tentang &amp; Kontak'}</a>
         </nav>
         ${
           showCart
-            ? `<button type="button" class="header-cta" data-open-cart><span>Keranjang</span><span class="cart-count" data-cart-count>(0)</span></button>`
-            : `<button type="button" class="header-cta" data-wa-general><span>Pesan WhatsApp</span></button>`
+            ? `<button type="button" class="header-cta" data-open-cart><span>${en ? 'Cart' : 'Keranjang'}</span><span class="cart-count" data-cart-count>(0)</span></button>`
+            : `<button type="button" class="header-cta" data-wa-general><span>${en ? 'Order WhatsApp' : 'Pesan WhatsApp'}</span></button>`
         }
       </div>
-      <nav class="mobile-nav" aria-label="Navigasi halaman">
+      <nav class="mobile-nav" aria-label="${en ? 'Page navigation' : 'Navigasi halaman'}">
         <div class="mobile-nav-inner">
-          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">Beranda</a>
-          <a href="#katalog" data-go-page="katalog" data-nav-page="katalog">Katalog</a>
-          <a href="#pembayaran" data-go-page="pembayaran" data-nav-page="pembayaran">Pembayaran</a>
-          <a href="#tentang" data-go-page="tentang" data-nav-page="tentang">Tentang &amp; Kontak</a>
+          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">${en ? 'Home' : 'Beranda'}</a>
+          <a href="#katalog" data-go-page="katalog" data-nav-page="katalog">${en ? 'Catalog' : 'Katalog'}</a>
+          <a href="#pembayaran" data-go-page="pembayaran" data-nav-page="pembayaran">${en ? 'Payment' : 'Pembayaran'}</a>
+          <a href="#tentang" data-go-page="tentang" data-nav-page="tentang">${en ? 'About &amp; Contact' : 'Tentang &amp; Kontak'}</a>
         </div>
       </nav>
     </header>
@@ -3084,8 +3095,8 @@ function generateUmkmIndexHtml(
               <h1 class="hero-title">${tagline}</h1>
               ${shortDesc ? `<p class="hero-desc">${shortDesc}</p>` : ''}
               <div class="hero-actions">
-                <a href="#katalog" class="btn btn-primary" data-go-page="katalog">Lihat Katalog</a>
-                <a href="#pembayaran" class="btn btn-secondary" data-go-page="pembayaran">Info Pembayaran</a>
+                <a href="#katalog" class="btn btn-primary" data-go-page="katalog">${en ? 'View Catalog' : 'Lihat Katalog'}</a>
+                <a href="#pembayaran" class="btn btn-secondary" data-go-page="pembayaran">${en ? 'Payment Info' : 'Info Pembayaran'}</a>
               </div>
             </div>
             ${heroHref ? `<div class="hero-media"><img src="${escapeHtml(heroHref)}" alt="${title}" referrerpolicy="no-referrer" /></div>` : ''}
@@ -3094,7 +3105,7 @@ function generateUmkmIndexHtml(
 
         ${
           highlightsHtml
-            ? `<section class="band-section" aria-label="Keunggulan kami">
+            ? `<section class="band-section" aria-label="${en ? 'Our highlights' : 'Keunggulan kami'}">
           <div class="container three-col-grid">${highlightsHtml}</div>
         </section>`
             : ''
@@ -3104,15 +3115,15 @@ function generateUmkmIndexHtml(
           <div class="container">
             <div class="section-header">
               <div>
-                <p class="eyebrow">Produk Pilihan</p>
-                <h2 class="section-title">Menu &amp; Produk Unggulan</h2>
+                <p class="eyebrow">${en ? 'Featured Selection' : 'Produk Pilihan'}</p>
+                <h2 class="section-title">${en ? 'Featured Menu &amp; Products' : 'Menu &amp; Produk Unggulan'}</h2>
               </div>
               <div class="slider-header-controls">
-                <div class="slider-nav-btns" aria-label="Navigasi slide produk pilihan">
-                  <button type="button" id="featured-prev" class="slider-arrow-btn" aria-label="Produk sebelumnya">&larr;</button>
-                  <button type="button" id="featured-next" class="slider-arrow-btn" aria-label="Produk berikutnya">&rarr;</button>
+                <div class="slider-nav-btns" aria-label="${en ? 'Featured product slider navigation' : 'Navigasi slide produk pilihan'}">
+                  <button type="button" id="featured-prev" class="slider-arrow-btn" aria-label="${en ? 'Previous product' : 'Produk sebelumnya'}">&larr;</button>
+                  <button type="button" id="featured-next" class="slider-arrow-btn" aria-label="${en ? 'Next product' : 'Produk berikutnya'}">&rarr;</button>
                 </div>
-                <a href="#katalog" class="btn btn-secondary btn-sm" data-go-page="katalog">Lihat Semua Katalog &rarr;</a>
+                <a href="#katalog" class="btn btn-secondary btn-sm" data-go-page="katalog">${en ? 'View Full Catalog &rarr;' : 'Lihat Semua Katalog &rarr;'}</a>
               </div>
             </div>
             <div class="featured-slider-wrap">
@@ -3128,14 +3139,14 @@ function generateUmkmIndexHtml(
           <div class="container">
             <div class="section-header">
               <div>
-                <p class="eyebrow">Pesan Online</p>
-                <h1 class="section-title">Katalog Produk &amp; Layanan</h1>
-                <p class="section-subtitle">Pilih produk yang Anda butuhkan dan kirim pesanan langsung ke WhatsApp kami.</p>
+                <p class="eyebrow">${en ? 'Order Online' : 'Pesan Online'}</p>
+                <h1 class="section-title">${en ? 'Product &amp; Service Catalog' : 'Katalog Produk &amp; Layanan'}</h1>
+                <p class="section-subtitle">${en ? 'Select the products you need and send your order directly to our WhatsApp.' : 'Pilih produk yang Anda butuhkan dan kirim pesanan langsung ke WhatsApp kami.'}</p>
               </div>
             </div>
             <div class="catalog-toolbar">
-              <div id="filter-tabs" class="filter-tabs" role="tablist" aria-label="Filter kategori"></div>
-              <input id="catalog-search" type="search" class="search-input" placeholder="Cari produk atau menu..." aria-label="Cari produk" />
+              <div id="filter-tabs" class="filter-tabs" role="tablist" aria-label="${en ? 'Category filter' : 'Filter kategori'}"></div>
+              <input id="catalog-search" type="search" class="search-input" placeholder="${en ? 'Search products or menu...' : 'Cari produk atau menu...'}" aria-label="${en ? 'Search products' : 'Cari produk'}" />
             </div>
             <div id="product-grid" class="card-grid-3"></div>
           </div>
@@ -3152,26 +3163,26 @@ function generateUmkmIndexHtml(
         <section id="tentang" class="section">
           <div class="container split-grid">
             <div>
-              <p class="eyebrow">Tentang ${title}</p>
-              <h1 class="section-title">Dibuat dengan perhatian pada kualitas</h1>
-              <p class="prose-text">${story || shortDesc || 'Kami berkomitmen memberikan produk terbaik dan pelayanan yang ramah untuk setiap pelanggan.'}</p>
+              <p class="eyebrow">${en ? 'About' : 'Tentang'} ${title}</p>
+              <h1 class="section-title">${en ? 'Crafted with attention to quality' : 'Dibuat dengan perhatian pada kualitas'}</h1>
+              <p class="prose-text">${story || shortDesc || (en ? 'We are committed to delivering the best products and friendly service for every customer.' : 'Kami berkomitmen memberikan produk terbaik dan pelayanan yang ramah untuk setiap pelanggan.')}</p>
               <div class="page-footer-cta">
-                <button type="button" class="btn btn-wa" data-wa-general>Chat WhatsApp Sekarang</button>
-                <a href="#katalog" class="btn btn-secondary" data-go-page="katalog">Lihat Katalog</a>
+                <button type="button" class="btn btn-wa" data-wa-general>${en ? 'Chat WhatsApp Now' : 'Chat WhatsApp Sekarang'}</button>
+                <a href="#katalog" class="btn btn-secondary" data-go-page="katalog">${en ? 'View Catalog' : 'Lihat Katalog'}</a>
               </div>
             </div>
-            <aside id="kontak" class="info-list" aria-label="Informasi kontak dan lokasi">
+            <aside id="kontak" class="info-list" aria-label="${en ? 'Contact and location information' : 'Informasi kontak dan lokasi'}">
               ${
                 address
                   ? `<div class="info-row">
-                <span class="info-label">Alamat</span>
+                <span class="info-label">${en ? 'Address' : 'Alamat'}</span>
                 <span class="info-value">${address}</span>
-                ${mapsHref ? `<a href="${escapeHtml(mapsHref)}" target="_blank" rel="noopener noreferrer" class="info-link">Buka di Google Maps</a>` : ''}
+                ${mapsHref ? `<a href="${escapeHtml(mapsHref)}" target="_blank" rel="noopener noreferrer" class="info-link">${en ? 'Open in Google Maps' : 'Buka di Google Maps'}</a>` : ''}
               </div>`
                   : ''
               }
-              ${hours ? `<div class="info-row"><span class="info-label">Jam Operasional</span><span class="info-value">${hours}</span></div>` : ''}
-              <div class="info-row"><span class="info-label">WhatsApp Pemesanan</span><span class="info-value tabular">${waDisplay}</span></div>
+              ${hours ? `<div class="info-row"><span class="info-label">${en ? 'Operating Hours' : 'Jam Operasional'}</span><span class="info-value">${hours}</span></div>` : ''}
+              <div class="info-row"><span class="info-label">${en ? 'Order WhatsApp' : 'WhatsApp Pemesanan'}</span><span class="info-value tabular">${waDisplay}</span></div>
               ${igClean ? `<div class="info-row"><span class="info-label">Instagram</span><a href="https://instagram.com/${escapeHtml(igClean)}" target="_blank" rel="noopener noreferrer" class="info-link">@${escapeHtml(igClean)}</a></div>` : ''}
             </aside>
           </div>
@@ -3181,7 +3192,7 @@ function generateUmkmIndexHtml(
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${year} ${title}. Seluruh hak cipta dilindungi.</span>
+        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${year} ${title}. ${en ? 'All rights reserved.' : 'Seluruh hak cipta dilindungi.'}</span>
       </div>
     </footer>
 
@@ -3190,23 +3201,23 @@ function generateUmkmIndexHtml(
     ${
       showCart
         ? `<div id="drawer-backdrop" class="drawer-backdrop"></div>
-    <aside id="cart-drawer" class="cart-drawer" aria-label="Keranjang Belanja">
+    <aside id="cart-drawer" class="cart-drawer" aria-label="${en ? 'Shopping Cart' : 'Keranjang Belanja'}">
       <div class="drawer-header">
-        <h2>Keranjang Pesanan <span data-cart-count>(0)</span></h2>
-        <button type="button" class="icon-btn" data-close-cart aria-label="Tutup keranjang">&times;</button>
+        <h2>${en ? 'Order Cart' : 'Keranjang Pesanan'} <span data-cart-count>(0)</span></h2>
+        <button type="button" class="icon-btn" data-close-cart aria-label="${en ? 'Close cart' : 'Tutup keranjang'}">&times;</button>
       </div>
       <div class="drawer-content">
         <div id="cart-items"></div>
         <div class="checkout-fields">
-          ${site.whatsapp.includeCustomerName ? `<div class="field-group"><label for="cust-name">Nama Pemesan</label><input id="cust-name" type="text" placeholder="Contoh: Budi Santoso" /></div>` : ''}
-          ${site.whatsapp.includeDeliveryAddress ? `<div class="field-group"><label for="cust-address">Alamat Pengiriman / Ambil di Toko</label><textarea id="cust-address" rows="2" placeholder="Tuliskan alamat lengkap atau tulis Ambil di Toko"></textarea></div>` : ''}
-          ${paymentOptionsHtml ? `<div class="field-group"><label for="cust-payment">Pilihan Pembayaran</label><select id="cust-payment">${paymentOptionsHtml}</select></div><div id="drawer-payment-preview" class="drawer-payment-box" hidden></div>` : ''}
-          ${site.whatsapp.includeNotes ? `<div class="field-group"><label for="cust-notes">Catatan Tambahan (Opsional)</label><input id="cust-notes" type="text" placeholder="Contoh: Tanpa es / kirim jam 12 siang" /></div>` : ''}
+          ${site.whatsapp.includeCustomerName ? `<div class="field-group"><label for="cust-name">${en ? 'Customer Name' : 'Nama Pemesan'}</label><input id="cust-name" type="text" placeholder="${en ? 'Example: Budi Santoso' : 'Contoh: Budi Santoso'}" /></div>` : ''}
+          ${site.whatsapp.includeDeliveryAddress ? `<div class="field-group"><label for="cust-address">${en ? 'Delivery Address / Store Pickup' : 'Alamat Pengiriman / Ambil di Toko'}</label><textarea id="cust-address" rows="2" placeholder="${en ? 'Enter your full address or write Store Pickup' : 'Tuliskan alamat lengkap atau tulis Ambil di Toko'}"></textarea></div>` : ''}
+          ${paymentOptionsHtml ? `<div class="field-group"><label for="cust-payment">${en ? 'Payment Option' : 'Pilihan Pembayaran'}</label><select id="cust-payment">${paymentOptionsHtml}</select></div><div id="drawer-payment-preview" class="drawer-payment-box" hidden></div>` : ''}
+          ${site.whatsapp.includeNotes ? `<div class="field-group"><label for="cust-notes">${en ? 'Additional Notes (Optional)' : 'Catatan Tambahan (Opsional)'}</label><input id="cust-notes" type="text" placeholder="${en ? 'Example: No ice / deliver at 12 PM' : 'Contoh: Tanpa es / kirim jam 12 siang'}" /></div>` : ''}
         </div>
       </div>
       <div class="drawer-footer">
-        <div class="subtotal-row"><span>Estimasi Total</span><strong id="cart-subtotal">Rp 0</strong></div>
-        <button id="wa-checkout-btn" type="button" class="btn btn-wa">Kirim Pesanan ke WhatsApp</button>
+        <div class="subtotal-row"><span>${en ? 'Estimated Total' : 'Estimasi Total'}</span><strong id="cart-subtotal">Rp 0</strong></div>
+        <button id="wa-checkout-btn" type="button" class="btn btn-wa">${en ? 'Send Order to WhatsApp' : 'Kirim Pesanan ke WhatsApp'}</button>
       </div>
     </aside>`
         : ''
@@ -3384,26 +3395,35 @@ function generateCorporateIndexHtml(
     heroImageHref?: string;
     logoImageHref?: string;
     servicesForHtml?: CorporateService[];
+    lang?: 'id' | 'en';
   }
 ): string {
+  const en = options.lang === 'en';
   const t = resolveEffectiveThemeTokens(site);
   const bodyClass = buildBodyClassAttr(site);
-  const name = escapeHtml(site.companyName || 'Perusahaan Anda');
-  const industry = escapeHtml(site.industry || 'Layanan Korporasi');
+  const name = escapeHtml(site.companyName || (en ? 'Your Company' : 'Perusahaan Anda'));
+  const industry = escapeHtml(site.industry || (en ? 'Corporate Services' : 'Layanan Korporasi'));
   const metaParts = [
     site.headquarters ? escapeHtml(site.headquarters) : '',
-    site.foundedYear ? `Berdiri ${escapeHtml(site.foundedYear)}` : '',
+    site.foundedYear ? `${en ? 'Est.' : 'Berdiri'} ${escapeHtml(site.foundedYear)}` : '',
     site.credentials ? escapeHtml(site.credentials) : '',
   ]
     .filter(Boolean)
     .join(' &middot; ');
 
-  const headline = escapeHtml(site.headline || 'Solusi profesional dan terukur untuk pertumbuhan bisnis Anda');
+  const headline = escapeHtml(
+    site.headline ||
+      (en
+        ? 'Professional and measurable solutions for your business growth'
+        : 'Solusi profesional dan terukur untuk pertumbuhan bisnis Anda')
+  );
   const subheadline = escapeHtml(site.subheadline || '');
   const about = escapeHtml(site.about || '');
-  const ctaLabel = escapeHtml(site.ctaLabel || 'Jadwalkan Konsultasi');
+  const ctaLabel = escapeHtml(site.ctaLabel || (en ? 'Schedule Consultation' : 'Jadwalkan Konsultasi'));
   const waDisplay = escapeHtml(formatWhatsAppDisplay(site.whatsapp.phoneNumber));
-  const waFloatLabel = escapeHtml(site.whatsapp.floatingButtonText || 'Konsultasi via WA');
+  const waFloatLabel = escapeHtml(
+    site.whatsapp.floatingButtonText || (en ? 'Consult via WA' : 'Konsultasi via WA')
+  );
   const heroHref = sanitizeUrl(options.heroImageHref ?? site.heroImage ?? '', true);
   const logoHref = sanitizeUrl(options.logoImageHref ?? site.logoImage ?? '', true);
   const linkedinHref = sanitizeUrl(site.linkedinUrl);
@@ -3431,7 +3451,7 @@ function generateCorporateIndexHtml(
             <div class="row-index">${String(idx + 1).padStart(2, '0')}.</div>
             ${
               serviceImgHref
-                ? `<div class="service-media"><img src="${escapeHtml(serviceImgHref)}" alt="Kegiatan ${escapeHtml(s.title)}" loading="lazy" referrerpolicy="no-referrer" /></div>`
+                ? `<div class="service-media"><img src="${escapeHtml(serviceImgHref)}" alt="${en ? 'Activity' : 'Kegiatan'} ${escapeHtml(s.title)}" loading="lazy" referrerpolicy="no-referrer" /></div>`
                 : ''
             }
             <div>
@@ -3439,8 +3459,8 @@ function generateCorporateIndexHtml(
               <p class="card-desc" style="margin-bottom:0">${escapeHtml(s.scope)}</p>
             </div>
             <div>
-              <span class="info-label">Keluaran Utama</span>
-              <p class="row-deliverable">${escapeHtml(s.deliverable || 'Laporan & pendampingan terstruktur sesuai kesepakatan.')}</p>
+              <span class="info-label">${en ? 'Key Deliverables' : 'Keluaran Utama'}</span>
+              <p class="row-deliverable">${escapeHtml(s.deliverable || (en ? 'Structured reporting and advisory according to agreement.' : 'Laporan & pendampingan terstruktur sesuai kesepakatan.'))}</p>
             </div>
           </div>`;
     })
@@ -3451,7 +3471,7 @@ function generateCorporateIndexHtml(
     .map(
       (c) => `
           <article class="case-card">
-            <div class="meta-quiet">${escapeHtml(c.sector || 'Klien Korporasi')}</div>
+            <div class="meta-quiet">${escapeHtml(c.sector || (en ? 'Corporate Client' : 'Klien Korporasi'))}</div>
             <h3 class="card-title">${escapeHtml(c.clientName)}</h3>
             ${c.outcomeMetric ? `<div class="case-metric">${escapeHtml(c.outcomeMetric)}</div>` : ''}
             <p class="card-desc" style="margin-bottom:0">${escapeHtml(c.summary)}</p>
@@ -3463,7 +3483,7 @@ function generateCorporateIndexHtml(
     site.whatsapp.inquiryTopics.length > 0
       ? site.whatsapp.inquiryTopics
       : site.services.map((s) => s.title).filter(Boolean);
-  const topicOptionsHtml = (topics.length > 0 ? topics : ['Konsultasi Umum'])
+  const topicOptionsHtml = (topics.length > 0 ? topics : [en ? 'General Consultation' : 'Konsultasi Umum'])
     .map((topic) => `<option value="${escapeHtml(topic)}">${escapeHtml(topic)}</option>`)
     .join('');
 
@@ -3477,7 +3497,7 @@ function generateCorporateIndexHtml(
   const year = new Date().getFullYear();
 
   return `<!doctype html>
-<html lang="id">
+<html lang="${en ? 'en' : 'id'}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -3495,20 +3515,20 @@ function generateCorporateIndexHtml(
           ${logoHref ? `<img src="${escapeHtml(logoHref)}" alt="Logo ${name}" class="brand-logo" referrerpolicy="no-referrer" />` : ''}
           <span>${name}</span>
         </a>
-        <nav class="site-nav" aria-label="Navigasi perusahaan">
-          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">Beranda</a>
-          <a href="#layanan" data-go-page="layanan" data-nav-page="layanan">Layanan</a>
-          <a href="#studi-kasus" data-go-page="studi-kasus" data-nav-page="studi-kasus">Studi Kasus</a>
-          <a href="#penawaran" data-go-page="penawaran" data-nav-page="penawaran">Tentang &amp; Kontak</a>
+        <nav class="site-nav" aria-label="${en ? 'Company navigation' : 'Navigasi perusahaan'}">
+          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">${en ? 'Home' : 'Beranda'}</a>
+          <a href="#layanan" data-go-page="layanan" data-nav-page="layanan">${en ? 'Services' : 'Layanan'}</a>
+          <a href="#studi-kasus" data-go-page="studi-kasus" data-nav-page="studi-kasus">${en ? 'Case Studies' : 'Studi Kasus'}</a>
+          <a href="#penawaran" data-go-page="penawaran" data-nav-page="penawaran">${en ? 'About &amp; Contact' : 'Tentang &amp; Kontak'}</a>
         </nav>
         <a href="#penawaran" class="header-cta" data-go-page="penawaran">${ctaLabel}</a>
       </div>
-      <nav class="mobile-nav" aria-label="Navigasi halaman">
+      <nav class="mobile-nav" aria-label="${en ? 'Page navigation' : 'Navigasi halaman'}">
         <div class="mobile-nav-inner">
-          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">Beranda</a>
-          <a href="#layanan" data-go-page="layanan" data-nav-page="layanan">Layanan</a>
-          <a href="#studi-kasus" data-go-page="studi-kasus" data-nav-page="studi-kasus">Studi Kasus</a>
-          <a href="#penawaran" data-go-page="penawaran" data-nav-page="penawaran">Tentang &amp; Kontak</a>
+          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">${en ? 'Home' : 'Beranda'}</a>
+          <a href="#layanan" data-go-page="layanan" data-nav-page="layanan">${en ? 'Services' : 'Layanan'}</a>
+          <a href="#studi-kasus" data-go-page="studi-kasus" data-nav-page="studi-kasus">${en ? 'Case Studies' : 'Studi Kasus'}</a>
+          <a href="#penawaran" data-go-page="penawaran" data-nav-page="penawaran">${en ? 'About &amp; Contact' : 'Tentang &amp; Kontak'}</a>
         </div>
       </nav>
     </header>
@@ -3525,7 +3545,7 @@ function generateCorporateIndexHtml(
               ${metaParts ? `<p class="meta-line">${metaParts}</p>` : ''}
               <div class="hero-actions">
                 <a href="#penawaran" class="btn btn-primary" data-go-page="penawaran">${ctaLabel}</a>
-                <a href="#layanan" class="btn btn-secondary" data-go-page="layanan">Lihat Kapabilitas</a>
+                <a href="#layanan" class="btn btn-secondary" data-go-page="layanan">${en ? 'Explore Capabilities' : 'Lihat Kapabilitas'}</a>
               </div>
             </div>
             ${heroHref ? `<div class="hero-media"><img src="${escapeHtml(heroHref)}" alt="${name}" referrerpolicy="no-referrer" /></div>` : ''}
@@ -3534,7 +3554,7 @@ function generateCorporateIndexHtml(
 
         ${
           metricsHtml
-            ? `<section class="band-section" aria-label="Rekam jejak terukur">
+            ? `<section class="band-section" aria-label="${en ? 'Measurable track record' : 'Rekam jejak terukur'}">
           <div class="container three-col-grid">${metricsHtml}</div>
         </section>`
             : ''
@@ -3544,10 +3564,10 @@ function generateCorporateIndexHtml(
           <div class="container">
             <div class="section-header">
               <div>
-                <p class="eyebrow">Ringkasan Profil</p>
-                <h2 class="section-title">Tentang ${name}</h2>
+                <p class="eyebrow">${en ? 'Profile Overview' : 'Ringkasan Profil'}</p>
+                <h2 class="section-title">${en ? 'About' : 'Tentang'} ${name}</h2>
               </div>
-              <a href="#layanan" class="btn btn-secondary btn-sm" data-go-page="layanan">Jelajahi Layanan &rarr;</a>
+              <a href="#layanan" class="btn btn-secondary btn-sm" data-go-page="layanan">${en ? 'Explore Services &rarr;' : 'Jelajahi Layanan &rarr;'}</a>
             </div>
             <p class="prose-text">${about || subheadline}</p>
           </div>
@@ -3560,15 +3580,15 @@ function generateCorporateIndexHtml(
           <div class="container">
             <div class="section-header">
               <div>
-                <p class="eyebrow">Kapabilitas Inti</p>
-                <h1 class="section-title">Layanan &amp; Ruang Lingkup Kerja</h1>
-                <p class="section-subtitle">Pendekatan terstruktur dengan keluaran terukur di setiap tahapan proyek.</p>
+                <p class="eyebrow">${en ? 'Core Capabilities' : 'Kapabilitas Inti'}</p>
+                <h1 class="section-title">${en ? 'Services &amp; Scope of Work' : 'Layanan &amp; Ruang Lingkup Kerja'}</h1>
+                <p class="section-subtitle">${en ? 'Structured methodology with measurable deliverables at every stage of the project.' : 'Pendekatan terstruktur dengan keluaran terukur di setiap tahapan proyek.'}</p>
               </div>
             </div>
-            <div class="numbered-list">${servicesHtml || '<p class="card-desc">Tambahkan layanan perusahaan Anda pada kuesioner Corporate.</p>'}</div>
+            <div class="numbered-list">${servicesHtml || `<p class="card-desc">${en ? 'Add your company services in the Corporate questionnaire.' : 'Tambahkan layanan perusahaan Anda pada kuesioner Corporate.'}</p>`}</div>
             <div class="page-footer-cta">
               <a href="#penawaran" class="btn btn-primary" data-go-page="penawaran">${ctaLabel}</a>
-              <a href="#studi-kasus" class="btn btn-secondary" data-go-page="studi-kasus">Lihat Studi Kasus</a>
+              <a href="#studi-kasus" class="btn btn-secondary" data-go-page="studi-kasus">${en ? 'View Case Studies' : 'Lihat Studi Kasus'}</a>
             </div>
           </div>
         </section>
@@ -3580,18 +3600,18 @@ function generateCorporateIndexHtml(
           <div class="container">
             <div class="section-header">
               <div>
-                <p class="eyebrow">Bukti Kinerja</p>
-                <h1 class="section-title">Studi Kasus &amp; Proyek Terpilih</h1>
-                <p class="section-subtitle">Dampak nyata dan pencapaian proyek bersama klien korporasi kami.</p>
+                <p class="eyebrow">${en ? 'Proven Impact' : 'Bukti Kinerja'}</p>
+                <h1 class="section-title">${en ? 'Selected Case Studies &amp; Projects' : 'Studi Kasus &amp; Proyek Terpilih'}</h1>
+                <p class="section-subtitle">${en ? 'Tangible impact and project achievements with our corporate clients.' : 'Dampak nyata dan pencapaian proyek bersama klien korporasi kami.'}</p>
               </div>
             </div>
             ${
               casesHtml
                 ? `<div class="card-grid-3">${casesHtml}</div>`
-                : '<p class="card-desc">Tambahkan studi kasus proyek pada Kuesioner Corporate untuk menampilkannya di halaman ini.</p>'
+                : `<p class="card-desc">${en ? 'Add project case studies in the Corporate Questionnaire to showcase them on this page.' : 'Tambahkan studi kasus proyek pada Kuesioner Corporate untuk menampilkannya di halaman ini.'}</p>`
             }
             <div class="page-footer-cta">
-              <a href="#penawaran" class="btn btn-primary" data-go-page="penawaran">Diskusikan Proyek Anda</a>
+              <a href="#penawaran" class="btn btn-primary" data-go-page="penawaran">${en ? 'Discuss Your Project' : 'Diskusikan Proyek Anda'}</a>
             </div>
           </div>
         </section>
@@ -3602,41 +3622,41 @@ function generateCorporateIndexHtml(
         <section id="tentang" class="section">
           <div class="container split-grid">
             <div>
-              <p class="eyebrow">Profil Perusahaan</p>
-              <h1 class="section-title">Tentang ${name}</h1>
+              <p class="eyebrow">${en ? 'Company Profile' : 'Profil Perusahaan'}</p>
+              <h1 class="section-title">${en ? 'About' : 'Tentang'} ${name}</h1>
               <p class="prose-text">${about || subheadline}</p>
               <div class="info-list" style="margin-top:1.75rem">
-                ${site.address ? `<div class="info-row"><span class="info-label">Kantor Pusat</span><span class="info-value">${escapeHtml(site.address)}</span></div>` : ''}
-                ${site.operatingHours ? `<div class="info-row"><span class="info-label">Jam Kerja</span><span class="info-value">${escapeHtml(site.operatingHours)}</span></div>` : ''}
-                ${site.email ? `<div class="info-row"><span class="info-label">Email Resmi</span><a href="mailto:${escapeHtml(site.email)}" class="info-link">${escapeHtml(site.email)}</a></div>` : ''}
-                <div class="info-row"><span class="info-label">WhatsApp Bisnis</span><span class="info-value tabular">${waDisplay}</span></div>
-                ${linkedinHref ? `<div class="info-row"><span class="info-label">LinkedIn</span><a href="${escapeHtml(linkedinHref)}" target="_blank" rel="noopener noreferrer" class="info-link">Lihat Profil Perusahaan</a></div>` : ''}
+                ${site.address ? `<div class="info-row"><span class="info-label">${en ? 'Headquarters' : 'Kantor Pusat'}</span><span class="info-value">${escapeHtml(site.address)}</span></div>` : ''}
+                ${site.operatingHours ? `<div class="info-row"><span class="info-label">${en ? 'Business Hours' : 'Jam Kerja'}</span><span class="info-value">${escapeHtml(site.operatingHours)}</span></div>` : ''}
+                ${site.email ? `<div class="info-row"><span class="info-label">${en ? 'Official Email' : 'Email Resmi'}</span><a href="mailto:${escapeHtml(site.email)}" class="info-link">${escapeHtml(site.email)}</a></div>` : ''}
+                <div class="info-row"><span class="info-label">${en ? 'Business WhatsApp' : 'WhatsApp Bisnis'}</span><span class="info-value tabular">${waDisplay}</span></div>
+                ${linkedinHref ? `<div class="info-row"><span class="info-label">LinkedIn</span><a href="${escapeHtml(linkedinHref)}" target="_blank" rel="noopener noreferrer" class="info-link">${en ? 'View Company Profile' : 'Lihat Profil Perusahaan'}</a></div>` : ''}
               </div>
             </div>
 
             <div id="penawaran" class="inquiry-box">
               <div>
                 <h2 class="card-title" style="font-size:1.2rem">${ctaLabel}</h2>
-                <p class="meta-quiet" style="margin-bottom:0">Isi detail singkat di bawah ini untuk langsung terhubung ke tim kami via WhatsApp Bisnis.</p>
+                <p class="meta-quiet" style="margin-bottom:0">${en ? 'Fill in the brief details below to connect directly with our team via Business WhatsApp.' : 'Isi detail singkat di bawah ini untuk langsung terhubung ke tim kami via WhatsApp Bisnis.'}</p>
               </div>
               <form id="corp-inquiry-form" style="display:grid;gap:0.9rem">
                 <div class="field-group">
-                  <label for="corp-pic">Nama Lengkap / PIC</label>
-                  <input id="corp-pic" type="text" required placeholder="Contoh: Hendra Wijaya" />
+                  <label for="corp-pic">${en ? 'Full Name / PIC' : 'Nama Lengkap / PIC'}</label>
+                  <input id="corp-pic" type="text" required placeholder="${en ? 'Example: Hendra Wijaya' : 'Contoh: Hendra Wijaya'}" />
                 </div>
                 <div class="field-group">
-                  <label for="corp-org">Nama Perusahaan / Instansi</label>
-                  <input id="corp-org" type="text" placeholder="Contoh: PT Maju Bersama" />
+                  <label for="corp-org">${en ? 'Company / Organization Name' : 'Nama Perusahaan / Instansi'}</label>
+                  <input id="corp-org" type="text" placeholder="${en ? 'Example: PT Maju Bersama' : 'Contoh: PT Maju Bersama'}" />
                 </div>
                 <div class="field-group">
-                  <label for="corp-topic">Topik Layanan</label>
+                  <label for="corp-topic">${en ? 'Service Topic' : 'Topik Layanan'}</label>
                   <select id="corp-topic">${topicOptionsHtml}</select>
                 </div>
                 <div class="field-group">
-                  <label for="corp-brief">Ringkasan Kebutuhan Proyek</label>
-                  <textarea id="corp-brief" rows="3" placeholder="Jelaskan singkat ruang lingkup, lokasi, atau target jadwal Anda..."></textarea>
+                  <label for="corp-brief">${en ? 'Project Brief' : 'Ringkasan Kebutuhan Proyek'}</label>
+                  <textarea id="corp-brief" rows="3" placeholder="${en ? 'Briefly describe your scope, location, or target timeline...' : 'Jelaskan singkat ruang lingkup, lokasi, atau target jadwal Anda...'}"></textarea>
                 </div>
-                <button type="submit" class="btn btn-wa">Kirim Permintaan via WhatsApp</button>
+                <button type="submit" class="btn btn-wa">${en ? 'Send Inquiry via WhatsApp' : 'Kirim Permintaan via WhatsApp'}</button>
               </form>
             </div>
           </div>
@@ -3646,11 +3666,11 @@ function generateCorporateIndexHtml(
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${year} ${name}. Seluruh hak cipta dilindungi.</span>
+        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${year} ${name}. ${en ? 'All rights reserved.' : 'Seluruh hak cipta dilindungi.'}</span>
       </div>
     </footer>
 
-    <a href="#" class="wa-float" data-wa-general aria-label="Konsultasi WhatsApp"><span>${waFloatLabel}</span></a>
+    <a href="#" class="wa-float" data-wa-general aria-label="${en ? 'WhatsApp Consultation' : 'Konsultasi WhatsApp'}"><span>${waFloatLabel}</span></a>
     <div id="site-toast" class="toast" role="status" aria-live="polite"></div>
     ${scriptBlock}
   </body>
@@ -3933,21 +3953,35 @@ function generatePersonalScriptJs(
 
 function generatePersonalIndexHtml(
   site: PersonalSiteData,
-  options: { inlineCss?: string; inlineJs?: string; portraitHref?: string; logoImageHref?: string }
+  options: {
+    inlineCss?: string;
+    inlineJs?: string;
+    portraitHref?: string;
+    logoImageHref?: string;
+    lang?: 'id' | 'en';
+  }
 ): string {
+  const en = options.lang === 'en';
   const t = resolveEffectiveThemeTokens(site);
   const bodyClass = buildBodyClassAttr(site);
-  const fullName = escapeHtml(site.fullName || 'Nama Anda');
-  const roleTitle = escapeHtml(site.roleTitle || 'Profesional & Kreator');
+  const fullName = escapeHtml(site.fullName || (en ? 'Your Name' : 'Nama Anda'));
+  const roleTitle = escapeHtml(site.roleTitle || (en ? 'Professional & Creator' : 'Profesional & Kreator'));
   const metaLine = [site.location, site.availability]
     .filter((v) => v && v.trim())
     .map((v) => escapeHtml(v))
     .join(' &middot; ');
-  const headline = escapeHtml(site.headline || 'Membangun karya bermakna dengan pendekatan terukur');
+  const headline = escapeHtml(
+    site.headline ||
+      (en
+        ? 'Building meaningful work with a structured approach'
+        : 'Membangun karya bermakna dengan pendekatan terukur')
+  );
   const bio = escapeHtml(site.bio || '');
-  const ctaLabel = escapeHtml(site.ctaLabel || 'Ajak Berkolaborasi');
+  const ctaLabel = escapeHtml(site.ctaLabel || (en ? "Let's Collaborate" : 'Ajak Berkolaborasi'));
   const waDisplay = escapeHtml(formatWhatsAppDisplay(site.whatsapp.phoneNumber));
-  const waFloatLabel = escapeHtml(site.whatsapp.floatingButtonText || 'Hubungi via WA');
+  const waFloatLabel = escapeHtml(
+    site.whatsapp.floatingButtonText || (en ? 'Contact via WA' : 'Hubungi via WA')
+  );
   const portraitHref = sanitizeUrl(options.portraitHref ?? site.portraitImage ?? '', true);
   const logoHref = sanitizeUrl(options.logoImageHref ?? site.logoImage ?? '', true);
   const linkedinHref = sanitizeUrl(site.linkedinUrl);
@@ -3989,7 +4023,9 @@ function generatePersonalIndexHtml(
   const collabOptions = (
     site.whatsapp.collaborationTypes.length > 0
       ? site.whatsapp.collaborationTypes
-      : ['Kolaborasi Proyek', 'Konsultasi', 'Undangan Pembicara']
+      : en
+        ? ['Project Collaboration', 'Consultation', 'Speaking Invitation']
+        : ['Kolaborasi Proyek', 'Konsultasi', 'Undangan Pembicara']
   )
     .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
     .join('');
@@ -4004,7 +4040,7 @@ function generatePersonalIndexHtml(
   const year = new Date().getFullYear();
 
   return `<!doctype html>
-<html lang="id">
+<html lang="${en ? 'en' : 'id'}">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -4022,20 +4058,20 @@ function generatePersonalIndexHtml(
           ${logoHref ? `<img src="${escapeHtml(logoHref)}" alt="${fullName}" class="brand-logo" referrerpolicy="no-referrer" />` : ''}
           <span>${fullName}</span>
         </a>
-        <nav class="site-nav" aria-label="Navigasi profil">
-          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">Beranda</a>
-          <a href="#karya" data-go-page="karya" data-nav-page="karya">Karya</a>
-          <a href="#pengalaman" data-go-page="pengalaman" data-nav-page="pengalaman">Pengalaman</a>
-          <a href="#kolaborasi" data-go-page="kolaborasi" data-nav-page="kolaborasi">Kontak</a>
+        <nav class="site-nav" aria-label="${en ? 'Profile navigation' : 'Navigasi profil'}">
+          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">${en ? 'Home' : 'Beranda'}</a>
+          <a href="#karya" data-go-page="karya" data-nav-page="karya">${en ? 'Works' : 'Karya'}</a>
+          <a href="#pengalaman" data-go-page="pengalaman" data-nav-page="pengalaman">${en ? 'Experience' : 'Pengalaman'}</a>
+          <a href="#kolaborasi" data-go-page="kolaborasi" data-nav-page="kolaborasi">${en ? 'Contact' : 'Kontak'}</a>
         </nav>
         <a href="#kolaborasi" class="header-cta" data-go-page="kolaborasi">${ctaLabel}</a>
       </div>
-      <nav class="mobile-nav" aria-label="Navigasi halaman">
+      <nav class="mobile-nav" aria-label="${en ? 'Page navigation' : 'Navigasi halaman'}">
         <div class="mobile-nav-inner">
-          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">Beranda</a>
-          <a href="#karya" data-go-page="karya" data-nav-page="karya">Karya</a>
-          <a href="#pengalaman" data-go-page="pengalaman" data-nav-page="pengalaman">Pengalaman</a>
-          <a href="#kolaborasi" data-go-page="kolaborasi" data-nav-page="kolaborasi">Kontak</a>
+          <a href="#beranda" data-go-page="beranda" data-nav-page="beranda" class="active">${en ? 'Home' : 'Beranda'}</a>
+          <a href="#karya" data-go-page="karya" data-nav-page="karya">${en ? 'Works' : 'Karya'}</a>
+          <a href="#pengalaman" data-go-page="pengalaman" data-nav-page="pengalaman">${en ? 'Experience' : 'Pengalaman'}</a>
+          <a href="#kolaborasi" data-go-page="kolaborasi" data-nav-page="kolaborasi">${en ? 'Contact' : 'Kontak'}</a>
         </div>
       </nav>
     </header>
@@ -4052,19 +4088,19 @@ function generatePersonalIndexHtml(
               ${metaLine ? `<p class="meta-line">${metaLine}</p>` : ''}
               <div class="hero-actions">
                 <a href="#kolaborasi" class="btn btn-primary" data-go-page="kolaborasi">${ctaLabel}</a>
-                <a href="#karya" class="btn btn-secondary" data-go-page="karya">Lihat Karya Terpilih</a>
+                <a href="#karya" class="btn btn-secondary" data-go-page="karya">${en ? 'View Selected Works' : 'Lihat Karya Terpilih'}</a>
               </div>
             </div>
-            ${portraitHref ? `<div class="hero-media"><img src="${escapeHtml(portraitHref)}" alt="Potret ${fullName}" referrerpolicy="no-referrer" /></div>` : ''}
+            ${portraitHref ? `<div class="hero-media"><img src="${escapeHtml(portraitHref)}" alt="${en ? 'Portrait of' : 'Potret'} ${fullName}" referrerpolicy="no-referrer" /></div>` : ''}
           </div>
         </section>
 
         ${
           focusHtml || skillsLine
-            ? `<section id="keahlian" class="band-section" aria-label="Fokus dan keahlian">
+            ? `<section id="keahlian" class="band-section" aria-label="${en ? 'Focus and skills' : 'Fokus dan keahlian'}">
           <div class="container">
             ${focusHtml ? `<div class="three-col-grid">${focusHtml}</div>` : ''}
-            ${skillsLine ? `<div class="skills-inline"><strong>Keahlian Inti:</strong> ${skillsLine}</div>` : ''}
+            ${skillsLine ? `<div class="skills-inline"><strong>${en ? 'Core Skills:' : 'Keahlian Inti:'}</strong> ${skillsLine}</div>` : ''}
           </div>
         </section>`
             : ''
@@ -4077,15 +4113,15 @@ function generatePersonalIndexHtml(
           <div class="container">
             <div class="section-header">
               <div>
-                <p class="eyebrow">Portofolio</p>
-                <h1 class="section-title">Karya &amp; Proyek Terpilih</h1>
+                <p class="eyebrow">${en ? 'Portfolio' : 'Portofolio'}</p>
+                <h1 class="section-title">${en ? 'Selected Works &amp; Projects' : 'Karya &amp; Proyek Terpilih'}</h1>
               </div>
-              <div id="works-filter-tabs" class="filter-tabs" role="tablist" aria-label="Filter kategori karya"></div>
+              <div id="works-filter-tabs" class="filter-tabs" role="tablist" aria-label="${en ? 'Work category filter' : 'Filter kategori karya'}"></div>
             </div>
             <div id="works-grid" class="card-grid-3"></div>
             <div class="page-footer-cta">
-              <a href="#kolaborasi" class="btn btn-primary" data-go-page="kolaborasi">Diskusikan Kolaborasi</a>
-              <a href="#pengalaman" class="btn btn-secondary" data-go-page="pengalaman">Lihat Pengalaman</a>
+              <a href="#kolaborasi" class="btn btn-primary" data-go-page="kolaborasi">${en ? 'Discuss Collaboration' : 'Diskusikan Kolaborasi'}</a>
+              <a href="#pengalaman" class="btn btn-secondary" data-go-page="pengalaman">${en ? 'View Experience' : 'Lihat Pengalaman'}</a>
             </div>
           </div>
         </section>
@@ -4097,16 +4133,16 @@ function generatePersonalIndexHtml(
           <div class="container">
             <div class="section-header">
               <div>
-                <p class="eyebrow">Rekam Jejak</p>
-                <h1 class="section-title">Perjalanan Karier</h1>
+                <p class="eyebrow">${en ? 'Track Record' : 'Rekam Jejak'}</p>
+                <h1 class="section-title">${en ? 'Career Journey' : 'Perjalanan Karier'}</h1>
               </div>
             </div>
             ${
               experienceHtml
                 ? `<div class="numbered-list">${experienceHtml}</div>`
-                : '<p class="card-desc">Tambahkan riwayat karier pada Kuesioner Personal Branding untuk menampilkannya di halaman ini.</p>'
+                : `<p class="card-desc">${en ? 'Add your career history in the Personal Branding Questionnaire to showcase it on this page.' : 'Tambahkan riwayat karier pada Kuesioner Personal Branding untuk menampilkannya di halaman ini.'}</p>`
             }
-            ${skillsLine ? `<div class="skills-inline" style="margin-top:2rem"><strong>Keahlian Inti:</strong> ${skillsLine}</div>` : ''}
+            ${skillsLine ? `<div class="skills-inline" style="margin-top:2rem"><strong>${en ? 'Core Skills:' : 'Keahlian Inti:'}</strong> ${skillsLine}</div>` : ''}
             <div class="page-footer-cta">
               <a href="#kolaborasi" class="btn btn-primary" data-go-page="kolaborasi">${ctaLabel}</a>
             </div>
@@ -4119,37 +4155,37 @@ function generatePersonalIndexHtml(
         <section id="kolaborasi" class="section">
           <div class="container split-grid">
             <div>
-              <p class="eyebrow">Mari Terhubung</p>
+              <p class="eyebrow">${en ? "Let's Connect" : 'Mari Terhubung'}</p>
               <h1 class="section-title">${ctaLabel}</h1>
-              <p class="prose-text">Terbuka untuk diskusi proyek, sesi konsultasi, maupun undangan berbagi pengalaman. Anda dapat menghubungi langsung melalui WhatsApp atau tautan jejaring berikut.</p>
+              <p class="prose-text">${en ? 'Open for project discussions, consultation sessions, or speaking invitations. Reach out directly via WhatsApp or the network links below.' : 'Terbuka untuk diskusi proyek, sesi konsultasi, maupun undangan berbagi pengalaman. Anda dapat menghubungi langsung melalui WhatsApp atau tautan jejaring berikut.'}</p>
               <div class="info-list" style="margin-top:1.75rem">
-                <div class="info-row"><span class="info-label">WhatsApp Langsung</span><span class="info-value tabular">${waDisplay}</span></div>
+                <div class="info-row"><span class="info-label">${en ? 'Direct WhatsApp' : 'WhatsApp Langsung'}</span><span class="info-value tabular">${waDisplay}</span></div>
                 ${site.email ? `<div class="info-row"><span class="info-label">Email</span><a href="mailto:${escapeHtml(site.email)}" class="info-link">${escapeHtml(site.email)}</a></div>` : ''}
-                ${linkedinHref ? `<div class="info-row"><span class="info-label">LinkedIn</span><a href="${escapeHtml(linkedinHref)}" target="_blank" rel="noopener noreferrer" class="info-link">Buka Profil LinkedIn</a></div>` : ''}
+                ${linkedinHref ? `<div class="info-row"><span class="info-label">LinkedIn</span><a href="${escapeHtml(linkedinHref)}" target="_blank" rel="noopener noreferrer" class="info-link">${en ? 'Open LinkedIn Profile' : 'Buka Profil LinkedIn'}</a></div>` : ''}
                 ${igClean ? `<div class="info-row"><span class="info-label">Instagram</span><a href="https://instagram.com/${escapeHtml(igClean)}" target="_blank" rel="noopener noreferrer" class="info-link">@${escapeHtml(igClean)}</a></div>` : ''}
-                ${portfolioHref ? `<div class="info-row"><span class="info-label">Portofolio Lainnya</span><a href="${escapeHtml(portfolioHref)}" target="_blank" rel="noopener noreferrer" class="info-link">Kunjungi Tautan</a></div>` : ''}
+                ${portfolioHref ? `<div class="info-row"><span class="info-label">${en ? 'Other Portfolio' : 'Portofolio Lainnya'}</span><a href="${escapeHtml(portfolioHref)}" target="_blank" rel="noopener noreferrer" class="info-link">${en ? 'Visit Link' : 'Kunjungi Tautan'}</a></div>` : ''}
               </div>
             </div>
 
             <div class="inquiry-box">
               <div>
-                <h2 class="card-title" style="font-size:1.15rem">Kirim Pesan Singkat</h2>
-                <p class="meta-quiet" style="margin-bottom:0">Pesan akan diteruskan rapi langsung ke WhatsApp ${fullName}.</p>
+                <h2 class="card-title" style="font-size:1.15rem">${en ? 'Send a Quick Message' : 'Kirim Pesan Singkat'}</h2>
+                <p class="meta-quiet" style="margin-bottom:0">${en ? `Your message will be sent neatly directly to ${fullName}'s WhatsApp.` : `Pesan akan diteruskan rapi langsung ke WhatsApp ${fullName}.`}</p>
               </div>
               <form id="personal-collab-form" style="display:grid;gap:0.9rem">
                 <div class="field-group">
-                  <label for="pers-name">Nama Anda</label>
-                  <input id="pers-name" type="text" required placeholder="Contoh: Dinda Larasati" />
+                  <label for="pers-name">${en ? 'Your Name' : 'Nama Anda'}</label>
+                  <input id="pers-name" type="text" required placeholder="${en ? 'Example: Dinda Larasati' : 'Contoh: Dinda Larasati'}" />
                 </div>
                 <div class="field-group">
-                  <label for="pers-type">Bentuk Kerja Sama</label>
+                  <label for="pers-type">${en ? 'Collaboration Type' : 'Bentuk Kerja Sama'}</label>
                   <select id="pers-type">${collabOptions}</select>
                 </div>
                 <div class="field-group">
-                  <label for="pers-note">Pesan / Topik Diskusi</label>
-                  <textarea id="pers-note" rows="3" placeholder="Ceritakan singkat proyek atau topik yang ingin dibahas..."></textarea>
+                  <label for="pers-note">${en ? 'Message / Discussion Topic' : 'Pesan / Topik Diskusi'}</label>
+                  <textarea id="pers-note" rows="3" placeholder="${en ? 'Briefly describe the project or topic you would like to discuss...' : 'Ceritakan singkat proyek atau topik yang ingin dibahas...'}"></textarea>
                 </div>
-                <button type="submit" class="btn btn-wa">Lanjutkan ke WhatsApp</button>
+                <button type="submit" class="btn btn-wa">${en ? 'Continue to WhatsApp' : 'Lanjutkan ke WhatsApp'}</button>
               </form>
             </div>
           </div>
@@ -4159,7 +4195,7 @@ function generatePersonalIndexHtml(
 
     <footer class="site-footer">
       <div class="container footer-inner">
-        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${year} ${fullName}. Seluruh hak cipta dilindungi.</span>
+        <span class="footer-credit">Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${year} ${fullName}. ${en ? 'All rights reserved.' : 'Seluruh hak cipta dilindungi.'}</span>
       </div>
     </footer>
 
@@ -4235,10 +4271,11 @@ interface BundleOptions {
   previewMode: boolean;
   inlineAll: boolean;
   resolvedImageMap?: Map<string, string>;
+  lang?: 'id' | 'en';
 }
 
 function buildPlannedBundle(site: AnySiteData, options: BundleOptions): PlannedExportBundle {
-  const { previewMode, inlineAll, resolvedImageMap } = options;
+  const { previewMode, inlineAll, resolvedImageMap, lang = 'id' } = options;
   const sourceToZip = new Map<string, string>();
   const assets: ImageAssetPlan[] = [];
 
@@ -4292,6 +4329,7 @@ function buildPlannedBundle(site: AnySiteData, options: BundleOptions): PlannedE
       heroImageHref: heroPath,
       logoImageHref: logoPath,
       servicesForHtml: mappedServices,
+      lang,
     });
     const readme = generateReadmeTxt(site, assets.map((a) => a.zipPath));
     return { html, css, js, readme, assets };
@@ -4310,6 +4348,7 @@ function buildPlannedBundle(site: AnySiteData, options: BundleOptions): PlannedE
       inlineJs: inlineAll ? js : undefined,
       portraitHref: portraitPath,
       logoImageHref: logoPath,
+      lang,
     });
     const readme = generateReadmeTxt(site, assets.map((a) => a.zipPath));
     return { html, css, js, readme, assets };
@@ -4330,16 +4369,18 @@ function buildPlannedBundle(site: AnySiteData, options: BundleOptions): PlannedE
     heroImageHref: heroPath,
     logoImageHref: logoPath,
     qrisImageHref: qrisPath,
+    lang,
   });
   const readme = generateReadmeTxt(site, assets.map((a) => a.zipPath));
   return { html, css, js, readme, assets };
 }
 
-export function buildPreviewSrcDoc(site: AnySiteData): string {
-  return buildPlannedBundle(site, { previewMode: true, inlineAll: true }).html;
+export function buildPreviewSrcDoc(site: AnySiteData, lang: 'id' | 'en' = 'id'): string {
+  return buildPlannedBundle(site, { previewMode: true, inlineAll: true, lang }).html;
 }
 
-export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
+export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData, lang: 'id' | 'en' = 'id'): string {
+  const en = lang === 'en';
   const t = resolveEffectiveThemeTokens(site);
   const isCorporate = site.track === 'corporate';
   const landingCustomBgUrl = site.backgroundImage
@@ -4359,28 +4400,42 @@ export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
   let bottomItems: Array<{ label: string; value: string }> = [];
 
   if (site.track === 'corporate') {
-    brandName = site.companyName || 'Perusahaan Anda';
-    navItems = ['Layanan', 'Studi Kasus', 'Kontak'];
-    headerCta = 'Konsultasi';
-    eyebrow = [site.industry, site.foundedYear ? `Sejak ${site.foundedYear}` : ''].filter(Boolean).join(' · ');
-    headline = site.headline || 'Mitra Strategis Transformasi Bisnis Anda';
+    brandName = site.companyName || (en ? 'Your Company' : 'Perusahaan Anda');
+    navItems = en ? ['Services', 'Case Studies', 'Contact'] : ['Layanan', 'Studi Kasus', 'Kontak'];
+    headerCta = en ? 'Consult' : 'Konsultasi';
+    eyebrow = [site.industry, site.foundedYear ? `${en ? 'Since' : 'Sejak'} ${site.foundedYear}` : '']
+      .filter(Boolean)
+      .join(' · ');
+    headline =
+      site.headline ||
+      (en ? 'Strategic Partner for Your Business Transformation' : 'Mitra Strategis Transformasi Bisnis Anda');
     description = site.subheadline || site.about || '';
-    primaryCta = site.ctaLabel || site.whatsapp.floatingButtonText || 'Diskusi via WhatsApp';
-    secondaryCta = 'Lihat Layanan';
+    primaryCta =
+      site.ctaLabel ||
+      site.whatsapp.floatingButtonText ||
+      (en ? 'Discuss via WhatsApp' : 'Diskusi via WhatsApp');
+    secondaryCta = en ? 'View Services' : 'Lihat Layanan';
     heroImage = resolvePreviewAssetUrl(sanitizeUrl(site.heroImage || '', true), true);
     bottomItems = site.metrics.slice(0, 3).map((m) => ({
       value: m.value,
       label: m.label,
     }));
   } else if (site.track === 'personal') {
-    brandName = site.fullName || 'Nama Anda';
-    navItems = ['Karya', 'Pengalaman', 'Kontak'];
-    headerCta = 'Kolaborasi';
+    brandName = site.fullName || (en ? 'Your Name' : 'Nama Anda');
+    navItems = en ? ['Works', 'Experience', 'Contact'] : ['Karya', 'Pengalaman', 'Kontak'];
+    headerCta = en ? 'Collaborate' : 'Kolaborasi';
     eyebrow = [site.roleTitle, site.location].filter(Boolean).join(' · ');
-    headline = site.headline || 'Membantu Organisasi Membangun Produk Digital Berdampak';
+    headline =
+      site.headline ||
+      (en
+        ? 'Helping Organizations Build Impactful Digital Products'
+        : 'Membantu Organisasi Membangun Produk Digital Berdampak');
     description = site.bio || '';
-    primaryCta = site.ctaLabel || site.whatsapp.floatingButtonText || 'Hubungi via WhatsApp';
-    secondaryCta = 'Lihat Portofolio';
+    primaryCta =
+      site.ctaLabel ||
+      site.whatsapp.floatingButtonText ||
+      (en ? 'Contact via WhatsApp' : 'Hubungi via WhatsApp');
+    secondaryCta = en ? 'View Portfolio' : 'Lihat Portofolio';
     heroImage = resolvePreviewAssetUrl(sanitizeUrl(site.portraitImage || '', true), true);
     heroObjectPosition = 'center top';
     bottomItems = site.focusAreas.slice(0, 3).map((item) => ({
@@ -4388,14 +4443,17 @@ export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
       label: item.description,
     }));
   } else {
-    brandName = site.businessName || 'Usaha Anda';
-    navItems = ['Katalog', 'Tentang', 'Kontak'];
-    headerCta = 'Pesan WA';
+    brandName = site.businessName || (en ? 'Your Business' : 'Usaha Anda');
+    navItems = en ? ['Catalog', 'About', 'Contact'] : ['Katalog', 'Tentang', 'Kontak'];
+    headerCta = en ? 'Order WA' : 'Pesan WA';
     eyebrow = [site.businessCategory, site.operatingHours].filter(Boolean).join(' · ');
-    headline = site.tagline || 'Produk Pilihan Berkualitas, Siap Dipesan Hari Ini';
+    headline =
+      site.tagline ||
+      (en ? 'Curated Quality Products, Ready to Order Today' : 'Produk Pilihan Berkualitas, Siap Dipesan Hari Ini');
     description = site.shortDescription || site.story || '';
-    primaryCta = site.whatsapp.floatingButtonText || 'Pesan via WhatsApp';
-    secondaryCta = 'Lihat Katalog';
+    primaryCta =
+      site.whatsapp.floatingButtonText || (en ? 'Order via WhatsApp' : 'Pesan via WhatsApp');
+    secondaryCta = en ? 'View Catalog' : 'Lihat Katalog';
     heroImage = resolvePreviewAssetUrl(sanitizeUrl(site.heroImage || '', true), true);
     bottomItems = site.highlights.slice(0, 3).map((item) => ({
       value: item.title,
@@ -4415,7 +4473,7 @@ export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
     .join('');
 
   return `<!doctype html>
-<html lang="id">
+<html lang="${en ? 'en' : 'id'}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -4675,7 +4733,7 @@ export function buildLandingOnlyPreviewSrcDoc(site: AnySiteData): string {
     </main>
     ${bottomHtml ? `<section class="lp-strip">${bottomHtml}</section>` : ''}
     <footer class="lp-footer">
-      Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${new Date().getFullYear()} ${escapeHtml(brandName)}. Seluruh hak cipta dilindungi.
+      Generate and Powered by <a href="https://rakitendw.web.id" target="_blank" rel="noopener noreferrer">RakitenDW.web.id</a> &copy; ${new Date().getFullYear()} ${escapeHtml(brandName)}. ${en ? 'All rights reserved.' : 'Seluruh hak cipta dilindungi.'}
     </footer>
   </div>
 </body>
@@ -4858,6 +4916,7 @@ export async function exportSiteToZip(
     overrideFilename?: string;
     extraTextFiles?: Array<{ name: string; content: string }>;
     professionalRevision?: ProfessionalRevisionZipMeta;
+    lang?: 'id' | 'en';
   }
 ): Promise<{
   blob: Blob;
@@ -4868,7 +4927,12 @@ export async function exportSiteToZip(
   totalBytes: number;
 }> {
   const { default: JSZip } = await import('jszip');
-  const separateBundle = buildPlannedBundle(site, { previewMode: false, inlineAll: false });
+  const exportLang = options?.lang ?? 'id';
+  const separateBundle = buildPlannedBundle(site, {
+    previewMode: false,
+    inlineAll: false,
+    lang: exportLang,
+  });
   const resolvedImageMap = new Map<string, string>();
   const sourceToZipPath = new Map<string, string>();
   const assetBytesMap = new Map<string, Uint8Array>();
@@ -4906,6 +4970,7 @@ export async function exportSiteToZip(
     previewMode: false,
     inlineAll: true,
     resolvedImageMap,
+    lang: exportLang,
   });
 
   const nameSource = (customCompanyName ?? getSiteTitle(site)).trim() || getSiteTitle(site);

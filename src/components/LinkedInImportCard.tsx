@@ -113,7 +113,7 @@ export function LinkedInImportCard({
         ? result.works.slice(0, 6).map((w, idx) => ({
             id: `li-w-${now}-${idx}`,
             title: w.title,
-            category: w.category || 'Proyek',
+            category: w.category || (isEnglish ? 'Project' : 'Proyek'),
             year: w.year || '',
             role: w.role || '',
             summary: w.summary || '',
@@ -254,7 +254,8 @@ export function LinkedInImportCard({
     try {
       const result = await importLinkedInProfileWithGemini(
         cleanedUrl,
-        profileText.trim() || undefined
+        profileText.trim() || undefined,
+        isEnglish ? 'en' : 'id'
       );
       const { nextSite, stats, filledSections } = mergeResultIntoSite(result);
       onApplySite(nextSite);

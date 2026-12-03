@@ -1,3 +1,5 @@
+import { useLanguage } from '../context/LanguageContext';
+
 export type ChatbotExpression = 'greeting' | 'happy' | 'thinking' | 'attentive';
 
 export type ChatbotAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -11,11 +13,18 @@ const EXPRESSION_CLASS_MAP: Record<ChatbotExpression, string> = {
   attentive: 'chatbot-sprite-attentive',
 };
 
-const EXPRESSION_ALT_MAP: Record<ChatbotExpression, string> = {
+const EXPRESSION_ALT_MAP_ID: Record<ChatbotExpression, string> = {
   greeting: 'Radha menyapa dengan ramah',
   happy: 'Radha tersenyum senang membantu',
   thinking: 'Radha sedang menyiapkan jawaban',
   attentive: 'Radha sedang menyimak pertanyaan Kakak',
+};
+
+const EXPRESSION_ALT_MAP_EN: Record<ChatbotExpression, string> = {
+  greeting: 'Radha waving warmly',
+  happy: 'Radha smiling happily to help',
+  thinking: 'Radha preparing an answer',
+  attentive: 'Radha listening closely to your question',
 };
 
 const SIZE_CLASS_MAP: Record<ChatbotAvatarSize, string> = {
@@ -41,8 +50,10 @@ export function ChatbotCharacterAvatar({
   className = '',
   decorative = false,
 }: ChatbotCharacterAvatarProps) {
+  const { isEnglish } = useLanguage();
   const roundedClass =
     rounded === 'full' ? 'rounded-full' : rounded === '2xl' ? 'rounded-2xl' : 'rounded-xl';
+  const altText = isEnglish ? EXPRESSION_ALT_MAP_EN[expression] : EXPRESSION_ALT_MAP_ID[expression];
 
   return (
     <span
@@ -51,7 +62,7 @@ export function ChatbotCharacterAvatar({
     >
       <img
         src={CHATBOT_CHARACTER_SHEET_SRC}
-        alt={decorative ? '' : EXPRESSION_ALT_MAP[expression]}
+        alt={decorative ? '' : altText}
         draggable={false}
         className={`chatbot-sprite-img ${EXPRESSION_CLASS_MAP[expression]}`}
       />

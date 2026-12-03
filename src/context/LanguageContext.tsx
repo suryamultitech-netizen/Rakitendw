@@ -34,10 +34,13 @@ function getInitialFallbackLanguage(): AppLanguage {
     if (navLang.startsWith('id') || navLang.startsWith('in')) {
       return 'id';
     }
+    if (navLang) {
+      return 'en';
+    }
   } catch {
     // Ignore navigator access errors
   }
-  return 'id';
+  return 'en';
 }
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
@@ -47,9 +50,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<AppLanguage>(() => getInitialFallbackLanguage());
   const [detectedCountry, setDetectedCountry] = useState<string | null>(null);
 
-  // Keep <html lang="..."> synced with active UI language
+  // Keep <html lang="..."> and browser tab title synced with active UI language
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.title =
+      lang === 'en'
+        ? 'RakitenDW — SME, Corporate & Personal Branding Website Builder'
+        : 'RakitenDW — Pembuat Website UMKM, Corporate & Personal Branding';
   }, [lang]);
 
   // Auto-detect country from user IP on initial load unless user manually selected a language

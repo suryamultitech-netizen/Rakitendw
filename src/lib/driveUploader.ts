@@ -45,8 +45,10 @@ export interface DriveUploadResult {
 }
 
 export async function uploadZipToDriveClient(
-  params: DriveUploadPayload
+  params: DriveUploadPayload,
+  lang: 'id' | 'en' = 'id'
 ): Promise<DriveUploadResult> {
+  const en = lang === 'en';
   const formData = new FormData();
   formData.append('file', params.zipBlob, params.filename);
   formData.append('filename', params.filename);
@@ -75,7 +77,9 @@ export async function uploadZipToDriveClient(
     if (!resp.ok || parsed.ok !== true) {
       const sizeLimitError =
         resp.status === 413
-          ? 'Ukuran paket ZIP melebihi batas unggah server (~4,5 MB pada hosting serverless). Coba kurangi ukuran foto/gambar lalu kirim ulang.'
+          ? en
+            ? 'The ZIP package exceeds the server upload limit (~4.5 MB on serverless hosting). Please reduce image sizes and try again.'
+            : 'Ukuran paket ZIP melebihi batas unggah server (~4,5 MB pada hosting serverless). Coba kurangi ukuran foto/gambar lalu kirim ulang.'
           : undefined;
       return {
         ok: false,
@@ -85,7 +89,9 @@ export async function uploadZipToDriveClient(
         error:
           sizeLimitError ||
           parsed.error ||
-          `Gagal mengunggah berkas ke folder ${TARGET_DRIVE_FOLDER} di Google Drive (HTTP ${resp.status}).`,
+          (en
+            ? `Failed to upload file to folder ${TARGET_DRIVE_FOLDER} on Google Drive (HTTP ${resp.status}).`
+            : `Gagal mengunggah berkas ke folder ${TARGET_DRIVE_FOLDER} di Google Drive (HTTP ${resp.status}).`),
       };
     }
 
@@ -109,8 +115,12 @@ export async function uploadZipToDriveClient(
       proofFilename: params.proofFilename,
       folderName: TARGET_DRIVE_FOLDER,
       error: isAbort
-        ? 'Waktu pengiriman ke Google Drive habis (timeout). Anda dapat menekan "Kirim Ulang ke Google Drive" atau mengunduh file ZIP langsung.'
-        : 'Terjadi gangguan jaringan saat mengirim file ZIP & catatan admin ke Google Drive.',
+        ? en
+          ? 'Upload to Google Drive timed out. You can click "Resend to Google Drive" or download the ZIP file directly.'
+          : 'Waktu pengiriman ke Google Drive habis (timeout). Anda dapat menekan "Kirim Ulang ke Google Drive" atau mengunduh file ZIP langsung.'
+        : en
+          ? 'Network error occurred while sending the ZIP file & admin log to Google Drive.'
+          : 'Terjadi gangguan jaringan saat mengirim file ZIP & catatan admin ke Google Drive.',
     };
   } finally {
     window.clearTimeout(timeoutId);

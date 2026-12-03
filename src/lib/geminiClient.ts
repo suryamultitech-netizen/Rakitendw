@@ -42,7 +42,11 @@ function detectImageMimeFromBytes(
   return null;
 }
 
-async function readJsonResponse<T>(resp: Response, fallbackError: string): Promise<T> {
+async function readJsonResponse<T>(
+  resp: Response,
+  fallbackError: string,
+  language: 'id' | 'en' = 'id'
+): Promise<T> {
   const text = await resp.text();
   let parsed: Record<string, unknown> | null = null;
   try {
@@ -54,7 +58,9 @@ async function readJsonResponse<T>(resp: Response, fallbackError: string): Promi
   if (!resp.ok) {
     if (resp.status === 413) {
       throw new Error(
-        'Ukuran berkas melebihi batas unggah server (maksimal sekitar 4,5 MB pada hosting serverless). Silakan kompres ukuran file lalu coba lagi.'
+        language === 'en'
+          ? 'File size exceeds the server upload limit (around 4.5 MB on serverless hosting). Please compress the file and try again.'
+          : 'Ukuran berkas melebihi batas unggah server (maksimal sekitar 4,5 MB pada hosting serverless). Silakan kompres ukuran file lalu coba lagi.'
       );
     }
     const serverMsg =
@@ -72,25 +78,36 @@ async function readJsonResponse<T>(resp: Response, fallbackError: string): Promi
 
 export async function parsePdfWithGemini(
   file: File,
-  track: WebsiteTrack
+  track: WebsiteTrack,
+  language: 'id' | 'en' = 'id'
 ): Promise<Record<string, unknown>> {
+  const isEn = language === 'en';
   if (!file || file.size < 5) {
-    throw new Error('Silakan pilih file PDF terlebih dahulu.');
+    throw new Error(
+      isEn ? 'Please select a PDF file first.' : 'Silakan pilih file PDF terlebih dahulu.'
+    );
   }
   if (file.size > MAX_PDF_BYTES) {
-    throw new Error('Ukuran file PDF melebihi batas maksimal 12 MB.');
+    throw new Error(
+      isEn
+        ? 'PDF file size exceeds the 12 MB maximum limit.'
+        : 'Ukuran file PDF melebihi batas maksimal 12 MB.'
+    );
   }
 
   // Client-side quick %PDF- header check for immediate feedback
   const headBuf = await file.slice(0, Math.min(file.size, 1024)).arrayBuffer();
   const headText = new TextDecoder('latin1').decode(headBuf);
   if (!headText.includes('%PDF-')) {
-    throw new Error('Berkas yang diunggah bukan file PDF yang valid.');
+    throw new Error(
+      isEn ? 'The uploaded file is not a valid PDF document.' : 'Berkas yang diunggah bukan file PDF yang valid.'
+    );
   }
 
   const formData = new FormData();
   formData.append('file', file);
   formData.append('track', track);
+  formData.append('language', language);
 
   let resp: Response;
   try {
@@ -100,13 +117,18 @@ export async function parsePdfWithGemini(
     });
   } catch {
     throw new Error(
-      'Koneksi ke server terputus saat memproses dokumen PDF. Periksa jaringan Anda lalu coba lagi.'
+      isEn
+        ? 'Connection to the server was interrupted while processing the PDF. Please check your network and try again.'
+        : 'Koneksi ke server terputus saat memproses dokumen PDF. Periksa jaringan Anda lalu coba lagi.'
     );
   }
 
   return readJsonResponse<Record<string, unknown>>(
     resp,
-    'Gagal memproses dokumen PDF dengan AI. Pastikan file PDF tidak terkunci kata sandi dan coba lagi.'
+    isEn
+      ? 'Failed to process the PDF document with AI. Make sure the PDF is not password-protected and try again.'
+      : 'Gagal memproses dokumen PDF dengan AI. Pastikan file PDF tidak terkunci kata sandi dan coba lagi.',
+    language
   );
 }
 
@@ -118,6 +140,7 @@ export interface PolishCopyInput {
   shortDescription: string;
   story: string;
   highlights?: Array<{ title: string; description: string }>;
+  language?: 'id' | 'en';
 }
 
 export interface PolishCopyResult {
@@ -129,12 +152,16 @@ export interface PolishCopyResult {
 }
 
 export async function polishCopyWithGemini(input: PolishCopyInput): Promise<PolishCopyResult> {
+  const language: 'id' | 'en' = input.language === 'en' ? 'en' : 'id';
+  const isEn = language === 'en';
   const name = clampString(input.name, 140);
   const headline = clampString(input.headline, 260);
 
   if (!name && !headline) {
     throw new Error(
-      'Isi nama utama atau kalimat utama terlebih dahulu sebelum menyempurnakan kalimat.'
+      isEn
+        ? 'Please fill in the main name or headline first before polishing your copy.'
+        : 'Isi nama utama atau kalimat utama terlebih dahulu sebelum menyempurnakan kalimat.'
     );
   }
 
@@ -143,17 +170,22 @@ export async function polishCopyWithGemini(input: PolishCopyInput): Promise<Poli
     resp = await fetch('/api/gemini/polish-copy', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
+      body: JSON.stringify({ ...input, language }),
     });
   } catch {
     throw new Error(
-      'Koneksi ke server terputus saat menyempurnakan kalimat. Silakan coba klik tombol Sempurnakan lagi.'
+      isEn
+        ? 'Connection to the server was interrupted while polishing copy. Please try clicking Polish again.'
+        : 'Koneksi ke server terputus saat menyempurnakan kalimat. Silakan coba klik tombol Sempurnakan lagi.'
     );
   }
 
   return readJsonResponse<PolishCopyResult>(
     resp,
-    'Gagal menyempurnakan kalimat saat ini karena layanan AI sedang sibuk. Silakan coba klik tombol Sempurnakan lagi.'
+    isEn
+      ? 'Failed to polish copy right now because the AI service is busy. Please try clicking Polish again.'
+      : 'Gagal menyempurnakan kalimat saat ini karena layanan AI sedang sibuk. Silakan coba klik tombol Sempurnakan lagi.',
+    language
   );
 }
 
@@ -162,6 +194,7 @@ export interface ReceiptVerificationOptions {
   expectedPlanLabel?: string;
   clientTimestampIso?: string;
   clientTzOffsetMinutes?: number;
+  language?: 'id' | 'en';
 }
 
 export interface ReceiptVerificationResult {
@@ -189,18 +222,31 @@ export async function verifyPaymentReceiptWithGemini(
   imageFile: File,
   options?: ReceiptVerificationOptions
 ): Promise<ReceiptVerificationResult> {
+  const language: 'id' | 'en' = options?.language === 'en' ? 'en' : 'id';
+  const isEn = language === 'en';
+
   if (!imageFile || imageFile.size < 12) {
-    throw new Error('Silakan pilih gambar bukti pembayaran terlebih dahulu.');
+    throw new Error(
+      isEn
+        ? 'Please select a payment receipt image first.'
+        : 'Silakan pilih gambar bukti pembayaran terlebih dahulu.'
+    );
   }
   if (imageFile.size > MAX_PROOF_IMAGE_BYTES) {
-    throw new Error('Ukuran gambar bukti pembayaran melebihi batas 5 MB.');
+    throw new Error(
+      isEn
+        ? 'Payment receipt image exceeds the 5 MB size limit.'
+        : 'Ukuran gambar bukti pembayaran melebihi batas 5 MB.'
+    );
   }
 
   const headBuf = await imageFile.slice(0, 16).arrayBuffer();
   const mimeType = detectImageMimeFromBytes(new Uint8Array(headBuf));
   if (!mimeType) {
     throw new Error(
-      'Format gambar tidak valid. Unggah gambar resi pembayaran berformat JPG, PNG, atau WebP.'
+      isEn
+        ? 'Invalid image format. Please upload a JPG, PNG, or WebP payment receipt image.'
+        : 'Format gambar tidak valid. Unggah gambar resi pembayaran berformat JPG, PNG, atau WebP.'
     );
   }
 
@@ -225,6 +271,7 @@ export async function verifyPaymentReceiptWithGemini(
         : new Date().getTimezoneOffset()
     )
   );
+  formData.append('language', language);
 
   let resp: Response;
   try {
@@ -234,13 +281,18 @@ export async function verifyPaymentReceiptWithGemini(
     });
   } catch {
     throw new Error(
-      'Koneksi ke server terputus saat memeriksa bukti pembayaran. Silakan ulangi upload beberapa saat lagi.'
+      isEn
+        ? 'Connection to the server was interrupted while verifying the payment receipt. Please retry uploading in a moment.'
+        : 'Koneksi ke server terputus saat memeriksa bukti pembayaran. Silakan ulangi upload beberapa saat lagi.'
     );
   }
 
   return readJsonResponse<ReceiptVerificationResult>(
     resp,
-    'Gagal memeriksa gambar bukti pembayaran saat ini. Silakan ulangi upload beberapa saat lagi.'
+    isEn
+      ? 'Failed to verify the payment receipt image right now. Please try uploading again in a moment.'
+      : 'Gagal memeriksa gambar bukti pembayaran saat ini. Silakan ulangi upload beberapa saat lagi.',
+    language
   );
 }
 
@@ -277,18 +329,25 @@ export async function sendRakitenChatMessage(
     resp,
     language === 'en'
       ? 'Radha is a bit busy right now. Please try sending your question again in a moment.'
-      : 'Asisten RakitenDW sedang sibuk. Silakan coba kirim ulang pertanyaan Anda.'
+      : 'Asisten RakitenDW sedang sibuk. Silakan coba kirim ulang pertanyaan Anda.',
+    language
   );
   return parsed.reply;
 }
 
 export async function inspectWebsiteInspirationWithGemini(
   url: string,
-  track: WebsiteTrack
+  track: WebsiteTrack,
+  language: 'id' | 'en' = 'id'
 ): Promise<SiteInspirationStyle> {
+  const isEn = language === 'en';
   const cleaned = clampString(url, 320);
   if (!cleaned) {
-    throw new Error('Masukkan alamat website inspirasi terlebih dahulu.');
+    throw new Error(
+      isEn
+        ? 'Please enter an inspiration website URL first.'
+        : 'Masukkan alamat website inspirasi terlebih dahulu.'
+    );
   }
 
   let resp: Response;
@@ -296,17 +355,22 @@ export async function inspectWebsiteInspirationWithGemini(
     resp = await fetch('/api/gemini/inspect-inspiration', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: cleaned, track }),
+      body: JSON.stringify({ url: cleaned, track, language }),
     });
   } catch {
     throw new Error(
-      'Koneksi ke server terputus saat menganalisis website inspirasi. Silakan coba lagi.'
+      isEn
+        ? 'Connection to the server was interrupted while analyzing the inspiration website. Please try again.'
+        : 'Koneksi ke server terputus saat menganalisis website inspirasi. Silakan coba lagi.'
     );
   }
 
   return readJsonResponse<SiteInspirationStyle>(
     resp,
-    'Gagal menganalisis gaya alamat website tersebut. Pastikan alamat website benar lalu coba lagi.'
+    isEn
+      ? 'Failed to analyze the style of that website URL. Make sure the address is valid and try again.'
+      : 'Gagal menganalisis gaya alamat website tersebut. Pastikan alamat website benar lalu coba lagi.',
+    language
   );
 }
 
@@ -351,12 +415,16 @@ export interface LinkedInImportResult {
 
 export async function importLinkedInProfileWithGemini(
   url: string,
-  profileText?: string
+  profileText?: string,
+  language: 'id' | 'en' = 'id'
 ): Promise<LinkedInImportResult> {
+  const isEn = language === 'en';
   const cleanedUrl = clampString(url, 320);
   if (!cleanedUrl) {
     throw new Error(
-      'Masukkan link profil LinkedIn terlebih dahulu (contoh: https://www.linkedin.com/in/nama-anda).'
+      isEn
+        ? 'Please enter a LinkedIn profile URL first (e.g. https://www.linkedin.com/in/your-name).'
+        : 'Masukkan link profil LinkedIn terlebih dahulu (contoh: https://www.linkedin.com/in/nama-anda).'
     );
   }
 
@@ -369,18 +437,24 @@ export async function importLinkedInProfileWithGemini(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         url: cleanedUrl,
+        language,
         ...(cleanedText ? { profileText: cleanedText } : {}),
       }),
     });
   } catch {
     throw new Error(
-      'Koneksi ke server terputus saat mengambil data LinkedIn. Periksa jaringan Anda lalu coba lagi.'
+      isEn
+        ? 'Connection to the server was interrupted while importing LinkedIn data. Please check your network and try again.'
+        : 'Koneksi ke server terputus saat mengambil data LinkedIn. Periksa jaringan Anda lalu coba lagi.'
     );
   }
 
   return readJsonResponse<LinkedInImportResult>(
     resp,
-    'Gagal mengambil data profil LinkedIn saat ini. Pastikan link profil benar atau tempel teks profil LinkedIn Anda lalu coba lagi.'
+    isEn
+      ? 'Failed to import LinkedIn profile data right now. Make sure the profile link is valid or paste your LinkedIn profile text and try again.'
+      : 'Gagal mengambil data profil LinkedIn saat ini. Pastikan link profil benar atau tempel teks profil LinkedIn Anda lalu coba lagi.',
+    language
   );
 }
 

@@ -48,9 +48,10 @@ const LivePreviewPane = lazy(() =>
 );
 
 function WorkspacePanelFallback() {
+  const { isEnglish } = useLanguage();
   return (
     <div className="py-12 flex items-center justify-center text-xs text-slate-500">
-      Memuat ruang kerja...
+      {isEnglish ? 'Loading workspace...' : 'Memuat ruang kerja...'}
     </div>
   );
 }
@@ -289,7 +290,9 @@ export default function App() {
     setActiveTrack(targetTrack);
     setActiveTab(openTab);
     setToastMessage(
-      `Data "${inspectedZip.detectedWebsiteName || TRACK_BY_ID[targetTrack].name}" (${inspectedZip.extractedSummary}) berhasil dimuat ke builder.`
+      isEnglish
+        ? `Data "${inspectedZip.detectedWebsiteName || TRACK_BY_ID[targetTrack].name}" (${inspectedZip.extractedSummary}) loaded into the builder.`
+        : `Data "${inspectedZip.detectedWebsiteName || TRACK_BY_ID[targetTrack].name}" (${inspectedZip.extractedSummary}) berhasil dimuat ke builder.`
     );
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
@@ -361,7 +364,11 @@ export default function App() {
       const found = CORPORATE_PRESETS.find((p) => p.id === presetId);
       if (found) {
         setCorporateSite(clonePreset(found.data));
-        setToastMessage(`Contoh "${found.label}" berhasil dimuat.`);
+        setToastMessage(
+          isEnglish
+            ? `Sample "${found.label}" loaded successfully.`
+            : `Contoh "${found.label}" berhasil dimuat.`
+        );
       }
       return;
     }
@@ -369,18 +376,33 @@ export default function App() {
       const found = PERSONAL_PRESETS.find((p) => p.id === presetId);
       if (found) {
         setPersonalSite(clonePreset(found.data));
-        setToastMessage(`Contoh "${found.label}" berhasil dimuat.`);
+        setToastMessage(
+          isEnglish
+            ? `Sample "${found.label}" loaded successfully.`
+            : `Contoh "${found.label}" berhasil dimuat.`
+        );
       }
       return;
     }
     const found = UMKM_PRESETS.find((p) => p.id === presetId);
     if (found) {
       setUmkmSite(clonePreset(found.data));
-      setToastMessage(`Contoh "${found.label}" berhasil dimuat.`);
+      setToastMessage(
+        isEnglish
+          ? `Sample "${found.label}" loaded successfully.`
+          : `Contoh "${found.label}" berhasil dimuat.`
+      );
     }
   }
 
   const trackMeta = TRACK_BY_ID[activeTrack];
+  const trackDisplayName = isEnglish
+    ? activeTrack === 'umkm'
+      ? 'SME'
+      : activeTrack === 'corporate'
+        ? 'Corporate'
+        : 'Personal Branding'
+    : trackMeta.name;
   const isRevisionMode = Boolean(initialRevisionZip) || initialCheckoutView === 'revision';
   const workspaceTabs: { id: ActiveWorkspaceTab; num: string; label: string }[] = [
     {
@@ -396,7 +418,7 @@ export default function App() {
     {
       id: 'statements',
       num: '02',
-      label: isEnglish ? `${trackMeta.name} Form` : `Kuesioner ${trackMeta.name}`,
+      label: isEnglish ? `${trackDisplayName} Form` : `Kuesioner ${trackDisplayName}`,
     },
     { id: 'whatsapp', num: '03', label: 'WhatsApp' },
     {
@@ -423,7 +445,9 @@ export default function App() {
         {/* Left Independent Track Studio Editor */}
         <section
           ref={editorSectionRef}
-          aria-label={isEnglish ? `${trackMeta.name} Workspace` : `Ruang kerja ${trackMeta.name}`}
+          aria-label={
+            isEnglish ? `${trackDisplayName} Workspace` : `Ruang kerja ${trackDisplayName}`
+          }
           className="lg:col-span-5 xl:col-span-5 px-4 sm:px-6 lg:px-8 py-5 lg:py-6 lg:h-[calc(100vh-6.15rem)] lg:overflow-y-auto bg-white"
         >
           {/* Context Bar (Track Switcher Buttons Removed) */}
@@ -443,7 +467,7 @@ export default function App() {
               </span>
               <span className="text-slate-300" aria-hidden="true">/</span>
               <span className="font-bold text-[#0B1220] truncate" style={{ fontFamily: 'var(--font-display)' }}>
-                {isEnglish ? `${trackMeta.name} Studio` : `Ruang Kerja ${trackMeta.name}`}
+                {isEnglish ? `${trackDisplayName} Studio` : `Ruang Kerja ${trackDisplayName}`}
               </span>
             </div>
           </div>
@@ -505,7 +529,7 @@ export default function App() {
           <div className="mb-6">
             <div
               role="tablist"
-              aria-label="Tahapan penyusunan website"
+              aria-label={isEnglish ? 'Website creation steps' : 'Tahapan penyusunan website'}
               className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 p-1.5 rounded-xl bg-[#F1F5F9] border border-slate-200/80 overflow-x-auto"
             >
               {workspaceTabs.map((item) => {
@@ -552,7 +576,9 @@ export default function App() {
                 onApplyExtractedSite={(nextSite) => {
                   setCurrentSite(nextSite);
                   setToastMessage(
-                    `Data "${getSiteTitle(nextSite)}" berhasil diekstrak ke jalur ${trackMeta.name}.`
+                    isEnglish
+                      ? `Data "${getSiteTitle(nextSite)}" extracted into the ${trackDisplayName} track.`
+                      : `Data "${getSiteTitle(nextSite)}" berhasil diekstrak ke jalur ${trackDisplayName}.`
                   );
                 }}
                 onGoToStatements={() => setActiveTab('statements')}
@@ -620,7 +646,11 @@ export default function App() {
 
         {/* Right Live Preview Studio Stage */}
         <section
-          aria-label={`Contoh Hasil website ${trackMeta.name}`}
+          aria-label={
+            isEnglish
+              ? `${trackDisplayName} Website Live Preview`
+              : `Contoh Hasil website ${trackDisplayName}`
+          }
           className="lg:col-span-7 xl:col-span-7 lg:sticky lg:top-[62px] lg:h-[calc(100vh-6.15rem)]"
         >
           <Suspense fallback={<WorkspacePanelFallback />}>
@@ -645,7 +675,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setToastMessage(null)}
-            aria-label="Tutup notifikasi"
+            aria-label={isEnglish ? 'Dismiss notification' : 'Tutup notifikasi'}
             className="text-slate-400 hover:text-white shrink-0 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />

@@ -98,7 +98,7 @@ export function LandingSelector({
   onSelectTrack,
   onStartRevision,
 }: LandingSelectorProps) {
-  const { isEnglish } = useLanguage();
+  const { lang, isEnglish } = useLanguage();
   const [selectedChoice, setSelectedChoice] = useState<SelectorChoice>('umkm');
   const [isInspectingZip, setIsInspectingZip] = useState(false);
   const [zipError, setZipError] = useState<string | null>(null);
@@ -120,21 +120,23 @@ export function LandingSelector({
   }, [selectedChoice]);
 
   const landingPreviewSrcDoc = useMemo(
-    () => buildLandingOnlyPreviewSrcDoc(liveSampleSite),
-    [liveSampleSite]
+    () => buildLandingOnlyPreviewSrcDoc(liveSampleSite, lang),
+    [liveSampleSite, lang]
   );
 
   async function processRevisionZipFile(file: File) {
     setZipError(null);
     setIsInspectingZip(true);
     try {
-      const inspected = await inspectRevisionZipFile(file);
+      const inspected = await inspectRevisionZipFile(file, lang);
       onStartRevision(inspected);
     } catch (err) {
       setZipError(
         err instanceof Error
           ? err.message
-          : 'Gagal membaca file ZIP. Pastikan Anda mengunggah file .zip asli dari RakitenDW.'
+          : isEnglish
+            ? 'Failed to read ZIP file. Please ensure you upload the original .zip file from RakitenDW.'
+            : 'Gagal membaca file ZIP. Pastikan Anda mengunggah file .zip asli dari RakitenDW.'
       );
     } finally {
       setIsInspectingZip(false);
@@ -166,7 +168,11 @@ export function LandingSelector({
         accept=".zip,application/zip,application/x-zip-compressed"
         onChange={handleRevisionInputChange}
         className="hidden"
-        aria-label="Unggah file ZIP hasil dari RakitenDW untuk revisi"
+        aria-label={
+          isEnglish
+            ? 'Upload your RakitenDW ZIP file for revision'
+            : 'Unggah file ZIP hasil dari RakitenDW untuk revisi'
+        }
       />
 
       {/* Frozen Top Header: Frameless Blended Logo + RakitenDW & WhatsApp Consultation CTA */}
@@ -174,7 +180,7 @@ export function LandingSelector({
 
       {/* Standalone Iconic Obsidian Cara Kerja Architectural Ribbon Directly Below Header */}
       <section
-        aria-label="Cara kerja RakitenDW"
+        aria-label={isEnglish ? 'How RakitenDW works' : 'Cara kerja RakitenDW'}
         className="shrink-0 bg-[#0B1220] text-white border-b border-white/10"
       >
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-2 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-8">
@@ -248,7 +254,9 @@ export function LandingSelector({
 
           <div
             role="radiogroup"
-            aria-label="Kamu mau buat web untuk apa?"
+            aria-label={
+              isEnglish ? 'What kind of website do you need?' : 'Kamu mau buat web untuk apa?'
+            }
             className="flex flex-col gap-2.5 min-h-0"
           >
             {TRACK_LIST.map((track) => {
@@ -529,8 +537,12 @@ export function LandingSelector({
         <section
           aria-label={
             isRevisionSelected
-              ? 'Unggah File ZIP Revisi Website'
-              : `Contoh Landing Page ${activeMeta?.name ?? 'UMKM'}`
+              ? isEnglish
+                ? 'Upload Website Revision ZIP File'
+                : 'Unggah File ZIP Revisi Website'
+              : isEnglish
+                ? `${activeMeta ? TRACK_COPY_EN[activeMeta.id].name : 'SME'} Landing Page Preview`
+                : `Contoh Landing Page ${activeMeta?.name ?? 'UMKM'}`
           }
           className="lg:col-span-7 flex flex-col min-h-[440px] lg:min-h-0"
         >
@@ -713,28 +725,34 @@ export function LandingSelector({
                       <div className="space-y-0.5">
                         <p className="font-mono font-bold text-[#1B5DA8]">...-umkm.zip</p>
                         <p className="font-semibold text-slate-900 tabular-nums">
-                          Rp 30.000 / perubahan
+                          {isEnglish ? 'Rp 30,000 / change' : 'Rp 30.000 / perubahan'}
                         </p>
                         <p className="text-slate-600">
-                          Otomatis masuk ke Pembayaran Revisi jalur UMKM.
+                          {isEnglish
+                            ? 'Automatically routes to SME Revision Checkout.'
+                            : 'Otomatis masuk ke Pembayaran Revisi jalur UMKM.'}
                         </p>
                       </div>
                       <div className="space-y-0.5">
                         <p className="font-mono font-bold text-[#1B5DA8]">...-corporate.zip</p>
                         <p className="font-semibold text-slate-900 tabular-nums">
-                          Rp 100.000 / perubahan
+                          {isEnglish ? 'Rp 100,000 / change' : 'Rp 100.000 / perubahan'}
                         </p>
                         <p className="text-slate-600">
-                          Otomatis masuk ke Pembayaran Revisi jalur Corporate.
+                          {isEnglish
+                            ? 'Automatically routes to Corporate Revision Checkout.'
+                            : 'Otomatis masuk ke Pembayaran Revisi jalur Corporate.'}
                         </p>
                       </div>
                       <div className="space-y-0.5">
                         <p className="font-mono font-bold text-[#1B5DA8]">...-personal.zip</p>
                         <p className="font-semibold text-slate-900 tabular-nums">
-                          Rp 50.000 / perubahan
+                          {isEnglish ? 'Rp 50,000 / change' : 'Rp 50.000 / perubahan'}
                         </p>
                         <p className="text-slate-600">
-                          Otomatis masuk ke Pembayaran Revisi jalur Personal Branding.
+                          {isEnglish
+                            ? 'Automatically routes to Personal Branding Revision Checkout.'
+                            : 'Otomatis masuk ke Pembayaran Revisi jalur Personal Branding.'}
                         </p>
                       </div>
                     </div>
@@ -749,7 +767,11 @@ export function LandingSelector({
                     className="flex-1 min-h-0 bg-white rounded-xl overflow-hidden ring-1 ring-white/15 shadow-lg"
                   >
                     <iframe
-                      title={`Contoh Landing Page ${activeMeta?.name ?? 'UMKM'}`}
+                      title={
+                        isEnglish
+                          ? `${activeMeta ? TRACK_COPY_EN[activeMeta.id].name : 'SME'} Landing Page Preview`
+                          : `Contoh Landing Page ${activeMeta?.name ?? 'UMKM'}`
+                      }
                       srcDoc={landingPreviewSrcDoc}
                       sandbox=""
                       className="w-full h-full border-0 bg-white block"

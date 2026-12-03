@@ -1,6 +1,7 @@
 import { useId, type ChangeEvent } from 'react';
 import { ImagePlus, RotateCcw, Upload } from 'lucide-react';
 import { THEMES } from '../data/presets';
+import { useLanguage } from '../context/LanguageContext';
 import type { ThemeId } from '../types/site';
 
 interface BackgroundUploadCardProps {
@@ -15,20 +16,27 @@ interface BackgroundUploadCardProps {
 export function BackgroundUploadCard({
   backgroundImage,
   selectedTheme,
-  title = 'Foto Background Website',
-  description = 'Unggah file foto dari perangkat Anda untuk latar belakang seluruh halaman website.',
+  title,
+  description,
   onUpload,
   onClear,
 }: BackgroundUploadCardProps) {
+  const { isEnglish } = useLanguage();
   const inputId = useId();
   const activeThemeMeta = THEMES.find((t) => t.id === selectedTheme) ?? THEMES[0];
+  const resolvedTitle = title ?? (isEnglish ? 'Website Background Photo' : 'Foto Background Website');
+  const resolvedDescription =
+    description ??
+    (isEnglish
+      ? 'Upload a photo from your device to use as the background across all website pages.'
+      : 'Unggah file foto dari perangkat Anda untuk latar belakang seluruh halaman website.');
 
   return (
     <div className="p-4 rounded-xl bg-white border border-slate-200 flex flex-col justify-between gap-3">
       <div className="space-y-3">
         <div>
-          <p className="text-sm font-semibold text-slate-900">{title}</p>
-          <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">{description}</p>
+          <p className="text-sm font-semibold text-slate-900">{resolvedTitle}</p>
+          <p className="mt-0.5 text-xs text-slate-500 leading-relaxed">{resolvedDescription}</p>
         </div>
 
         <input
@@ -43,7 +51,7 @@ export function BackgroundUploadCard({
           <div className="relative aspect-16/9 rounded-lg overflow-hidden border border-slate-200 bg-slate-100">
             <img
               src={backgroundImage}
-              alt="Pratinjau foto background website"
+              alt={isEnglish ? 'Website background photo preview' : 'Pratinjau foto background website'}
               referrerPolicy="no-referrer"
               className="w-full h-full object-cover"
             />
@@ -62,7 +70,9 @@ export function BackgroundUploadCard({
                 activeThemeMeta.tone === 'dark' ? 'text-white' : 'text-slate-900'
               }`}
             >
-              Background kustom aktif (ikut dikemas di ZIP)
+              {isEnglish
+                ? 'Custom background active (included in ZIP)'
+                : 'Background kustom aktif (ikut dikemas di ZIP)'}
             </span>
           </div>
         ) : (
@@ -72,10 +82,10 @@ export function BackgroundUploadCard({
           >
             <ImagePlus className="w-5 h-5 text-teal-700" aria-hidden="true" />
             <span className="text-xs font-medium text-slate-700">
-              Klik untuk unggah foto background
+              {isEnglish ? 'Click to upload background photo' : 'Klik untuk unggah foto background'}
             </span>
             <span className="text-[11px] text-slate-500">
-              Standar: {activeThemeMeta.name} · JPG, PNG, WebP
+              {isEnglish ? 'Default' : 'Standar'}: {activeThemeMeta.name} · JPG, PNG, WebP
             </span>
           </label>
         )}
@@ -87,7 +97,15 @@ export function BackgroundUploadCard({
           className="flex-1 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg transition-colors cursor-pointer whitespace-nowrap"
         >
           <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-          <span>{backgroundImage ? 'Ganti Foto Background' : 'Unggah Foto Background'}</span>
+          <span>
+            {backgroundImage
+              ? isEnglish
+                ? 'Replace Background Photo'
+                : 'Ganti Foto Background'
+              : isEnglish
+                ? 'Upload Background Photo'
+                : 'Unggah Foto Background'}
+          </span>
         </label>
         {backgroundImage && (
           <button
@@ -96,7 +114,7 @@ export function BackgroundUploadCard({
             className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-slate-600 border border-slate-200 rounded-lg hover:text-red-700 hover:border-red-200 transition-colors cursor-pointer whitespace-nowrap"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Standar</span>
+            <span>{isEnglish ? 'Default' : 'Standar'}</span>
           </button>
         )}
       </div>
