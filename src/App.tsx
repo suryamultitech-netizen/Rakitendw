@@ -57,9 +57,9 @@ function WorkspacePanelFallback() {
 }
 
 const LEGACY_STORAGE_KEYS: readonly string[] = [
-  'rakitendw_draft_umkm_v2',
-  'rakitendw_draft_corporate_v2',
-  'rakitendw_draft_personal_v2',
+  'rakitno_draft_umkm_v2',
+  'rakitno_draft_corporate_v2',
+  'rakitno_draft_personal_v2',
 ];
 
 function clearStoredDrafts() {
