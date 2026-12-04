@@ -21,13 +21,13 @@ import { useLanguage, type AppLanguage } from '../context/LanguageContext';
 const ADMIN_WA_CONSULT_URL_ID =
   'https://wa.me/6281230447408?text=' +
   encodeURIComponent(
-    'Halo Admin RakitenDW, saya mau konsultasi santai nih soal bikin website di RakitenDW.web.id.'
+    'Halo Admin RakitenDW, saya mau konsultasi santai nih soal bikin website di Rakitno.web.id.'
   );
 
 const ADMIN_WA_CONSULT_URL_EN =
   'https://wa.me/6281230447408?text=' +
   encodeURIComponent(
-    'Hi RakitenDW Admin, I would love to chat about building a website on RakitenDW.web.id.'
+    'Hi RakitenDW Admin, I would love to chat about building a website on Rakitno.web.id.'
   );
 
 const QUICK_PROMPTS_BY_LANG: Record<AppLanguage, readonly string[]> = {
@@ -49,7 +49,7 @@ const INITIAL_ASSISTANT_MESSAGE_BY_LANG: Record<AppLanguage, ClientChatMessage> 
   id: {
     role: 'model',
     text: [
-      'Halo Kak! Kenalin, **Radha** asisten pendamping **RakitenDW.web.id**. Santai aja ya, Radha siap nemenin Kakak bikin website dari awal sampai beres.',
+      'Halo Kak! Kenalin, **Radha** asisten pendamping **Rakitno.web.id**. Santai aja ya, Radha siap nemenin Kakak bikin website dari awal sampai beres.',
       '',
       '**Kakak bisa tanya ke Radha soal:**',
       '- Pilihan jalur **UMKM**, **Corporate**, atau **Personal Branding** (termasuk impor **LinkedIn**)',
@@ -62,7 +62,7 @@ const INITIAL_ASSISTANT_MESSAGE_BY_LANG: Record<AppLanguage, ClientChatMessage> 
   en: {
     role: 'model',
     text: [
-      'Hi there! Meet **Radha**, your friendly guide at **RakitenDW.web.id**. Relax and take it easy — Radha is here to help you build your website from start to launch.',
+      'Hi there! Meet **Radha**, your friendly guide at **Rakitno.web.id**. Relax and take it easy — Radha is here to help you build your website from start to launch.',
       '',
       '**Feel free to ask Radha about:**',
       '- Choosing **SME/Store**, **Corporate**, or **Personal Branding** (including **LinkedIn** import)',
@@ -154,8 +154,8 @@ export function RakitenChatbotModal({
         ? 'Radha is reading your question...'
         : 'Radha lagi nyimak pertanyaan Kakak nih...'
       : isEnglish
-        ? 'Chat casually with Radha · RakitenDW.web.id'
-        : 'Ngobrol santai bareng Radha · RakitenDW.web.id';
+        ? 'Chat casually with Radha · Rakitno.web.id'
+        : 'Ngobrol santai bareng Radha · Rakitno.web.id';
 
   async function submitQuestion(rawText: string) {
     const cleaned = rawText.trim();

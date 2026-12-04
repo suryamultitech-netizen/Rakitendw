@@ -1648,7 +1648,7 @@ export function ZipInspectorPanel({
 
     const adminNotificationLines = isEnglish
       ? [
-          `[PAYMENT COMPLETED NOTIFICATION — RakitenDW.web.id]`,
+          `[PAYMENT COMPLETED NOTIFICATION — Rakitno.web.id]`,
           ``,
           `Hello RakitenDW Admin, I have completed ${
             checkoutView === 'revision'
@@ -1681,7 +1681,7 @@ export function ZipInspectorPanel({
           `Please process this, Admin. This notification was sent from my registered WhatsApp number. Thank you.`,
         ]
       : [
-          `[NOTIFIKASI PEMBAYARAN SELESAI — RakitenDW.web.id]`,
+          `[NOTIFIKASI PEMBAYARAN SELESAI — Rakitno.web.id]`,
           ``,
           `Halo Admin RakitenDW, saya telah menyelesaikan ${
             checkoutView === 'revision'

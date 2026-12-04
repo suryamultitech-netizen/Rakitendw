@@ -114,7 +114,7 @@ export function PaymentThankYouScreen({
         <div className="flex flex-col items-center text-center">
           <img
             src={brandLogoTransparent}
-            alt="Logo RakitenDW.web.id"
+            alt="Logo Rakitno.web.id"
             referrerPolicy="no-referrer"
             className="h-24 sm:h-32 md:h-36 w-auto object-contain select-none pointer-events-none drop-shadow-[0_12px_22px_rgba(11,26,51,0.18)]"
           />
@@ -123,7 +123,7 @@ export function PaymentThankYouScreen({
             className="mt-4 text-3xl sm:text-5xl font-extrabold tracking-tight text-[#0B1B34]"
             style={{ fontFamily: 'var(--font-display)' }}
           >
-            Rakiten<span className="brand-text-gradient">DW.web.id</span>
+            Rakitno<span className="brand-text-gradient">.web.id</span>
           </p>
 
           <div className="mt-6 flex items-center justify-center gap-3.5">
@@ -145,7 +145,7 @@ export function PaymentThankYouScreen({
             style={{ fontFamily: 'var(--font-display)' }}
           >
             {isEnglish ? 'Thank you for trusting ' : 'Terima kasih telah mempercayai '}
-            <span className="brand-text-gradient">RakitenDW.web.id</span>
+            <span className="brand-text-gradient">Rakitno.web.id</span>
           </h1>
 
           <p className="mt-3.5 text-sm sm:text-base text-slate-700 leading-relaxed max-w-xl">

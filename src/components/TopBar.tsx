@@ -25,7 +25,7 @@ export function TopBar({
       {/* Frameless transparent logo seamlessly integrated with subtle thin shadow */}
       <img
         src={brandLogoTransparent}
-        alt="Logo RakitenDW.web.id"
+        alt="Logo Rakitno.web.id"
         referrerPolicy="no-referrer"
         className="h-9 sm:h-11 w-auto object-contain shrink-0 select-none pointer-events-none drop-shadow-[0_3px_6px_rgba(11,18,32,0.16)]"
       />
@@ -34,7 +34,7 @@ export function TopBar({
           className="block text-lg sm:text-[1.28rem] font-extrabold tracking-tight text-[#0B1220] whitespace-nowrap"
           style={{ fontFamily: 'var(--font-display)' }}
         >
-          Rakiten<span className="brand-text-gradient">DW.web.id</span>
+          Rakitno<span className="brand-text-gradient">.web.id</span>
         </span>
         <span className="block text-[11px] sm:text-xs font-medium text-slate-600 mt-0.5 truncate">
           {isEnglish ? 'Effortless no-code website builder' : 'Cara cepat rebahan buat website'}

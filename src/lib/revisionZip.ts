@@ -2009,7 +2009,7 @@ export async function buildRevisionSubmissionZip(
   const isEn = options.lang === 'en';
   const notesContent = isEn
     ? [
-        '=== WEBSITE REVISION REQUEST — RakitenDW.web.id ===',
+        '=== WEBSITE REVISION REQUEST — Rakitno.web.id ===',
         `Submitted At      : ${new Date().toLocaleString('en-US')}`,
         `Customer Name     : ${options.customerName || '-'}`,
         `WhatsApp Number   : +${options.waDigits || '-'}`,
@@ -2043,7 +2043,7 @@ export async function buildRevisionSubmissionZip(
         '',
       ].join('\n')
     : [
-        '=== PERMINTAAN REVISI WEBSITE — RakitenDW.web.id ===',
+        '=== PERMINTAAN REVISI WEBSITE — Rakitno.web.id ===',
         `Waktu Pengajuan   : ${new Date().toLocaleString('id-ID')}`,
         `Nama Pemesan      : ${options.customerName || '-'}`,
         `No. WhatsApp      : +${options.waDigits || '-'}`,

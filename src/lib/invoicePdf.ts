@@ -109,11 +109,11 @@ export async function generateInvoicePdfBlob(
 
   // Embed special revision code in uncompressed PDF properties so ZIP scanner reads it reliably
   doc.setProperties({
-    title: `Invoice ${data.invoiceNumber} - RakitenDW.web.id`,
+    title: `Invoice ${data.invoiceNumber} - Rakitno.web.id`,
     subject: data.professionalRevisionCode
       ? `Kode Khusus Revisi ${data.professionalRevisionPlanLabel || 'RakitenDW'}: ${data.professionalRevisionCode}`
-      : `Invoice Resmi RakitenDW.web.id (${data.siteTitle})`,
-    author: 'RakitenDW.web.id',
+      : `Invoice Resmi Rakitno.web.id (${data.siteTitle})`,
+    author: 'Rakitno.web.id',
     keywords: data.professionalRevisionCode
       ? `RakitenDW ${data.professionalRevisionPlanLabel || ''} ${data.professionalRevisionCode} revisi`
       : 'RakitenDW Invoice',
@@ -146,7 +146,7 @@ export async function generateInvoicePdfBlob(
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
   doc.setTextColor(11, 27, 52);
-  doc.text('RakitenDW.web.id', headerLeftX, 21.5);
+  doc.text('Rakitno.web.id', headerLeftX, 21.5);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -158,7 +158,7 @@ export async function generateInvoicePdfBlob(
     headerLeftX,
     26.8
   );
-  doc.text('WhatsApp: +62 812-3044-7408  |  RakitenDW.web.id', headerLeftX, 31.2);
+  doc.text('WhatsApp: +62 812-3044-7408  |  Rakitno.web.id', headerLeftX, 31.2);
 
   // Header Invoice Title & Paid Stamp (Right)
   doc.setFont('helvetica', 'bold');
@@ -456,8 +456,8 @@ export async function generateInvoicePdfBlob(
   doc.setTextColor(11, 27, 52);
   doc.text(
     isEn
-      ? 'Thank you for trusting RakitenDW.web.id'
-      : 'Terima kasih telah mempercayai RakitenDW.web.id',
+      ? 'Thank you for trusting Rakitno.web.id'
+      : 'Terima kasih telah mempercayai Rakitno.web.id',
     marginX + 5,
     gratitudeY + 7
   );
@@ -478,8 +478,8 @@ export async function generateInvoicePdfBlob(
   doc.setTextColor(100, 116, 139);
   doc.text(
     isEn
-      ? `RakitenDW.web.id · Official Invoice ${data.invoiceNumber} · Generated electronically`
-      : `RakitenDW.web.id · Invoice Resmi ${data.invoiceNumber} · Dicetak/diunduh secara elektronik`,
+      ? `Rakitno.web.id · Official Invoice ${data.invoiceNumber} · Generated electronically`
+      : `Rakitno.web.id · Invoice Resmi ${data.invoiceNumber} · Dicetak/diunduh secara elektronik`,
     pageWidth / 2,
     pageHeight - 12,
     { align: 'center' }
@@ -570,7 +570,7 @@ export function printInvoiceDocument(data: InvoiceData): void {
 <html lang="${lang}">
 <head>
   <meta charset="UTF-8" />
-  <title>Invoice ${escapeHtml(data.invoiceNumber)} - RakitenDW.web.id</title>
+  <title>Invoice ${escapeHtml(data.invoiceNumber)} - Rakitno.web.id</title>
   <style>
     @page { size: A4; margin: 14mm; }
     * { box-sizing: border-box; }
@@ -798,16 +798,16 @@ export function printInvoiceDocument(data: InvoiceData): void {
   <div class="accent-bar"></div>
   <div class="header">
     <div class="brand">
-      <img src="${escapeHtml(brandLogoTransparent)}" alt="Logo RakitenDW.web.id" />
+      <img src="${escapeHtml(brandLogoTransparent)}" alt="Logo Rakitno.web.id" />
       <div>
-        <div class="brand-title">Rakiten<span>DW.web.id</span></div>
+        <div class="brand-title">Rakitno<span>.web.id</span></div>
         <div class="brand-sub">
           ${
             isEn
               ? 'Professional Website Creation, Hosting &amp; Domain Services'
               : 'Layanan Pembuatan Website, Hosting &amp; Domain Profesional'
           }<br />
-          WhatsApp: +62 812-3044-7408 · RakitenDW.web.id
+          WhatsApp: +62 812-3044-7408 · Rakitno.web.id
         </div>
       </div>
     </div>
@@ -888,8 +888,8 @@ export function printInvoiceDocument(data: InvoiceData): void {
   <div class="thanks-box">
     <div class="thanks-title">${
       isEn
-        ? 'Thank you for trusting RakitenDW.web.id'
-        : 'Terima kasih telah mempercayai RakitenDW.web.id'
+        ? 'Thank you for trusting Rakitno.web.id'
+        : 'Terima kasih telah mempercayai Rakitno.web.id'
     }</div>
     <div class="thanks-body">
       ${
@@ -903,8 +903,8 @@ export function printInvoiceDocument(data: InvoiceData): void {
   <div class="footer">
     ${
       isEn
-        ? `RakitenDW.web.id · Official Invoice ${escapeHtml(data.invoiceNumber)} · Valid Electronic Document`
-        : `RakitenDW.web.id · Invoice Resmi ${escapeHtml(data.invoiceNumber)} · Dokumen Elektronik Sah`
+        ? `Rakitno.web.id · Official Invoice ${escapeHtml(data.invoiceNumber)} · Valid Electronic Document`
+        : `Rakitno.web.id · Invoice Resmi ${escapeHtml(data.invoiceNumber)} · Dokumen Elektronik Sah`
     }
   </div>
 </body>

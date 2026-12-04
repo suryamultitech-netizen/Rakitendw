@@ -39,12 +39,12 @@ export function IntroPosterScreen({ onEnter }: IntroPosterScreenProps) {
         <div className="inline-flex items-center gap-3 shrink-0">
           <img
             src={brandLogoTransparent}
-            alt="Logo RakitenDW.web.id"
+            alt="Logo Rakitno.web.id"
             referrerPolicy="no-referrer"
             className="h-9 sm:h-10 w-auto object-contain select-none pointer-events-none drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]"
           />
           <span className="font-[family-name:var(--font-display)] text-lg sm:text-xl font-bold tracking-tight text-white whitespace-nowrap">
-            RakitenDW<span className="text-[#C6F432]">.web.id</span>
+            Rakitno<span className="text-[#C6F432]">.web.id</span>
           </span>
         </div>
 
