@@ -659,7 +659,7 @@ body::before {
 `
     : '';
 
-  return `/* Dihasilkan oleh RakitenDW — Ringan, Elegan, Responsif & Terkoneksi WhatsApp */
+  return `/* Dihasilkan oleh Rakitno — Ringan, Elegan, Responsif & Terkoneksi WhatsApp */
 :root {
   --bg: ${t.bg};
   --surface: ${t.surface};
@@ -2265,7 +2265,7 @@ function generateUmkmScriptJs(
     })),
   };
 
-  return `/* RakitenDW Jalur UMKM — Katalog Interaktif, Pembayaran & Order WhatsApp */
+  return `/* Rakitno Jalur UMKM — Katalog Interaktif, Pembayaran & Order WhatsApp */
 (function () {
   const SITE = ${safeJsonForScript(payload)};
   const cart = new Map();
@@ -2336,7 +2336,7 @@ function generateUmkmScriptJs(
     }
     const url = 'https://wa.me/' + SITE.phone + '?text=' + encodeURIComponent(message);
     if (SITE.previewMode && window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'rakitendw-wa-exec', phone: SITE.phone, message: message, url: url }, '*');
+      window.parent.postMessage({ type: 'rakitno-wa-exec', phone: SITE.phone, message: message, url: url }, '*');
       showToast('Simulasi pesan WhatsApp ditampilkan di Contoh Hasil');
       return;
     }
@@ -2774,7 +2774,7 @@ function generateUmkmScriptJs(
       } catch (e) {}
     }
     if (SITE.previewMode && !opts.silent && window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'rakitendw-page-changed', page: targetPage }, '*');
+      window.parent.postMessage({ type: 'rakitno-page-changed', page: targetPage }, '*');
     }
   }
 
@@ -2875,15 +2875,15 @@ function generateUmkmScriptJs(
       if (scrollRaf) return;
       scrollRaf = requestAnimationFrame(() => {
         scrollRaf = 0;
-        window.parent.postMessage({ type: 'rakitendw-scroll', y: window.scrollY }, '*');
+        window.parent.postMessage({ type: 'rakitno-scroll', y: window.scrollY }, '*');
       });
     }, { passive: true });
 
     window.addEventListener('message', (ev) => {
       const msg = ev.data || {};
-      if (msg.type === 'rakitendw-scroll-to' && typeof msg.y === 'number') {
+      if (msg.type === 'rakitno-scroll-to' && typeof msg.y === 'number') {
         window.scrollTo(0, msg.y);
-      } else if (msg.type === 'rakitendw-focus-section' && typeof msg.sectionId === 'string') {
+      } else if (msg.type === 'rakitno-focus-section' && typeof msg.sectionId === 'string') {
         if (msg.sectionId === 'cart') {
           openDrawer();
           return;
@@ -3241,7 +3241,7 @@ function generateCorporateScriptJs(site: CorporateSiteData, previewMode = false)
     previewMode,
   };
 
-  return `/* RakitenDW Jalur Corporate — Formulir Penawaran & Konsultasi WhatsApp Bisnis */
+  return `/* Rakitno Jalur Corporate — Formulir Penawaran & Konsultasi WhatsApp Bisnis */
 (function () {
   const CORP = ${safeJsonForScript(payload)};
   const form = document.getElementById('corp-inquiry-form');
@@ -3262,7 +3262,7 @@ function generateCorporateScriptJs(site: CorporateSiteData, previewMode = false)
     }
     const url = 'https://wa.me/' + CORP.phone + '?text=' + encodeURIComponent(message);
     if (CORP.previewMode && window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'rakitendw-wa-exec', phone: CORP.phone, message: message, url: url }, '*');
+      window.parent.postMessage({ type: 'rakitno-wa-exec', phone: CORP.phone, message: message, url: url }, '*');
       showToast('Simulasi pesan WhatsApp ditampilkan di Contoh Hasil');
       return;
     }
@@ -3332,7 +3332,7 @@ function generateCorporateScriptJs(site: CorporateSiteData, previewMode = false)
       } catch (e) {}
     }
     if (CORP.previewMode && !opts.silent && window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'rakitendw-page-changed', page: targetPage }, '*');
+      window.parent.postMessage({ type: 'rakitno-page-changed', page: targetPage }, '*');
     }
   }
 
@@ -3359,15 +3359,15 @@ function generateCorporateScriptJs(site: CorporateSiteData, previewMode = false)
       if (scrollRaf) return;
       scrollRaf = requestAnimationFrame(() => {
         scrollRaf = 0;
-        window.parent.postMessage({ type: 'rakitendw-scroll', y: window.scrollY }, '*');
+        window.parent.postMessage({ type: 'rakitno-scroll', y: window.scrollY }, '*');
       });
     }, { passive: true });
 
     window.addEventListener('message', (ev) => {
       const msg = ev.data || {};
-      if (msg.type === 'rakitendw-scroll-to' && typeof msg.y === 'number') {
+      if (msg.type === 'rakitno-scroll-to' && typeof msg.y === 'number') {
         window.scrollTo(0, msg.y);
-      } else if (msg.type === 'rakitendw-focus-section' && typeof msg.sectionId === 'string') {
+      } else if (msg.type === 'rakitno-focus-section' && typeof msg.sectionId === 'string') {
         const pageMap = {
           beranda: 'beranda',
           layanan: 'layanan',
@@ -3704,7 +3704,7 @@ function generatePersonalScriptJs(
     })),
   };
 
-  return `/* RakitenDW Jalur Personal Branding — Filter Karya & Kolaborasi WhatsApp */
+  return `/* Rakitno Jalur Personal Branding — Filter Karya & Kolaborasi WhatsApp */
 (function () {
   const PROFILE = ${safeJsonForScript(payload)};
   let activeCategory = 'Semua';
@@ -3729,7 +3729,7 @@ function generatePersonalScriptJs(
     }
     const url = 'https://wa.me/' + PROFILE.phone + '?text=' + encodeURIComponent(message);
     if (PROFILE.previewMode && window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'rakitendw-wa-exec', phone: PROFILE.phone, message: message, url: url }, '*');
+      window.parent.postMessage({ type: 'rakitno-wa-exec', phone: PROFILE.phone, message: message, url: url }, '*');
       showToast('Simulasi pesan WhatsApp ditampilkan di Contoh Hasil');
       return;
     }
@@ -3894,7 +3894,7 @@ function generatePersonalScriptJs(
       } catch (e) {}
     }
     if (PROFILE.previewMode && !opts.silent && window.parent && window.parent !== window) {
-      window.parent.postMessage({ type: 'rakitendw-page-changed', page: targetPage }, '*');
+      window.parent.postMessage({ type: 'rakitno-page-changed', page: targetPage }, '*');
     }
   }
 
@@ -3921,15 +3921,15 @@ function generatePersonalScriptJs(
       if (scrollRaf) return;
       scrollRaf = requestAnimationFrame(() => {
         scrollRaf = 0;
-        window.parent.postMessage({ type: 'rakitendw-scroll', y: window.scrollY }, '*');
+        window.parent.postMessage({ type: 'rakitno-scroll', y: window.scrollY }, '*');
       });
     }, { passive: true });
 
     window.addEventListener('message', (ev) => {
       const msg = ev.data || {};
-      if (msg.type === 'rakitendw-scroll-to' && typeof msg.y === 'number') {
+      if (msg.type === 'rakitno-scroll-to' && typeof msg.y === 'number') {
         window.scrollTo(0, msg.y);
-      } else if (msg.type === 'rakitendw-focus-section' && typeof msg.sectionId === 'string') {
+      } else if (msg.type === 'rakitno-focus-section' && typeof msg.sectionId === 'string') {
         const pageMap = {
           beranda: 'beranda',
           keahlian: 'beranda',
@@ -4224,7 +4224,7 @@ function generateReadmeTxt(site: AnySiteData, assetNames: string[]): string {
       : '  (Tidak ada berkas gambar terpisah)';
 
   return `============================================================
-PANDUAN WEBSITE RAKITENDW — ${brand.toUpperCase()}
+PANDUAN WEBSITE RAKITNO — ${brand.toUpperCase()}
 Jalur: ${trackLabel}
 ============================================================
 
@@ -5008,7 +5008,7 @@ export async function exportSiteToZip(
     zip.file('styles.css', separateBundle.css);
     zip.file('script.js', separateBundle.js);
     zip.file('PANDUAN-UPLOAD.txt', separateBundle.readme);
-    zip.file('rakitendw-data.json', portableJsonText);
+    zip.file('rakitno-data.json', portableJsonText);
 
     let extraFiles = 1;
     if (proofBytes) {

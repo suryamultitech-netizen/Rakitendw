@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import posterHeroImg from '../assets/images/poster_hijab_studio_1796206505282.jpg';
-import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
+import brandLogoTransparent from '../assets/images/rakitno-logo-transparent.png';
 import { RakitenChatbotModal } from './RakitenChatbotModal';
 import { ChatbotCharacterAvatar } from './ChatbotCharacterAvatar';
 import { LanguageToggle } from './LanguageToggle';
@@ -142,7 +142,7 @@ export function IntroPosterScreen({ onEnter }: IntroPosterScreenProps) {
             <span className="text-white/30" aria-hidden="true">·</span>
             <span>{isEnglish ? 'Complete ZIP Package' : 'File ZIP Lengkap'}</span>
           </p>
-          <p className="text-slate-400 shrink-0">&copy; 2026 Powered by RakitenDW</p>
+          <p className="text-slate-400 shrink-0">&copy; 2026 Powered by Rakitno</p>
         </div>
       </footer>
 

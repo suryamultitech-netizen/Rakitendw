@@ -1,15 +1,15 @@
 /**
- * RakitenDW.id — Google Apps Script Web App (Akun: rakitendw@gmail.com)
+ * Rakitno.id — Google Apps Script Web App (Akun: rakitno@gmail.com)
  *
  * WAJIB DILAKUKAN 1 KALI DI EDITOR APPS SCRIPT:
- * 1. Pastikan Anda login ke https://script.google.com menggunakan akun rakitendw@gmail.com
+ * 1. Pastikan Anda login ke https://script.google.com menggunakan akun rakitno@gmail.com
  * 2. Tempel seluruh kode ini ke file Code.gs lalu simpan (Ctrl+S).
  * 3. Pilih fungsi "setupAuthorize" pada dropdown toolbar atas, lalu klik "Run" (Jalankan).
- *    - Klik "Review permissions" -> pilih akun rakitendw@gmail.com -> Advanced -> Go to ... -> Allow.
+ *    - Klik "Review permissions" -> pilih akun rakitno@gmail.com -> Advanced -> Go to ... -> Allow.
  *    - Langkah ini WAJIB agar izin Drive, Spreadsheet, dan ekspor Excel (.xlsx) aktif.
  * 4. Klik "Deploy" -> "New deployment" (atau "Manage deployments" -> Edit -> "New version"):
  *    - Type: Web app
- *    - Execute as: Me (rakitendw@gmail.com)
+ *    - Execute as: Me (rakitno@gmail.com)
  *    - Who has access: Anyone
  * 5. Salin URL yang berakhiran /exec (BUKAN /dev) ke variabel lingkungan:
  *    - Vercel: Settings -> Environment Variables -> GOOGLE_DRIVE_WEBHOOK_URL -> lalu REDEPLOY!
@@ -17,8 +17,8 @@
  */
 
 var DEFAULT_FOLDER_NAME = 'Web studio';
-var DEFAULT_SPREADSHEET_NAME = 'Catatan Admin Pembayaran RakitenDW';
-var DEFAULT_EXCEL_FILENAME = 'Catatan-Admin-Pembayaran-RakitenDW.xlsx';
+var DEFAULT_SPREADSHEET_NAME = 'Catatan Admin Pembayaran Rakitno';
+var DEFAULT_EXCEL_FILENAME = 'Catatan-Admin-Pembayaran-Rakitno.xlsx';
 var ADMIN_HEADERS = [
   'Nama User',
   'No WA User',
@@ -141,7 +141,7 @@ function doGet() {
 
   return jsonResponse({
     ok: true,
-    service: 'RakitenDW Google Drive & Admin Excel Webhook',
+    service: 'Rakitno Google Drive & Admin Excel Webhook',
     effectiveUser: effectiveEmail,
     folderName: DEFAULT_FOLDER_NAME,
     spreadsheetName: DEFAULT_SPREADSHEET_NAME,

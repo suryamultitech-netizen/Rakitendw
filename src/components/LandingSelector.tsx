@@ -135,8 +135,8 @@ export function LandingSelector({
         err instanceof Error
           ? err.message
           : isEnglish
-            ? 'Failed to read ZIP file. Please ensure you upload the original .zip file from RakitenDW.'
-            : 'Gagal membaca file ZIP. Pastikan Anda mengunggah file .zip asli dari RakitenDW.'
+            ? 'Failed to read ZIP file. Please ensure you upload the original .zip file from Rakitno.'
+            : 'Gagal membaca file ZIP. Pastikan Anda mengunggah file .zip asli dari Rakitno.'
       );
     } finally {
       setIsInspectingZip(false);
@@ -170,17 +170,17 @@ export function LandingSelector({
         className="hidden"
         aria-label={
           isEnglish
-            ? 'Upload your RakitenDW ZIP file for revision'
-            : 'Unggah file ZIP hasil dari RakitenDW untuk revisi'
+            ? 'Upload your Rakitno ZIP file for revision'
+            : 'Unggah file ZIP hasil dari Rakitno untuk revisi'
         }
       />
 
-      {/* Frozen Top Header: Frameless Blended Logo + RakitenDW & WhatsApp Consultation CTA */}
+      {/* Frozen Top Header: Frameless Blended Logo + Rakitno & WhatsApp Consultation CTA */}
       <TopBar onBackToLanding={onBackToIntro} maxWidthClass="max-w-[1440px]" />
 
       {/* Standalone Iconic Obsidian Cara Kerja Architectural Ribbon Directly Below Header */}
       <section
-        aria-label={isEnglish ? 'How RakitenDW works' : 'Cara kerja RakitenDW'}
+        aria-label={isEnglish ? 'How Rakitno works' : 'Cara kerja Rakitno'}
         className="shrink-0 bg-[#0B1220] text-white border-b border-white/10"
       >
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 py-2 flex flex-col lg:flex-row lg:items-center gap-2 lg:gap-8">
@@ -404,7 +404,7 @@ export function LandingSelector({
               );
             })}
 
-            {/* Option 04: Revisi Website (Pelanggan Lama dengan File ZIP dari RakitenDW) */}
+            {/* Option 04: Revisi Website (Pelanggan Lama dengan File ZIP dari Rakitno) */}
             <div
               role="radio"
               tabIndex={0}
@@ -467,8 +467,8 @@ export function LandingSelector({
                       }`}
                     >
                       {isEnglish
-                        ? 'Already have a RakitenDW ZIP package? Upload it to load all website data into the builder for fast updates.'
-                        : 'Punya file ZIP hasil dari RakitenDW? Unggah untuk memuat seluruh data ke builder agar bisa langsung diedit sebelum pembayaran revisi.'}
+                        ? 'Already have a Rakitno ZIP package? Upload it to load all website data into the builder for fast updates.'
+                        : 'Punya file ZIP hasil dari Rakitno? Unggah untuk memuat seluruh data ke builder agar bisa langsung diedit sebelum pembayaran revisi.'}
                     </p>
                   </div>
 
@@ -623,7 +623,7 @@ export function LandingSelector({
                             <>
                               Want to add products, change banners/backgrounds, or update copy on
                               your live site? Upload your original <strong>.zip</strong> package
-                              from RakitenDW — all data loads directly into the{' '}
+                              from Rakitno — all data loads directly into the{' '}
                               <strong>Builder</strong> before proceeding to{' '}
                               <strong>Revision Checkout</strong>.
                             </>
@@ -631,7 +631,7 @@ export function LandingSelector({
                             <>
                               Ingin menambah produk baru, mengganti foto banner/background, atau
                               memperbarui informasi di website yang sudah jadi? Unggah file{' '}
-                              <strong>.zip</strong> asli dari RakitenDW — seluruh data website Anda
+                              <strong>.zip</strong> asli dari Rakitno — seluruh data website Anda
                               otomatis dimuat ke <strong>Builder</strong> agar bisa langsung diubah
                               sebelum melanjutkan ke <strong>Pembayaran Revisi</strong>.
                             </>
@@ -674,7 +674,7 @@ export function LandingSelector({
                               : 'Tarik & lepas file ZIP di sini, atau klik tombol di bawah'}
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
-                          {isEnglish ? 'RakitenDW ZIP format (e.g. ' : 'Format file dari Admin/RakitenDW (mis. '}
+                          {isEnglish ? 'Rakitno ZIP format (e.g. ' : 'Format file dari Admin/Rakitno (mis. '}
                           <span className="font-mono text-slate-700">
                             Kopi-Nusantara-Paket-Ekonomis-1-Tahun.zip
                           </span>

@@ -21,13 +21,13 @@ import { useLanguage, type AppLanguage } from '../context/LanguageContext';
 const ADMIN_WA_CONSULT_URL_ID =
   'https://wa.me/6281230447408?text=' +
   encodeURIComponent(
-    'Halo Admin RakitenDW, saya mau konsultasi santai nih soal bikin website di Rakitno.web.id.'
+    'Halo Admin Rakitno, saya mau konsultasi santai nih soal bikin website di Rakitno.web.id.'
   );
 
 const ADMIN_WA_CONSULT_URL_EN =
   'https://wa.me/6281230447408?text=' +
   encodeURIComponent(
-    'Hi RakitenDW Admin, I would love to chat about building a website on Rakitno.web.id.'
+    'Hi Rakitno Admin, I would love to chat about building a website on Rakitno.web.id.'
   );
 
 const QUICK_PROMPTS_BY_LANG: Record<AppLanguage, readonly string[]> = {
@@ -210,7 +210,7 @@ export function RakitenChatbotModal({
       <aside
         role="dialog"
         aria-modal="true"
-        aria-label={isEnglish ? 'Radha, RakitenDW Friendly Assistant' : 'Radha, Asisten Pendamping RakitenDW'}
+        aria-label={isEnglish ? 'Radha, Rakitno Friendly Assistant' : 'Radha, Asisten Pendamping Rakitno'}
         className="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 z-50 w-[min(452px,calc(100vw-1.5rem))] h-[min(660px,calc(100vh-2rem))] rounded-2xl bg-white border border-slate-200 shadow-[0_28px_70px_-18px_rgba(11,18,32,0.45)] flex flex-col overflow-hidden text-[#0B1220] antialiased"
       >
         {/* Header with live reactive chatbot character */}
@@ -229,7 +229,7 @@ export function RakitenChatbotModal({
                     className="text-[15px] font-bold tracking-tight text-white truncate"
                     style={{ fontFamily: 'var(--font-display)' }}
                   >
-                    Radha · RakitenDW
+                    Radha · Rakitno
                   </h2>
                   <Sparkles className="w-3.5 h-3.5 text-[#F3D185] shrink-0" aria-hidden="true" />
                 </div>

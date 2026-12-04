@@ -329,7 +329,7 @@ export async function sendRakitenChatMessage(
     resp,
     language === 'en'
       ? 'Radha is a bit busy right now. Please try sending your question again in a moment.'
-      : 'Asisten RakitenDW sedang sibuk. Silakan coba kirim ulang pertanyaan Anda.',
+      : 'Asisten Rakitno sedang sibuk. Silakan coba kirim ulang pertanyaan Anda.',
     language
   );
   return parsed.reply;

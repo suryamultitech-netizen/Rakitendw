@@ -87,14 +87,14 @@ export function LivePreviewPane({ site, focusTarget }: LivePreviewPaneProps) {
       const data = ev.data as Record<string, unknown> | null;
       if (!data || typeof data !== 'object') return;
 
-      if (data.type === 'rakitendw-scroll' && typeof data.y === 'number') {
+      if (data.type === 'rakitno-scroll' && typeof data.y === 'number') {
         lastScrollYRef.current = Math.max(0, data.y);
-      } else if (data.type === 'rakitendw-page-changed' && typeof data.page === 'string') {
+      } else if (data.type === 'rakitno-page-changed' && typeof data.page === 'string') {
         activePageRef.current = data.page;
         setActivePage(data.page);
         lastScrollYRef.current = 0;
       } else if (
-        data.type === 'rakitendw-wa-exec' &&
+        data.type === 'rakitno-wa-exec' &&
         typeof data.phone === 'string' &&
         typeof data.message === 'string' &&
         typeof data.url === 'string' &&
@@ -118,7 +118,7 @@ export function LivePreviewPane({ site, focusTarget }: LivePreviewPaneProps) {
     lastScrollYRef.current = 0;
     const win = iframeRef.current?.contentWindow;
     if (win) {
-      win.postMessage({ type: 'rakitendw-focus-section', sectionId: pageId }, '*');
+      win.postMessage({ type: 'rakitno-focus-section', sectionId: pageId }, '*');
     }
   }
 
@@ -133,7 +133,7 @@ export function LivePreviewPane({ site, focusTarget }: LivePreviewPaneProps) {
     }
     const win = iframeRef.current?.contentWindow;
     if (win) {
-      win.postMessage({ type: 'rakitendw-focus-section', sectionId: targetId }, '*');
+      win.postMessage({ type: 'rakitno-focus-section', sectionId: targetId }, '*');
     }
   }, [focusTarget, pages]);
 
@@ -145,7 +145,7 @@ export function LivePreviewPane({ site, focusTarget }: LivePreviewPaneProps) {
     if (desiredPage !== 'beranda') {
       win.postMessage(
         {
-          type: 'rakitendw-focus-section',
+          type: 'rakitno-focus-section',
           sectionId: desiredPage,
           instant: true,
           keepScroll: lastScrollYRef.current > 0,
@@ -156,7 +156,7 @@ export function LivePreviewPane({ site, focusTarget }: LivePreviewPaneProps) {
     }
 
     if (lastScrollYRef.current > 0) {
-      win.postMessage({ type: 'rakitendw-scroll-to', y: lastScrollYRef.current }, '*');
+      win.postMessage({ type: 'rakitno-scroll-to', y: lastScrollYRef.current }, '*');
     }
   }
 

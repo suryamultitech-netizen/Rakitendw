@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 
 export type AppLanguage = 'id' | 'en';
 
-const STORAGE_KEY = 'rakitendw_lang_override';
+const STORAGE_KEY = 'rakitno_lang_override';
 
 interface LanguageContextValue {
   lang: AppLanguage;
@@ -55,8 +55,8 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = lang;
     document.title =
       lang === 'en'
-        ? 'RakitenDW — SME, Corporate & Personal Branding Website Builder'
-        : 'RakitenDW — Pembuat Website UMKM, Corporate & Personal Branding';
+        ? 'Rakitno — SME, Corporate & Personal Branding Website Builder'
+        : 'Rakitno — Pembuat Website UMKM, Corporate & Personal Branding';
   }, [lang]);
 
   // Auto-detect country from user IP on initial load unless user manually selected a language

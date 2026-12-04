@@ -62,7 +62,7 @@ const TAG_TO_TIER: Record<string, RevisionQuotaTier> = {
 
 const CODE_INTEGRITY_SALT_V1 = 'RDW-PRO-REV-2026-V1';
 const CODE_INTEGRITY_SALT_V2 = 'RDW-REV-2026-V2';
-const LOCAL_USAGE_STORAGE_KEY = 'rakitendw_pro_revision_usage_v1';
+const LOCAL_USAGE_STORAGE_KEY = 'rakitno_pro_revision_usage_v1';
 
 // Legacy V1 (Professional 1 Tahun, 5x gratis, tanpa tanggal kedaluwarsa tersemat)
 const V1_CODE_PATTERN = /\bRDW-PRO-([A-Z0-9]{6})-R([0-5])-([0-5])X-([A-F0-9]{4})\b/g;

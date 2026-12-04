@@ -87,7 +87,7 @@ import { useLanguage } from '../context/LanguageContext';
 
 const RAKITEN_PAYMENT_WA_NUMBER = '6281230447408';
 const TARGET_DRIVE_FOLDER = 'Web studio';
-const TARGET_DRIVE_EMAIL = 'rakitendw@gmail.com';
+const TARGET_DRIVE_EMAIL = 'rakitno@gmail.com';
 const MAX_PROOF_SIZE_BYTES = 5 * 1024 * 1024;
 const REVISION_UNIT_PRICE_BY_TRACK: Record<AnySiteData['track'], number> = {
   umkm: 30000,
@@ -95,7 +95,7 @@ const REVISION_UNIT_PRICE_BY_TRACK: Record<AnySiteData['track'], number> = {
   corporate: 100000,
 };
 const RAKITEN_QRIS_IMAGE_URL = '/assets/aistudio/IMG-20261202-WA0030_0a90bc17.jpg';
-const RAKITEN_QRIS_MERCHANT = 'RAKITENDW.WEB.ID, DIGITAL & KREATIF';
+const RAKITEN_QRIS_MERCHANT = 'RAKITNO.WEB.ID, DIGITAL & KREATIF';
 const RAKITEN_QRIS_NMID = 'ID1026652600424';
 const RAKITEN_BCA_ACCOUNT_DISPLAY = '601-511-4804';
 const RAKITEN_BCA_ACCOUNT_RAW = '6015114804';
@@ -247,7 +247,7 @@ function buildPackagePlans(
                 : `Gratis revisi perubahan hingga ${MAX_PROFESSIONAL_FREE_REVISIONS} kali selama 1 tahun — mendapatkan Kode Khusus otomatis tercetak di Invoice PDF (Paket 3 Tahun dapat ${MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x gratis)`,
             },
             {
-              text: 'Mendapatkan 2 akun email resmi sesuai nama domain (misal: xxx@rakitendw.com)',
+              text: 'Mendapatkan 2 akun email resmi sesuai nama domain (misal: xxx@rakitno.com)',
             },
             { text: 'Desain prestisius & berwibawa untuk korporasi, brand mapan & personal profesional' },
           ],
@@ -888,7 +888,7 @@ export function ZipInspectorPanel({
   const domainPaymentConfirmMessage = useMemo(() => {
     const lines = isEnglish
       ? [
-          'Hello RakitenDW, I would like to finalize & confirm payment for my website package:',
+          'Hello Rakitno, I would like to finalize & confirm payment for my website package:',
           '',
           `Website Name: ${siteTitle}`,
           `Category: ${trackName}`,
@@ -898,7 +898,7 @@ export function ZipInspectorPanel({
           `Revision Policy: ${activePlanObj.revisionSummary} (extra revisions ${revisionFeeLabel} / change for ${trackName} via Admin)`,
           ...(activePlanObj.id === 'professional'
             ? [
-                `Domain Email Accounts: 2 custom email accounts (e.g. name@${fullSelectedDomain || 'rakitendw.com'})`,
+                `Domain Email Accounts: 2 custom email accounts (e.g. name@${fullSelectedDomain || 'rakitno.com'})`,
               ]
             : []),
           `ZIP Filename: ${expectedFilename}`,
@@ -911,7 +911,7 @@ export function ZipInspectorPanel({
           'I have uploaded my payment proof. Please verify to finalize my domain and deliver my website package. Thank you.',
         ]
       : [
-          'Halo RakitenDW, saya ingin melakukan finalisasi & konfirmasi pembayaran paket website:',
+          'Halo Rakitno, saya ingin melakukan finalisasi & konfirmasi pembayaran paket website:',
           '',
           `Nama Website: ${siteTitle}`,
           `Kategori: ${trackName}`,
@@ -921,7 +921,7 @@ export function ZipInspectorPanel({
           `Ketentuan Revisi: ${activePlanObj.revisionSummary} (revisi tambahan ${revisionFeeLabel} / perubahan untuk ${trackName} via Admin)`,
           ...(activePlanObj.id === 'professional'
             ? [
-                `Akun Email Domain: 2 akun email sesuai nama domain (misal: xxx@${fullSelectedDomain || 'rakitendw.com'})`,
+                `Akun Email Domain: 2 akun email sesuai nama domain (misal: xxx@${fullSelectedDomain || 'rakitno.com'})`,
               ]
             : []),
           `Nama File ZIP: ${expectedFilename}`,
@@ -960,7 +960,7 @@ export function ZipInspectorPanel({
       const remainingAfter = Math.max(0, verifiedProCode.remainingCount - revisionCount);
       const lines = isEnglish
         ? [
-            `Hello RakitenDW Admin, I am submitting a Free Website Revision using my ${verifiedProCode.planLabelEn} Special Code:`,
+            `Hello Rakitno Admin, I am submitting a Free Website Revision using my ${verifiedProCode.planLabelEn} Special Code:`,
             '',
             `Website / Domain Name: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
             `Category: ${trackName}`,
@@ -977,7 +977,7 @@ export function ZipInspectorPanel({
             'My revision ZIP bundle and free quota code have been submitted. Please process it, Admin. Thank you.',
           ]
         : [
-            `Halo Admin RakitenDW, saya mengajukan Revisi Website Gratis menggunakan Kode Khusus ${verifiedProCode.planLabel}:`,
+            `Halo Admin Rakitno, saya mengajukan Revisi Website Gratis menggunakan Kode Khusus ${verifiedProCode.planLabel}:`,
             '',
             `Nama Website / Domain: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
             `Kategori: ${trackName}`,
@@ -998,7 +998,7 @@ export function ZipInspectorPanel({
 
     const lines = isEnglish
       ? [
-          'Hello RakitenDW Admin, I would like to pay for an Additional Website Revision:',
+          'Hello Rakitno Admin, I would like to pay for an Additional Website Revision:',
           '',
           `Website / Domain Name: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
           `Category: ${trackName}`,
@@ -1016,7 +1016,7 @@ export function ZipInspectorPanel({
           'I have uploaded the Admin ZIP file along with my revision payment proof. Please verify so my website revision can be processed. Thank you.',
         ]
       : [
-          'Halo Admin RakitenDW, saya ingin melakukan pembayaran Revisi Website Tambahan:',
+          'Halo Admin Rakitno, saya ingin melakukan pembayaran Revisi Website Tambahan:',
           '',
           `Nama Website / Domain: ${effectiveRevisionWebsiteName || fullSelectedDomain || '-'}`,
           `Kategori: ${trackName}`,
@@ -1650,7 +1650,7 @@ export function ZipInspectorPanel({
       ? [
           `[PAYMENT COMPLETED NOTIFICATION — Rakitno.web.id]`,
           ``,
-          `Hello RakitenDW Admin, I have completed ${
+          `Hello Rakitno Admin, I have completed ${
             checkoutView === 'revision'
               ? isFreeProRevision
                 ? `a Free Revision submission (${codePlanFull} Quota)`
@@ -1683,7 +1683,7 @@ export function ZipInspectorPanel({
       : [
           `[NOTIFIKASI PEMBAYARAN SELESAI — Rakitno.web.id]`,
           ``,
-          `Halo Admin RakitenDW, saya telah menyelesaikan ${
+          `Halo Admin Rakitno, saya telah menyelesaikan ${
             checkoutView === 'revision'
               ? isFreeProRevision
                 ? `pengajuan Revisi Gratis (Kuota ${codePlanFull})`
@@ -1945,7 +1945,7 @@ export function ZipInspectorPanel({
               </div>
               <a
                 href={RAKITEN_QRIS_IMAGE_URL}
-                download="QRIS-RAKITENDW-WEB-ID.jpg"
+                download="QRIS-RAKITNO-WEB-ID.jpg"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-sky-950 bg-white border border-sky-300 hover:bg-sky-100/70 rounded-lg transition-colors whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 text-sky-800" aria-hidden="true" />
@@ -2446,13 +2446,13 @@ export function ZipInspectorPanel({
               {isEnglish ? (
                 <>
                   Select the <span className="font-mono font-semibold text-slate-700">.zip</span>{' '}
-                  file previously delivered by RakitenDW Admin via WhatsApp (max 25 MB). Your
+                  file previously delivered by Rakitno Admin via WhatsApp (max 25 MB). Your
                   revision notes and payment proof will be bundled directly into this package.
                 </>
               ) : (
                 <>
                   Pilih berkas <span className="font-mono font-semibold text-slate-700">.zip</span>{' '}
-                  website yang sebelumnya dikirimkan oleh Admin RakitenDW melalui WhatsApp (maks. 25
+                  website yang sebelumnya dikirimkan oleh Admin Rakitno melalui WhatsApp (maks. 25
                   MB). Catatan revisi dan bukti pembayaran akan digabungkan langsung ke dalam paket
                   ini.
                 </>
@@ -3613,7 +3613,7 @@ export function ZipInspectorPanel({
               <dd className="font-medium text-right">
                 {isEnglish ? '2 email accounts (e.g. ' : '2 akun email (mis. '}
                 <span className="font-mono">
-                  xxx@{fullSelectedDomain || 'rakitendw.com'}
+                  xxx@{fullSelectedDomain || 'rakitno.com'}
                 </span>
                 )
               </dd>
@@ -3694,7 +3694,7 @@ export function ZipInspectorPanel({
                     <strong>{MAX_PROFESSIONAL_FREE_REVISIONS} free revisions (1 Year)</strong> or{' '}
                     <strong>{MAX_PROFESSIONAL_3Y_FREE_REVISIONS} free revisions (3 Years)</strong> +{' '}
                     <strong>2 official custom-domain email accounts</strong> (e.g.{' '}
-                    <span className="font-mono text-slate-800">xxx@rakitendw.com</span>), complete
+                    <span className="font-mono text-slate-800">xxx@rakitno.com</span>), complete
                     with a Special Code on your PDF Invoice to track remaining quota &amp; validity
                     automatically. Beyond free quotas, rates per change are{' '}
                     <strong>Rp. 30,000.00 (SME)</strong>, <strong>Rp. 50,000.00 (Personal)</strong>,
@@ -3709,7 +3709,7 @@ export function ZipInspectorPanel({
                     <strong>gratis revisi {MAX_PROFESSIONAL_FREE_REVISIONS}x (1 Tahun)</strong> atau{' '}
                     <strong>{MAX_PROFESSIONAL_3Y_FREE_REVISIONS}x (3 Tahun)</strong> +{' '}
                     <strong>2 akun email resmi domain</strong>{' '}
-                    (misal: <span className="font-mono text-slate-800">xxx@rakitendw.com</span>),
+                    (misal: <span className="font-mono text-slate-800">xxx@rakitno.com</span>),
                     lengkap dengan Kode Khusus di Invoice PDF untuk cek sisa kuota &amp; masa
                     berlaku otomatis. Di luar kuota gratis, tarif per perubahan adalah{' '}
                     <strong>Rp. 30,000.00 (UMKM)</strong>,{' '}

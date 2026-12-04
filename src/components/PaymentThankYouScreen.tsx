@@ -15,7 +15,7 @@ import {
   Send,
 } from 'lucide-react';
 import type { PaymentCompletionSummary } from './ZipInspectorPanel';
-import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
+import brandLogoTransparent from '../assets/images/rakitno-logo-transparent.png';
 import {
   buildInvoiceFilenameFromZip,
   downloadInvoicePdf,
@@ -353,8 +353,8 @@ export function PaymentThankYouScreen({
                 <div className="space-y-1 min-w-0">
                   <p className="text-xs font-bold text-emerald-950 uppercase tracking-wide">
                     {isEnglish
-                      ? 'Notify RakitenDW Admin via WhatsApp'
-                      : 'Notifikasi ke WhatsApp Admin RakitenDW'}
+                      ? 'Notify Rakitno Admin via WhatsApp'
+                      : 'Notifikasi ke WhatsApp Admin Rakitno'}
                   </p>
                   <p className="text-xs text-emerald-900 leading-relaxed">
                     {isEnglish ? (
@@ -575,7 +575,7 @@ export function PaymentThankYouScreen({
       </main>
 
       <footer className="mt-8 text-center text-xs text-slate-500">
-        &copy; 2026 Powered by RakitenDW
+        &copy; 2026 Powered by Rakitno
       </footer>
     </div>
   );

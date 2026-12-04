@@ -1,4 +1,4 @@
-import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
+import brandLogoTransparent from '../assets/images/rakitno-logo-transparent.png';
 
 export interface InvoiceData {
   invoiceNumber: string;
@@ -45,7 +45,7 @@ export function buildInvoiceFilenameFromZip(zipFilename: string): string {
     .replace(/[\r\n\t\0<>:"|?*]+/g, '')
     .replace(/\.zip$/i, '')
     .trim();
-  return `Invoice-${clean || 'RakitenDW'}.pdf`;
+  return `Invoice-${clean || 'Rakitno'}.pdf`;
 }
 
 function formatInvoiceDate(iso: string, lang: 'id' | 'en' = 'id'): string {
@@ -111,12 +111,12 @@ export async function generateInvoicePdfBlob(
   doc.setProperties({
     title: `Invoice ${data.invoiceNumber} - Rakitno.web.id`,
     subject: data.professionalRevisionCode
-      ? `Kode Khusus Revisi ${data.professionalRevisionPlanLabel || 'RakitenDW'}: ${data.professionalRevisionCode}`
+      ? `Kode Khusus Revisi ${data.professionalRevisionPlanLabel || 'Rakitno'}: ${data.professionalRevisionCode}`
       : `Invoice Resmi Rakitno.web.id (${data.siteTitle})`,
     author: 'Rakitno.web.id',
     keywords: data.professionalRevisionCode
-      ? `RakitenDW ${data.professionalRevisionPlanLabel || ''} ${data.professionalRevisionCode} revisi`
-      : 'RakitenDW Invoice',
+      ? `Rakitno ${data.professionalRevisionPlanLabel || ''} ${data.professionalRevisionCode} revisi`
+      : 'Rakitno Invoice',
   });
 
   const isEn = data.language === 'en';

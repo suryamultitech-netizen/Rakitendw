@@ -14,7 +14,7 @@ import {
 import type { WebsiteTrack } from '../src/types/site.ts';
 
 const TARGET_DRIVE_FOLDER = 'Web studio';
-const TARGET_DRIVE_OWNER = 'rakitendw@gmail.com';
+const TARGET_DRIVE_OWNER = 'rakitno@gmail.com';
 const MAX_ZIP_BYTES = 35 * 1024 * 1024;
 const VALID_TRACKS: ReadonlySet<WebsiteTrack> = new Set(['umkm', 'corporate', 'personal']);
 
@@ -175,7 +175,7 @@ export async function handleRakitenChat(req: Request, res: Response): Promise<vo
         ? err.message
         : language === 'en'
           ? 'Radha is busy right now. Please try again shortly.'
-          : 'Asisten RakitenDW sedang sibuk. Silakan coba beberapa saat lagi.';
+          : 'Asisten Rakitno sedang sibuk. Silakan coba beberapa saat lagi.';
     res.status(status).json({ error: message });
   }
 }
@@ -358,8 +358,8 @@ export async function handleImportLinkedIn(req: Request, res: Response): Promise
   }
 }
 
-const ADMIN_SPREADSHEET_NAME = 'Catatan Admin Pembayaran RakitenDW';
-const ADMIN_EXCEL_FILENAME = 'Catatan-Admin-Pembayaran-RakitenDW.xlsx';
+const ADMIN_SPREADSHEET_NAME = 'Catatan Admin Pembayaran Rakitno';
+const ADMIN_EXCEL_FILENAME = 'Catatan-Admin-Pembayaran-Rakitno.xlsx';
 
 function sanitizeSpreadsheetCell(value: unknown, maxLen = 180): string {
   const cleaned = (typeof value === 'string' ? value : '')

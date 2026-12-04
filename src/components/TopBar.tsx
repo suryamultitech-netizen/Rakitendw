@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { WebsiteTrack } from '../types/site';
-import brandLogoTransparent from '../assets/images/rakitendw-logo-transparent.png';
+import brandLogoTransparent from '../assets/images/rakitno-logo-transparent.png';
 import { RakitenChatbotModal } from './RakitenChatbotModal';
 import { ChatbotCharacterAvatar } from './ChatbotCharacterAvatar';
 import { LanguageToggle } from './LanguageToggle';
